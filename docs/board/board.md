@@ -16,7 +16,7 @@
 |---|---|---|---|---|---|
 | **E0** | Poydevor | M0 | MP-001…016 | 14/16 | 🏗 In Progress |
 | **E1** | Test moduli | M1 · Release #1 | MP-020…028 | 7/9 | 🏗 In Progress |
-| **E2** | Simulyator | M2 · Release #2 | MP-030…036 | 0/7 | 📋 |
+| **E2** | Simulyator | M2 · Release #2 | MP-030…036 | 5/7 | 🏗 In Progress |
 | **E3** | Kurs/Dars | M3 · Release #3 | MP-040…046 | 0/7 | 📋 |
 | **E4** | Live + Duel | M4 · Release #4 | MP-050…058 | 0/9 | 📋 |
 | **E5** | Materiallar | M5 · Release #5 | MP-060…065 | 0/6 | 📋 |
@@ -69,15 +69,16 @@
 | MP-027 | Kontent: birinchi demo + real testlar yuklash (E8 bilan) | Task | 🟠 | 3 | 📋 | MP-026 |
 | MP-028 | **E2E + Release #1** | Story | 🔴 | 2 | 📋 | MP-024, MP-027 |
 
-## E2 — Simulyator (M2 · Release #2)  ·  📋
+## E2 — Simulyator (M2 · Release #2)  ·  🏗 In Progress (5/7)
+> ✅ MP-030 sxema (SimulatorModule/Simulator/Situation/Choice/SimulatorAttempt + stats/ranks JSON + translations, migratsiya `m2_simulator`) · MP-031 API list/detail · MP-032 attempt start/choice/finish (**server-side stat scoring**, `statEffects` YOQ client'ga, rank hisoblash) · MP-033 webapp UI (simulyator ro'yxati→ishlash→jonli stat/rank natija) · MP-034 admin CRUD (create/list/update/soft-delete + RBAC). build+test yashil (shared 4 + api 18). 🔜 MP-035 kontent · MP-036 E2E+Release (deploy'ga bog'liq)
 
 | Key | Summary | Type | Pri | SP | Status | Depends |
 |---|---|---|---|---|---|---|
-| MP-030 | Prisma: Simulator/Situation/Choice + stats/ranks + translations | Task | 🔴 | 3 | 📋 | MP-005 |
-| MP-031 | API: simulator list/detail/play | Story | 🟠 | 3 | 📋 | MP-030 |
-| MP-032 | API: simulator-attempt (stat effekt, ball, rank) | Story | 🔴 | 5 | 📋 | MP-031 |
-| MP-033 | Webapp: stsenariy/tanlov UI + stat/rank ko'rsatish | Story | 🔴 | 5 | 📋 | MP-032 |
-| MP-034 | Admin: simulator CRUD | Story | 🟠 | 5 | 📋 | MP-030 |
+| MP-030 | Prisma: Simulator/Situation/Choice + stats/ranks + translations | Task | 🔴 | 3 | ✅ | MP-005 |
+| MP-031 | API: simulator list/detail/play | Story | 🟠 | 3 | ✅ | MP-030 |
+| MP-032 | API: simulator-attempt (stat effekt, ball, rank) | Story | 🔴 | 5 | ✅ | MP-031 |
+| MP-033 | Webapp: stsenariy/tanlov UI + stat/rank ko'rsatish | Story | 🔴 | 5 | ✅ | MP-032 |
+| MP-034 | Admin: simulator CRUD | Story | 🟠 | 5 | ✅ | MP-030 |
 | MP-035 | Kontent: simulyator stsenariylari (E8) | Task | 🟠 | 5 | 📋 | MP-034 |
 | MP-036 | **E2E + Release #2** | Story | 🟠 | 2 | 📋 | MP-033, MP-035 |
 
@@ -180,5 +181,5 @@
 - Staging — kechiktirildi (prod-only hozir) [ADR-0028]
 
 ## 📈 Umumiy progress
-**~24 / ~82 task** · M0+M1 ✅ · **`pnpm -r build && pnpm -r test` = 0**.
-**🟢 JONLI DEPLOY:** `malakapro.bugvector.uz` (webapp+API cloudflared named tunnel) + **@MalakaProBot** polling + **doimiy** (PHP-FPM watchdog → uid1047 :8010/:8011 sessiyadan tashqarida). **Prod E2E ✅** (login 201 / profile 200 / tests 200, 2 test bazada). Qolgan: E2–E7 modullar + webhook/Redis. Keyingi: M2 simulyator.
+**~29 / ~82 task** · M0+M1 ✅ · M2 simulyator kodi ✅ (5/7) · **`pnpm -r build && pnpm -r test` = 0** (shared 4 + api 18).
+**🟢 JONLI DEPLOY:** `malakapro.bugvector.uz` (webapp+API cloudflared named tunnel) + **@MalakaProBot** polling + **doimiy** (PHP-FPM watchdog → uid1047 :8010/:8011 sessiyadan tashqarida). **Prod E2E ✅** (login 201 / profile 200 / tests 200, 2 test bazada). **M2 runtime smoke ✅** (start→choice→finish: server stat qo'llash + rank; `statEffects` client'ga sizmaydi). Qolgan: MP-035 simulyator kontenti + MP-036 Release #2 (deploy), E3–E7 modullar + webhook/Redis. Keyingi: simulyator kontenti + deploy.

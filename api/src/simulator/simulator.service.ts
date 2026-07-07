@@ -1,0 +1,259 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import { PrismaService } from "../prisma/prisma.service";
+import {
+  applyEffects,
+  computeRank,
+  computeScoreFromStats,
+  initStats,
+  type RankDef,
+  type StatDef,
+  type StatEffects,
+  type StatMap,
+} from "./scoring";
+
+function tr<T extends { lang: string }>(arr: T[], lang: string): T | undefined {
+  return arr.find((x) => x.lang === lang) ?? arr.find((x) => x.lang === "uz") ?? arr[0];
+}
+
+function parseJson<T>(raw: string | null | undefined, fallback: T): T {
+  if (!raw) return fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+@Injectable()
+export class SimulatorService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async list(lang: string) {
+    const sims = await this.prisma.simulator.findMany({
+      where: { isDeleted: false, isActive: true },
+      include: { translations: true, _count: { select: { situations: true } } },
+      orderBy: { order: "asc" },
+    });
+    return sims.map((s) => ({
+      id: s.id,
+      name: tr(s.translations, lang)?.name ?? "",
+      description: tr(s.translations, lang)?.description ?? "",
+      tier: s.tier,
+      isDemo: s.isDemo,
+      color: s.color,
+      passPercent: s.passPercent,
+      stats: parseJson<StatDef[]>(s.stats, []),
+      situationCount: s._count.situations,
+    }));
+  }
+
+  /** Simulyator detali — TANLOVLARDA statEffects YO'Q (server-only, adolat). */
+  async getSimulator(id: string, lang: string) {
+    const sim = await this.prisma.simulator.findFirst({
+      where: { id, isDeleted: false },
+      include: {
+        translations: true,
+        situations: {
+          where: { isDeleted: false },
+          orderBy: { order: "asc" },
+          include: {
+            translations: true,
+            choices: {
+              where: { isDeleted: false },
+              orderBy: { order: "asc" },
+              include: { translations: true },
+            },
+          },
+        },
+      },
+    });
+    if (!sim) throw new NotFoundException("Simulyator topilmadi");
+    return {
+      id: sim.id,
+      name: tr(sim.translations, lang)?.name ?? "",
+      introText: tr(sim.translations, lang)?.introText ?? "",
+      description: tr(sim.translations, lang)?.description ?? "",
+      tier: sim.tier,
+      isDemo: sim.isDemo,
+      color: sim.color,
+      passPercent: sim.passPercent,
+      stats: parseJson<StatDef[]>(sim.stats, []),
+      ranks: parseJson<RankDef[]>(sim.ranks, []),
+      situationCount: sim.situations.length,
+    };
+  }
+
+  /** Nth stsenariy (0-indeksli tartib bo'yicha) + tanlovlar — statEffects YUBORILMAYDI. */
+  private async situationAt(simulatorId: string, index: number, lang: string) {
+    const situations = await this.prisma.situation.findMany({
+      where: { simulatorId, isDeleted: false },
+      orderBy: { order: "asc" },
+      include: {
+        translations: true,
+        choices: {
+          where: { isDeleted: false },
+          orderBy: { order: "asc" },
+          include: { translations: true },
+        },
+      },
+    });
+    const total = situations.length;
+    const situation = situations[index];
+    if (!situation) return { situation: null, index, total };
+    return {
+      situation: {
+        id: situation.id,
+        order: situation.order,
+        index,
+        content: tr(situation.translations, lang)?.content ?? "",
+        choices: situation.choices.map((c) => ({
+          id: c.id,
+          text: tr(c.translations, lang)?.text ?? "",
+          order: c.order,
+        })),
+      },
+      index,
+      total,
+    };
+  }
+
+  async startAttempt(userId: string, simulatorId: string, lang: string) {
+    const sim = await this.prisma.simulator.findFirst({
+      where: { id: simulatorId, isDeleted: false },
+    });
+    if (!sim) throw new NotFoundException("Simulyator topilmadi");
+    const statDefs = parseJson<StatDef[]>(sim.stats, []);
+    const initial = initStats(statDefs);
+    const attempt = await this.prisma.simulatorAttempt.create({
+      data: {
+        userId,
+        simulatorId,
+        stats: JSON.stringify(initial),
+        status: "in_progress",
+      },
+    });
+    const first = await this.situationAt(simulatorId, 0, lang);
+    return {
+      attemptId: attempt.id,
+      startedAt: attempt.startedAt,
+      stats: initial,
+      statDefs,
+      situation: first.situation,
+      index: first.index,
+      total: first.total,
+      done: first.situation === null,
+    };
+  }
+
+  /** Tanlov — server statEffects'ni QO'LLAYDI (client statEffects yubormaydi). */
+  async choose(userId: string, attemptId: string, situationId: string, choiceId: string, lang: string) {
+    const attempt = await this.prisma.simulatorAttempt.findUnique({ where: { id: attemptId } });
+    if (!attempt || attempt.userId !== userId) throw new ForbiddenException();
+    if (attempt.status !== "in_progress") throw new BadRequestException("Urinish tugagan");
+
+    const choice = await this.prisma.choice.findFirst({
+      where: { id: choiceId, situationId, isDeleted: false },
+      include: { situation: true },
+    });
+    if (!choice) throw new BadRequestException("Tanlov topilmadi");
+    if (choice.situation.simulatorId !== attempt.simulatorId) {
+      throw new BadRequestException("Tanlov bu simulyatorga tegishli emas");
+    }
+
+    const effects = parseJson<StatEffects>(choice.statEffects, {});
+    const current = parseJson<StatMap>(attempt.stats, {});
+    const nextStats = applyEffects(current, effects);
+    await this.prisma.simulatorAttempt.update({
+      where: { id: attemptId },
+      data: { stats: JSON.stringify(nextStats) },
+    });
+
+    // Keyingi stsenariyni tartib bo'yicha aniqlash.
+    const ordered = await this.prisma.situation.findMany({
+      where: { simulatorId: attempt.simulatorId, isDeleted: false },
+      orderBy: { order: "asc" },
+      select: { id: true },
+    });
+    const currentIdx = ordered.findIndex((s) => s.id === situationId);
+    const nextIdx = currentIdx + 1;
+    const next = await this.situationAt(attempt.simulatorId, nextIdx, lang);
+
+    return {
+      stats: nextStats,
+      situation: next.situation,
+      index: next.index,
+      total: next.total,
+      done: next.situation === null,
+    };
+  }
+
+  async finish(userId: string, attemptId: string) {
+    const attempt = await this.prisma.simulatorAttempt.findUnique({
+      where: { id: attemptId },
+      include: { simulator: true },
+    });
+    if (!attempt || attempt.userId !== userId) throw new ForbiddenException();
+
+    const stats = parseJson<StatMap>(attempt.stats, {});
+    const ranks = parseJson<RankDef[]>(attempt.simulator?.ranks, []);
+    const score = computeScoreFromStats(stats);
+    const rank = computeRank(score, ranks);
+
+    const updated = await this.prisma.simulatorAttempt.update({
+      where: { id: attemptId },
+      data: {
+        status: "completed",
+        finishedAt: new Date(),
+        score,
+        rank: rank?.name ?? null,
+      },
+    });
+
+    return {
+      attemptId: updated.id,
+      stats,
+      score,
+      rank: rank
+        ? { name: rank.name, emoji: rank.emoji ?? "", desc: rank.desc ?? "" }
+        : null,
+      status: updated.status,
+    };
+  }
+
+  async result(userId: string, attemptId: string) {
+    const attempt = await this.prisma.simulatorAttempt.findUnique({ where: { id: attemptId } });
+    if (!attempt || attempt.userId !== userId) throw new ForbiddenException();
+    return {
+      attemptId: attempt.id,
+      stats: parseJson<StatMap>(attempt.stats, {}),
+      score: attempt.score,
+      rank: attempt.rank,
+      status: attempt.status,
+      startedAt: attempt.startedAt,
+      finishedAt: attempt.finishedAt,
+    };
+  }
+
+  async myAttempts(userId: string) {
+    const attempts = await this.prisma.simulatorAttempt.findMany({
+      where: { userId },
+      orderBy: { startedAt: "desc" },
+      take: 50,
+      include: { simulator: { include: { translations: true } } },
+    });
+    return attempts.map((a) => ({
+      attemptId: a.id,
+      simulatorName: tr(a.simulator?.translations ?? [], "uz")?.name ?? "Simulyator",
+      score: a.score,
+      rank: a.rank,
+      status: a.status,
+      startedAt: a.startedAt,
+      finishedAt: a.finishedAt,
+    }));
+  }
+}

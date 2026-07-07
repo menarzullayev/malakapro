@@ -3,20 +3,35 @@ import type { UserDto } from "@malakapro/shared";
 import { getTelegram } from "./telegram";
 import {
   finishAttempt,
+  finishSimulator,
   getProfile,
+  getSimulators,
   getTests,
   login,
   startAttempt,
+  startSimulator,
   submitAnswer,
+  submitChoice,
 } from "./api";
-import type { AttemptStart, FinishResult, TestListItem } from "./types";
+import type {
+  AttemptStart,
+  FinishResult,
+  SimulatorFinishResult,
+  SimulatorListItem,
+  SimulatorStart,
+  StatMap,
+  TestListItem,
+} from "./types";
 import { t } from "./i18n";
 
 type Phase = "loading" | "no-tg" | "error" | "ready";
 type Screen =
   | { name: "list" }
   | { name: "test"; attempt: AttemptStart }
-  | { name: "result"; result: FinishResult };
+  | { name: "result"; result: FinishResult }
+  | { name: "sim-list" }
+  | { name: "sim-run"; start: SimulatorStart; simLang: string }
+  | { name: "sim-result"; result: SimulatorFinishResult };
 
 function pickLang(code?: string): string {
   return code === "ru" ? "ru" : code === "en" ? "en" : "uz";
@@ -28,6 +43,7 @@ export default function App() {
   const [phase, setPhase] = useState<Phase>("loading");
   const [err, setErr] = useState("");
   const [tests, setTests] = useState<TestListItem[]>([]);
+  const [simulators, setSimulators] = useState<SimulatorListItem[]>([]);
   const [screen, setScreen] = useState<Screen>({ name: "list" });
 
   useEffect(() => {
@@ -48,7 +64,9 @@ export default function App() {
         const u = await getProfile(auth.accessToken);
         setUser(u);
         setLang(u.language);
-        setTests(await getTests(u.language));
+        const [ts, sims] = await Promise.all([getTests(u.language), getSimulators(u.language)]);
+        setTests(ts);
+        setSimulators(sims);
         setPhase("ready");
       } catch (e) {
         setErr((e as Error).message);
@@ -67,10 +85,36 @@ export default function App() {
   if (screen.name === "result") {
     return <Result result={screen.result} onBack={() => setScreen({ name: "list" })} />;
   }
+  if (screen.name === "sim-run") {
+    return (
+      <SimulatorRunner
+        start={screen.start}
+        lang={screen.simLang}
+        onDone={(r) => setScreen({ name: "sim-result", result: r })}
+      />
+    );
+  }
+  if (screen.name === "sim-result") {
+    return <SimulatorResult result={screen.result} onBack={() => setScreen({ name: "sim-list" })} />;
+  }
+  if (screen.name === "sim-list") {
+    return (
+      <SimulatorList
+        user={user}
+        simulators={simulators}
+        onBack={() => setScreen({ name: "list" })}
+        onStart={async (id) => {
+          const s = await startSimulator(id, lang);
+          setScreen({ name: "sim-run", start: s, simLang: lang });
+        }}
+      />
+    );
+  }
   return (
     <TestList
       user={user}
       tests={tests}
+      onGoSimulator={() => setScreen({ name: "sim-list" })}
       onStart={async (id) => {
         const a = await startAttempt(id, lang);
         setScreen({ name: "test", attempt: a });
@@ -83,10 +127,12 @@ function TestList({
   user,
   tests,
   onStart,
+  onGoSimulator,
 }: {
   user: UserDto | null;
   tests: TestListItem[];
   onStart: (id: string) => void;
+  onGoSimulator: () => void;
 }) {
   return (
     <div style={page}>
@@ -94,6 +140,9 @@ function TestList({
         <h2 style={{ margin: 0 }}>Malaka Pro</h2>
         <p style={{ margin: 0, opacity: 0.6, fontSize: 13 }}>{user?.fullName}</p>
       </div>
+      <button onClick={onGoSimulator} style={{ ...primary, width: "100%", marginBottom: 12 }}>
+        🎭 Simulyatorlar
+      </button>
       <h3 style={{ margin: "0 0 8px" }}>Testlar</h3>
       {tests.length === 0 && <p style={{ opacity: 0.6 }}>Hozircha test yo'q</p>}
       {tests.map((t2) => (
@@ -105,6 +154,158 @@ function TestList({
         </button>
       ))}
     </div>
+  );
+}
+
+function SimulatorList({
+  user,
+  simulators,
+  onStart,
+  onBack,
+}: {
+  user: UserDto | null;
+  simulators: SimulatorListItem[];
+  onStart: (id: string) => void;
+  onBack: () => void;
+}) {
+  return (
+    <div style={page}>
+      <div style={{ marginBottom: 16 }}>
+        <h2 style={{ margin: 0 }}>🎭 Simulyatorlar</h2>
+        <p style={{ margin: 0, opacity: 0.6, fontSize: 13 }}>{user?.fullName}</p>
+      </div>
+      {simulators.length === 0 && <p style={{ opacity: 0.6 }}>Hozircha simulyator yo'q</p>}
+      {simulators.map((s) => (
+        <button
+          key={s.id}
+          onClick={() => onStart(s.id)}
+          style={{ ...card, borderLeft: `4px solid ${s.color ?? "#2AABEE"}` }}
+        >
+          <b>{s.name}</b>
+          {s.description && (
+            <span style={{ opacity: 0.7, fontSize: 13 }}>{s.description}</span>
+          )}
+          <span style={{ opacity: 0.6, fontSize: 12 }}>
+            {s.situationCount} vaziyat · {s.isDemo ? "demo" : s.tier}
+          </span>
+        </button>
+      ))}
+      <button onClick={onBack} style={{ ...primary, marginTop: 16, background: "#64748b" }}>
+        ← Ortga
+      </button>
+    </div>
+  );
+}
+
+function StatsBar({ stats, labels }: { stats: StatMap; labels: Record<string, string> }) {
+  const entries = Object.entries(stats);
+  if (entries.length === 0) return null;
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "8px 0 16px" }}>
+      {entries.map(([key, val]) => (
+        <div
+          key={key}
+          style={{
+            padding: "4px 10px",
+            borderRadius: 999,
+            background: "#f1f5f9",
+            fontSize: 13,
+            fontWeight: 600,
+          }}
+        >
+          {labels[key] ?? key}: {val}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SimulatorRunner({
+  start,
+  lang,
+  onDone,
+}: {
+  start: SimulatorStart;
+  lang: string;
+  onDone: (r: SimulatorFinishResult) => void;
+}) {
+  const [situation, setSituation] = useState(start.situation);
+  const [stats, setStats] = useState<StatMap>(start.stats);
+  const [total] = useState(start.total);
+  const [busy, setBusy] = useState(false);
+  const labels: Record<string, string> = {};
+  for (const d of start.statDefs) labels[d.key] = d.label ?? d.key;
+
+  async function pick(choiceId: string) {
+    if (busy || !situation) return;
+    setBusy(true);
+    try {
+      const res = await submitChoice(start.attemptId, situation.id, choiceId, lang);
+      setStats(res.stats);
+      if (res.done || !res.situation) {
+        onDone(await finishSimulator(start.attemptId));
+      } else {
+        setSituation(res.situation);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!situation) {
+    return <Center>{t(lang, "loading")}</Center>;
+  }
+
+  return (
+    <div style={page}>
+      <p style={{ opacity: 0.6, margin: 0 }}>
+        {situation.index + 1} / {total}
+      </p>
+      <StatsBar stats={stats} labels={labels} />
+      <h3 style={{ marginTop: 4 }}>{situation.content}</h3>
+      {situation.choices.map((c) => (
+        <button key={c.id} onClick={() => pick(c.id)} disabled={busy} style={card}>
+          {c.text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function SimulatorResult({
+  result,
+  onBack,
+}: {
+  result: SimulatorFinishResult;
+  onBack: () => void;
+}) {
+  return (
+    <Center>
+      <h2 style={{ margin: 0 }}>Natija</h2>
+      {result.rank ? (
+        <>
+          <div style={{ fontSize: 56 }}>{result.rank.emoji}</div>
+          <div style={{ fontSize: 24, fontWeight: 700 }}>{result.rank.name}</div>
+          {result.rank.desc && <p style={{ margin: 0, opacity: 0.7 }}>{result.rank.desc}</p>}
+        </>
+      ) : (
+        <div style={{ fontSize: 48, fontWeight: 700 }}>{result.score}</div>
+      )}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center", marginTop: 8 }}>
+        {Object.entries(result.stats).map(([key, val]) => (
+          <div
+            key={key}
+            style={{ padding: "4px 10px", borderRadius: 999, background: "#f1f5f9", fontSize: 13, fontWeight: 600 }}
+          >
+            {key}: {val}
+          </div>
+        ))}
+      </div>
+      <p style={{ margin: "8px 0 0", opacity: 0.6 }}>Umumiy ball: {result.score}</p>
+      <button onClick={onBack} style={{ ...primary, marginTop: 16 }}>
+        Simulyatorlarga qaytish
+      </button>
+    </Center>
   );
 }
 
