@@ -411,3 +411,34 @@ export interface UserLeaderboard {
   period: string;
   leaderboard: UserLeaderboardRow[];
 }
+
+// ─────────────── Admin panel (M7 · MP-081) ───────────────
+export interface AdminAnalytics {
+  users: { total: number; premium: number; free: number; conversionPercent: number };
+  attempts: { total: number; completed: number; completionPercent: number };
+  payments: { pending: number; approved: number; rejected: number; revenue: number };
+  certificates: number;
+  moduleUsage: {
+    tests: { started: number; completed: number };
+    simulators: { started: number; completed: number };
+    lessons: { started: number; completed: number };
+    live: number;
+    duels: number;
+  };
+}
+
+export interface AdminPaymentRequest {
+  id: string;
+  userId: string;
+  userName: string;
+  username: string | null;
+  tier: string;
+  amount: number;
+  method: string;
+  status: string;
+  note: string | null;
+  hasReceipt: boolean;
+  createdAt: string;
+  reviewedAt: string | null;
+  reviewedBy: string | null;
+}

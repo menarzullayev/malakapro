@@ -32,8 +32,26 @@ model User {
   certificates      Certificate[]
   referralsMade     Referral[]         @relation("Referrer")
   referredBy        Referral?          @relation("Referred")
+  refreshTokens     RefreshToken[]
 
   @@map("users")
+}
+
+// ─────────────── Refresh token rotatsiyasi [MP-088, ADR-0030] ───────────────
+// Har refresh JWT bir `jti` (bu jadval qatori id'si) bilan bog'lanadi. `POST
+// /auth/refresh` YANGI token beradi va eskisini `revokedAt` bilan bekor qiladi.
+// Bekor qilingan/allaqachon ishlatilgan tokenni qayta ishlatish rad etiladi
+// (reuse detection) — o'g'irlangan tokenni cheklaydi.
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  revokedAt DateTime? @map("revoked_at")
+  expiresAt DateTime  @map("expires_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
 }
 
 model Language {

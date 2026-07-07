@@ -1,5 +1,7 @@
 import type { ApiEnvelope, AuthResponse, UserDto } from "@malakapro/shared";
 import type {
+  AdminAnalytics,
+  AdminPaymentRequest,
   AnswerResult,
   AttemptStart,
   CertificateItem,
@@ -338,6 +340,34 @@ export async function getLeaderboard(period: "week" | "all"): Promise<UserLeader
 
 export async function getUserStats(): Promise<ProfileStats> {
   return unwrap<ProfileStats>(await fetch(`${API_BASE}/user/stats`, { headers: authHeader() }));
+}
+
+// ─────────────── Admin panel (M7 · MP-081) ───────────────
+export async function getAdminAnalytics(): Promise<AdminAnalytics> {
+  return unwrap<AdminAnalytics>(
+    await fetch(`${API_BASE}/admin/analytics`, { headers: authHeader() }),
+  );
+}
+
+export async function getAdminPaymentRequests(status?: string): Promise<AdminPaymentRequest[]> {
+  const q = status ? `?status=${encodeURIComponent(status)}` : "";
+  return unwrap<AdminPaymentRequest[]>(
+    await fetch(`${API_BASE}/admin/payment-requests${q}`, { headers: authHeader() }),
+  );
+}
+
+export async function reviewAdminPaymentRequest(
+  id: string,
+  status: "approved" | "rejected",
+  note?: string,
+): Promise<{ id: string; status: string }> {
+  return unwrap(
+    await fetch(`${API_BASE}/admin/payment-requests/${id}`, {
+      method: "PATCH",
+      headers: { ...authHeader(), "Content-Type": "application/json" },
+      body: JSON.stringify({ status, note }),
+    }),
+  );
 }
 
 /** Nisbiy API yo'lini to'liq URL'ga aylantiradi (PDF ochish uchun). */
