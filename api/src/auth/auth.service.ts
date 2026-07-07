@@ -1,0 +1,123 @@
+import { Injectable, UnauthorizedException } from "@nestjs/common";
+import { JwtService } from "@nestjs/jwt";
+import { createHmac } from "crypto";
+import type { AuthResponse, Lang, Role, UserDto } from "@malakapro/shared";
+import { PrismaService } from "../prisma/prisma.service";
+
+@Injectable()
+export class AuthService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly jwt: JwtService,
+  ) {}
+
+  /** Telegram WebApp initData ni HMAC bilan tekshirish */
+  private verifyInitData(initData: string): Record<string, string> & { id: number } {
+    const token = process.env.BOT_TOKEN;
+    if (!token) throw new UnauthorizedException("BOT_TOKEN sozlanmagan");
+    const params = new URLSearchParams(initData);
+    const hash = params.get("hash");
+    if (!hash) throw new UnauthorizedException("initData: hash yo'q");
+    params.delete("hash");
+    const dataCheckString = [...params.entries()]
+      .map(([k, v]) => `${k}=${v}`)
+      .sort()
+      .join("\n");
+    const secret = createHmac("sha256", "WebAppData").update(token).digest();
+    const computed = createHmac("sha256", secret).update(dataCheckString).digest("hex");
+    if (computed !== hash) throw new UnauthorizedException("initData: imzo noto'g'ri");
+    const authDate = Number(params.get("auth_date") ?? 0);
+    if (!authDate || Math.floor(Date.now() / 1000) - authDate > 86400) {
+      throw new UnauthorizedException("initData: eskirgan");
+    }
+    const userJson = params.get("user");
+    if (!userJson) throw new UnauthorizedException("initData: user yo'q");
+    return JSON.parse(userJson);
+  }
+
+  async login(initData: string): Promise<AuthResponse> {
+    const tg = this.verifyInitData(initData);
+    const telegramId = String(tg.id);
+    const roots = (process.env.ROOT_TELEGRAM_IDS ?? "")
+      .split(",")
+      .map((s) => s.trim());
+    const isSuper = roots.includes(telegramId);
+    const fullName =
+      [tg["first_name"], tg["last_name"]].filter(Boolean).join(" ") || "User";
+    const lc = tg["language_code"];
+    const language: Lang = lc === "ru" || lc === "en" ? lc : "uz";
+
+    const user = await this.prisma.user.upsert({
+      where: { telegramId },
+      create: {
+        telegramId,
+        fullName,
+        username: tg["username"] ?? null,
+        language,
+        role: isSuper ? "superadmin" : "user",
+      },
+      update: {
+        fullName,
+        username: tg["username"] ?? null,
+        ...(isSuper ? { role: "superadmin" } : {}),
+      },
+    });
+    return this.issue(user);
+  }
+
+  async refresh(refreshToken: string): Promise<AuthResponse> {
+    let decoded: { sub: string; typ?: string };
+    try {
+      decoded = this.jwt.verify(refreshToken);
+    } catch {
+      throw new UnauthorizedException("refresh: noto'g'ri");
+    }
+    if (decoded.typ !== "refresh") throw new UnauthorizedException("refresh: tur noto'g'ri");
+    const user = await this.prisma.user.findUnique({ where: { id: decoded.sub } });
+    if (!user) throw new UnauthorizedException("refresh: user topilmadi");
+    return this.issue(user);
+  }
+
+  async profile(userId: string): Promise<UserDto> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new UnauthorizedException();
+    return this.toDto(user);
+  }
+
+  private toDto(user: {
+    id: string;
+    telegramId: string;
+    fullName: string;
+    language: string;
+    isPremium: boolean;
+    role: string;
+  }): UserDto {
+    return {
+      id: user.id,
+      telegramId: user.telegramId,
+      fullName: user.fullName,
+      language: user.language as Lang,
+      isPremium: user.isPremium,
+      role: user.role as Role,
+    };
+  }
+
+  private issue(user: {
+    id: string;
+    telegramId: string;
+    fullName: string;
+    language: string;
+    isPremium: boolean;
+    role: string;
+  }): AuthResponse {
+    const accessToken = this.jwt.sign(
+      { sub: user.id, tid: user.telegramId, role: user.role },
+      { expiresIn: Number(process.env.JWT_ACCESS_TTL ?? 3600) },
+    );
+    const refreshToken = this.jwt.sign(
+      { sub: user.id, typ: "refresh" },
+      { expiresIn: Number(process.env.JWT_REFRESH_TTL ?? 2592000) },
+    );
+    return { user: this.toDto(user), accessToken, refreshToken };
+  }
+}

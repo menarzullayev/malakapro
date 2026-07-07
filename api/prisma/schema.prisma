@@ -1,0 +1,33 @@
+// Malaka Pro — Prisma sxema (M0). Dev: SQLite; production maqsad: PostgreSQL.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id         String   @id @default(uuid())
+  telegramId String   @unique @map("telegram_id")
+  fullName   String   @map("full_name")
+  username   String?
+  phone      String?
+  language   String   @default("uz")
+  isPremium  Boolean  @default(false) @map("is_premium")
+  role       String   @default("user") // user | admin | superadmin
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
+model Language {
+  code      String  @id
+  name      String
+  isActive  Boolean @default(true) @map("is_active")
+  isDefault Boolean @default(false) @map("is_default")
+
+  @@map("languages")
+}
