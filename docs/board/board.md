@@ -169,5 +169,13 @@
 ## 📌 Blocked / eslatmalar
 - (yo'q)
 
+## 🆕 Qo'shimcha qarorlar (ADR 0027–0030) → backlog
+- **MP-017** `StorageProvider` interfeysi (lokal → R2-ready) [ADR-0027] · 📋
+- **MP-013+** CI **test-gate** (bloklovchi) + deploy **healthcheck rollback** [ADR-0028]
+- **MP-099+** test steki: Jest+Supertest / RTL / Playwright [ADR-0029]
+- **MP-097+** `@nestjs/throttler` + Cloudflare WAF/Zero Trust [ADR-0030]
+- **MP-088** refresh token rotation (E7/M7) [ADR-0030] · 📋
+- Staging — kechiktirildi (prod-only hozir) [ADR-0028]
+
 ## 📈 Umumiy progress
 **~14 / ~82 task** · **0 / 8 milestone** — M0 yadro ishlaydi: `pnpm -r build` yashil, **auth initData→JWT→RBAC E2E ✅** (login 201 / profile 200 / no-auth 401), CI + deploy skript + supervisord config tayyor. Qolgan M0: webhook (MP-009), Redis (MP-012). Keyingi: M1 test moduli.

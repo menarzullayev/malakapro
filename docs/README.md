@@ -36,7 +36,7 @@ Har bir muhim qaror quyidagi formatда qabul qilinadi:
 | 04-prd | ✅ tayyor (v1) — ADR 0009–0011 |
 | 05-domain-model | ✅ tayyor (v1) — ADR 0012–0014 |
 | 06-architecture | ✅ tayyor (v1) — ADR 0015–0017 |
-| 07-adr | 🔄 doimiy jurnal (0001–0026) |
+| 07-adr | 🔄 doimiy jurnal (0001–0030) |
 | 08-technical-spec | ✅ tayyor (v1) — ADR 0018–0020 |
 | 09-development-plan | ✅ tayyor (v1) — ADR 0021–0023 |
 | 10-operations | ✅ tayyor (v1) — ADR 0024–0026 |
