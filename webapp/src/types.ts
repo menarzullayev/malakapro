@@ -324,3 +324,90 @@ export interface FileDownload {
   url: string;
   expiresIn: number;
 }
+
+// ─────────────── Premium / To'lov / Sertifikat / Referral (M6) ───────────────
+export interface TierInfo {
+  tier: string;
+  name: string;
+  price: number;
+  features: string[];
+}
+
+export interface PaymentInstructions {
+  tier: string;
+  method: string;
+  awaitingReceipt: boolean;
+  instructions: {
+    method: string;
+    cardNumber?: string;
+    cardHolder?: string;
+    instructions?: string;
+    amount: number;
+  };
+}
+
+export interface PaymentRequestItem {
+  id: string;
+  tier: string;
+  amount: number;
+  status: string;
+  note?: string | null;
+  hasReceipt: boolean;
+  createdAt: string;
+  reviewedAt?: string | null;
+}
+
+export interface PaymentRequestCreated {
+  id: string;
+  tier: string;
+  amount: number;
+  status: string;
+  hasReceipt: boolean;
+  createdAt: string;
+}
+
+export interface SubscriptionStatus {
+  isPremium: boolean;
+  tier: string;
+  expiresAt: string | null;
+  status: string;
+}
+
+export interface CertificateItem {
+  id: string;
+  code: string;
+  title: string;
+  issuedAt: string;
+  attemptId: string | null;
+  hasPdf: boolean;
+  pdfUrl: string | null;
+  verifyPath: string;
+}
+
+export interface ReferralInfo {
+  code: string;
+  link: string;
+  count: number;
+  rewardDays: number;
+}
+
+export interface ProfileStats {
+  testsCompleted: number;
+  avgPercent: number;
+  bestPercent: number;
+  simulatorsCompleted: number;
+  lessonsCompleted: number;
+  certificates: number;
+}
+
+export interface UserLeaderboardRow {
+  userId: string;
+  fullName?: string;
+  totalScore: number;
+  rank: number;
+}
+
+export interface UserLeaderboard {
+  period: string;
+  leaderboard: UserLeaderboardRow[];
+}

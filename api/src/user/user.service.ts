@@ -1,0 +1,166 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import { PrismaService } from "../prisma/prisma.service";
+import { extendByDays } from "../payment/subscription";
+import { profileStats, rankUsers, referralReward } from "./ranking";
+
+/** Referral deep-link start-param prefiksi (bot `/start ref_<userId>`). */
+const REF_PREFIX = "ref_";
+const REWARD_PER_REFERRAL = Number(process.env.REFERRAL_REWARD_DAYS ?? 3);
+
+@Injectable()
+export class UserService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** Referral kodini userId'дан yasaydi (deep-link start-param). */
+  private refCode(userId: string): string {
+    return `${REF_PREFIX}${userId}`;
+  }
+
+  /** start-param'дан referrer userId'ni ajratadi (yaroqsiz bo'lsa null). */
+  private parseRef(startParam: string): string | null {
+    if (!startParam?.startsWith(REF_PREFIX)) return null;
+    const id = startParam.slice(REF_PREFIX.length).trim();
+    return id.length > 0 ? id : null;
+  }
+
+  /** Foydalanuvchining referral ma'lumoti — link + soni + mukofot. */
+  async referral(userId: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException("Foydalanuvchi topilmadi");
+    const count = await this.prisma.referral.count({
+      where: { referrerId: userId },
+    });
+    const botUser = process.env.BOT_USERNAME || "MalakaProBot";
+    const code = this.refCode(userId);
+    return {
+      code,
+      link: `https://t.me/${botUser}?start=${code}`,
+      count,
+      rewardDays: referralReward(count, REWARD_PER_REFERRAL),
+    };
+  }
+
+  /**
+   * Referralni qayd etadi (bot `/start ref_<id>` yoki webapp). `startParam` —
+   * referrer kodi. Faqat bir marta; o'ziga o'zi taqiqlanadi; referrer premium-kun oladi.
+   */
+  async claim(referredId: string, startParam: string) {
+    const referrerId = this.parseRef(startParam);
+    if (!referrerId) throw new BadRequestException("Referral kodi yaroqsiz");
+    if (referrerId === referredId) {
+      throw new BadRequestException("O'zini taklif qilib bo'lmaydi");
+    }
+    const referrer = await this.prisma.user.findUnique({
+      where: { id: referrerId },
+    });
+    if (!referrer) throw new NotFoundException("Taklif qiluvchi topilmadi");
+
+    // Har user faqat bir marta taklif qilinadi (referredId unique).
+    const existing = await this.prisma.referral.findUnique({
+      where: { referredId },
+    });
+    if (existing) {
+      return { claimed: false, reason: "already_referred" };
+    }
+
+    await this.prisma.referral.create({
+      data: { referrerId, referredId, reward: REWARD_PER_REFERRAL },
+    });
+
+    // Referrerga premium-kun beramiz (mavjud faol obunani uzaytiramiz / yangi).
+    const now = Date.now();
+    const active = await this.prisma.subscription.findFirst({
+      where: { userId: referrerId, status: "active", expiresAt: { gt: new Date() } },
+      orderBy: { expiresAt: "desc" },
+    });
+    const currentExpiry = active?.expiresAt ? active.expiresAt.getTime() : null;
+    const expiresAt = new Date(extendByDays(currentExpiry, REWARD_PER_REFERRAL, now));
+    if (active) {
+      await this.prisma.subscription.update({
+        where: { id: active.id },
+        data: { expiresAt },
+      });
+    } else {
+      await this.prisma.subscription.create({
+        data: {
+          userId: referrerId,
+          tier: "standart",
+          startedAt: new Date(now),
+          expiresAt,
+          status: "active",
+        },
+      });
+    }
+    await this.prisma.user.update({
+      where: { id: referrerId },
+      data: { isPremium: true },
+    });
+
+    return { claimed: true, referrerId, rewardDays: REWARD_PER_REFERRAL };
+  }
+
+  /**
+   * Leaderboard — urinishlar bo'yicha umumiy ball. `period`: week | all.
+   * Reyting sof funksiya `rankUsers` bilan saralanadi.
+   */
+  async leaderboard(period: "week" | "all", limit = 50) {
+    const since =
+      period === "week"
+        ? new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+        : null;
+    const attempts = await this.prisma.attempt.findMany({
+      where: {
+        status: "completed",
+        ...(since ? { finishedAt: { gte: since } } : {}),
+      },
+      select: { userId: true, score: true },
+    });
+    const totals = new Map<string, number>();
+    for (const a of attempts) {
+      totals.set(a.userId, (totals.get(a.userId) ?? 0) + a.score);
+    }
+    const userIds = [...totals.keys()];
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: userIds } },
+      select: { id: true, fullName: true },
+    });
+    const nameById = new Map(users.map((u) => [u.id, u.fullName]));
+    const rows = userIds.map((id) => ({
+      userId: id,
+      fullName: nameById.get(id) ?? "User",
+      totalScore: totals.get(id) ?? 0,
+    }));
+    const ranked = rankUsers(rows).slice(0, limit);
+    return { period, leaderboard: ranked };
+  }
+
+  /** Profil statistikasi — yakunlangan test soni, o'rtacha va eng yaxshi foiz. */
+  async stats(userId: string) {
+    const attempts = await this.prisma.attempt.findMany({
+      where: { userId },
+      select: { percentage: true, status: true },
+    });
+    const s = profileStats(attempts);
+    const [simCount, lessonCount, certCount] = await Promise.all([
+      this.prisma.simulatorAttempt.count({
+        where: { userId, status: "completed" },
+      }),
+      this.prisma.lessonAttempt.count({
+        where: { userId, status: "completed" },
+      }),
+      this.prisma.certificate.count({ where: { userId, isDeleted: false } }),
+    ]);
+    return {
+      testsCompleted: s.completed,
+      avgPercent: s.avgPercent,
+      bestPercent: s.bestPercent,
+      simulatorsCompleted: simCount,
+      lessonsCompleted: lessonCount,
+      certificates: certCount,
+    };
+  }
+}

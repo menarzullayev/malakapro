@@ -1,0 +1,179 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import { join } from "path";
+import { PAID_TIERS } from "@malakapro/shared";
+import { PrismaService } from "../prisma/prisma.service";
+import { STORAGE_PROVIDER, StorageProvider } from "../storage/storage.provider";
+import {
+  PAYMENT_PROVIDER,
+  PaymentProvider,
+} from "./payment.provider";
+import { tierCatalog } from "./tiers";
+
+interface CreateRequestDto {
+  tier: string;
+  ext?: string;
+  mime?: string;
+  base64?: string; // chek rasmi (base64) — ixtiyoriy (keyin yuklash mumkin)
+}
+
+const MAX_RECEIPT_BYTES = Number(
+  process.env.RECEIPT_MAX_BYTES ?? 5 * 1024 * 1024,
+); // 5MB
+
+@Injectable()
+export class PaymentService {
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(STORAGE_PROVIDER) private readonly storage: StorageProvider,
+    @Inject(PAYMENT_PROVIDER) private readonly provider: PaymentProvider,
+  ) {}
+
+  /** Yagona sozlama qatorini (bo'lmasa yaratib) qaytaradi. */
+  private async settings() {
+    return this.prisma.paymentSettings.upsert({
+      where: { id: "singleton" },
+      create: { id: "singleton" },
+      update: {},
+    });
+  }
+
+  /** Tarif narxi (so'm) — PaymentSettings'дан. */
+  private priceFor(
+    tier: string,
+    s: { priceStandart: number; pricePro: number },
+  ): number {
+    if (tier === "standart") return s.priceStandart;
+    if (tier === "pro") return s.pricePro;
+    return 0;
+  }
+
+  /** Tariflar ro'yxati (narxlar bilan). */
+  async tiers() {
+    const s = await this.settings();
+    return tierCatalog({ standart: s.priceStandart, pro: s.pricePro });
+  }
+
+  /** To'lov ko'rsatmalari — karta+summa (PaymentProvider orqali). */
+  async instructions(tier: string) {
+    if (!(PAID_TIERS as readonly string[]).includes(tier)) {
+      throw new BadRequestException("tier: standart | pro bo'lishi kerak");
+    }
+    const s = await this.settings();
+    const amount = this.priceFor(tier, s);
+    const res = this.provider.initiate(
+      { userId: "", tier, amount },
+      {
+        method: this.provider.method,
+        cardNumber: s.cardNumber,
+        cardHolder: s.cardHolder,
+        instructions: s.instructions,
+        amount,
+      },
+    );
+    return { tier, ...res };
+  }
+
+  /** To'lov so'rovi yuboradi (chek base64 → StorageProvider). Pending yaratiladi. */
+  async createRequest(userId: string, dto: CreateRequestDto) {
+    if (!(PAID_TIERS as readonly string[]).includes(dto.tier)) {
+      throw new BadRequestException("tier: standart | pro bo'lishi kerak");
+    }
+    const s = await this.settings();
+    const amount = this.priceFor(dto.tier, s);
+
+    // Avval yozuv (id kerak — chek storage kalitini yasash uchun).
+    const request = await this.prisma.paymentRequest.create({
+      data: {
+        userId,
+        tier: dto.tier,
+        amount,
+        method: this.provider.method,
+        status: "pending",
+      },
+    });
+
+    if (dto.base64) {
+      const buffer = Buffer.from(dto.base64, "base64");
+      if (buffer.length === 0) throw new BadRequestException("Chek bo'sh");
+      if (buffer.length > MAX_RECEIPT_BYTES) {
+        throw new BadRequestException(
+          `Chek juda katta (max ${MAX_RECEIPT_BYTES} bayt)`,
+        );
+      }
+      const ext = (dto.ext ?? "jpg").replace(/[^a-zA-Z0-9]/g, "").slice(0, 8);
+      const key = join("receipts", `${request.id}${ext ? "." + ext : ""}`);
+      await this.storage.put(key, buffer, dto.mime);
+      await this.prisma.paymentRequest.update({
+        where: { id: request.id },
+        data: { receiptStorageKey: key },
+      });
+      request.receiptStorageKey = key;
+    }
+
+    return {
+      id: request.id,
+      tier: request.tier,
+      amount: request.amount,
+      status: request.status,
+      hasReceipt: !!request.receiptStorageKey,
+      createdAt: request.createdAt,
+    };
+  }
+
+  /** Foydalanuvchining to'lov so'rovlari. */
+  async myRequests(userId: string) {
+    const rows = await this.prisma.paymentRequest.findMany({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      tier: r.tier,
+      amount: r.amount,
+      status: r.status,
+      note: r.note,
+      hasReceipt: !!r.receiptStorageKey,
+      createdAt: r.createdAt,
+      reviewedAt: r.reviewedAt,
+    }));
+  }
+
+  /** Foydalanuvchining joriy obunasi (faol bo'lsa). */
+  async myStatus(userId: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException("Foydalanuvchi topilmadi");
+    const sub = await this.prisma.subscription.findFirst({
+      where: { userId, status: "active", expiresAt: { gt: new Date() } },
+      orderBy: { expiresAt: "desc" },
+    });
+    return {
+      isPremium: user.isPremium,
+      tier: sub?.tier ?? "free",
+      expiresAt: sub?.expiresAt ?? null,
+      status: sub?.status ?? "none",
+    };
+  }
+
+  /** Chekni admin ko'rish uchun signed URL (guard controllerда). */
+  async receiptUrl(userId: string, requestId: string) {
+    const req = await this.prisma.paymentRequest.findUnique({
+      where: { id: requestId },
+    });
+    if (!req) throw new NotFoundException("To'lov so'rovi topilmadi");
+    if (req.userId !== userId) throw new ForbiddenException();
+    if (!req.receiptStorageKey) {
+      throw new NotFoundException("Chek yuklanmagan");
+    }
+    return {
+      requestId: req.id,
+      url: this.storage.signedUrl(req.id, Number(process.env.FILE_URL_TTL ?? 300)),
+    };
+  }
+}

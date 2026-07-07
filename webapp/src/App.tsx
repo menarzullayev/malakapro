@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ChangeEvent, type ReactNode } from "react";
 import type { UserDto } from "@malakapro/shared";
 import { getTelegram } from "./telegram";
 import {
@@ -27,6 +27,16 @@ import {
   startSimulator,
   submitAnswer,
   submitChoice,
+  getTiers,
+  getPaymentInstructions,
+  getSubscriptionStatus,
+  submitPaymentRequest,
+  getMyPaymentRequests,
+  getMyCertificates,
+  getReferral,
+  getLeaderboard,
+  getUserStats,
+  apiUrl,
 } from "./api";
 import type {
   AttemptStart,
@@ -50,6 +60,14 @@ import type {
   SimulatorStart,
   StatMap,
   TestListItem,
+  TierInfo,
+  PaymentInstructions,
+  PaymentRequestItem,
+  SubscriptionStatus,
+  CertificateItem,
+  ReferralInfo,
+  ProfileStats,
+  UserLeaderboard,
 } from "./types";
 import { getSocket } from "./socket";
 import { t } from "./i18n";
@@ -71,7 +89,11 @@ type Screen =
   | { name: "live-list" }
   | { name: "live-play"; test: LiveTestDetail; join: LiveJoinResult }
   | { name: "duel-play"; start: DuelStart }
-  | { name: "duel-result"; result: DuelResult };
+  | { name: "duel-result"; result: DuelResult }
+  | { name: "premium" }
+  | { name: "leaderboard" }
+  | { name: "certificates" }
+  | { name: "profile" };
 
 function pickLang(code?: string): string {
   return code === "ru" ? "ru" : code === "en" ? "en" : "uz";
@@ -274,6 +296,18 @@ export default function App() {
   if (screen.name === "duel-result") {
     return <DuelResultView result={screen.result} onBack={() => setScreen({ name: "live-list" })} />;
   }
+  if (screen.name === "premium") {
+    return <PremiumScreen user={user} onBack={() => setScreen({ name: "list" })} />;
+  }
+  if (screen.name === "leaderboard") {
+    return <LeaderboardScreen onBack={() => setScreen({ name: "list" })} />;
+  }
+  if (screen.name === "certificates") {
+    return <CertificatesScreen onBack={() => setScreen({ name: "list" })} />;
+  }
+  if (screen.name === "profile") {
+    return <ProfileScreen user={user} onBack={() => setScreen({ name: "list" })} />;
+  }
   return (
     <TestList
       user={user}
@@ -282,6 +316,10 @@ export default function App() {
       onGoCourses={() => setScreen({ name: "course-list" })}
       onGoMaterials={() => setScreen({ name: "material-list" })}
       onGoLive={() => setScreen({ name: "live-list" })}
+      onGoPremium={() => setScreen({ name: "premium" })}
+      onGoLeaderboard={() => setScreen({ name: "leaderboard" })}
+      onGoCertificates={() => setScreen({ name: "certificates" })}
+      onGoProfile={() => setScreen({ name: "profile" })}
       onStart={async (id) => {
         const a = await startAttempt(id, lang);
         setScreen({ name: "test", attempt: a });
@@ -298,6 +336,10 @@ function TestList({
   onGoCourses,
   onGoMaterials,
   onGoLive,
+  onGoPremium,
+  onGoLeaderboard,
+  onGoCertificates,
+  onGoProfile,
 }: {
   user: UserDto | null;
   tests: TestListItem[];
@@ -306,12 +348,21 @@ function TestList({
   onGoCourses: () => void;
   onGoMaterials: () => void;
   onGoLive: () => void;
+  onGoPremium: () => void;
+  onGoLeaderboard: () => void;
+  onGoCertificates: () => void;
+  onGoProfile: () => void;
 }) {
   return (
     <div style={page}>
-      <div style={{ marginBottom: 16 }}>
-        <h2 style={{ margin: 0 }}>Malaka Pro</h2>
-        <p style={{ margin: 0, opacity: 0.6, fontSize: 13 }}>{user?.fullName}</p>
+      <div style={{ marginBottom: 16, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <div>
+          <h2 style={{ margin: 0 }}>Malaka Pro {user?.isPremium ? "💎" : ""}</h2>
+          <p style={{ margin: 0, opacity: 0.6, fontSize: 13 }}>{user?.fullName}</p>
+        </div>
+        <button onClick={onGoProfile} style={{ ...iconBtn }} title="Profil">
+          👤
+        </button>
       </div>
       <button onClick={onGoSimulator} style={{ ...primary, width: "100%", marginBottom: 8 }}>
         🎭 Simulyatorlar
@@ -322,8 +373,17 @@ function TestList({
       <button onClick={onGoMaterials} style={{ ...primary, width: "100%", marginBottom: 8 }}>
         📁 Materiallar
       </button>
-      <button onClick={onGoLive} style={{ ...primary, width: "100%", marginBottom: 12, background: "#ef4444" }}>
+      <button onClick={onGoLive} style={{ ...primary, width: "100%", marginBottom: 8, background: "#ef4444" }}>
         ⚡ Live + Duel
+      </button>
+      <button onClick={onGoLeaderboard} style={{ ...primary, width: "100%", marginBottom: 8, background: "#f59e0b" }}>
+        🏆 Reyting
+      </button>
+      <button onClick={onGoCertificates} style={{ ...primary, width: "100%", marginBottom: 8, background: "#10b981" }}>
+        🎓 Sertifikatlar
+      </button>
+      <button onClick={onGoPremium} style={{ ...primary, width: "100%", marginBottom: 12, background: "#8b5cf6" }}>
+        💎 Premium
       </button>
       <h3 style={{ margin: "0 0 8px" }}>Testlar</h3>
       {tests.length === 0 && <p style={{ opacity: 0.6 }}>Hozircha test yo'q</p>}
@@ -984,6 +1044,350 @@ function DuelResultView({ result, onBack }: { result: DuelResult; onBack: () => 
   );
 }
 
+// ─────────────── Premium / To'lov / Sertifikat / Profil (M6) ───────────────
+function fmtSum(amount: number): string {
+  if (!amount) return "—";
+  return `${amount.toLocaleString("ru-RU")} so'm`;
+}
+
+function PremiumScreen({ user, onBack }: { user: UserDto | null; onBack: () => void }) {
+  const [tiers, setTiers] = useState<TierInfo[]>([]);
+  const [status, setStatus] = useState<SubscriptionStatus | null>(null);
+  const [requests, setRequests] = useState<PaymentRequestItem[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [instr, setInstr] = useState<PaymentInstructions | null>(null);
+  const [receipt, setReceipt] = useState<{ base64: string; ext: string; mime: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+
+  async function refresh() {
+    const [t2, st, rq] = await Promise.all([getTiers(), getSubscriptionStatus(), getMyPaymentRequests()]);
+    setTiers(t2);
+    setStatus(st);
+    setRequests(rq);
+  }
+
+  useEffect(() => {
+    void refresh();
+  }, []);
+
+  async function choose(tier: string) {
+    setSelected(tier);
+    setMsg("");
+    setReceipt(null);
+    setInstr(await getPaymentInstructions(tier));
+  }
+
+  function onFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const res = String(reader.result);
+      const base64 = res.includes(",") ? res.split(",")[1] : res;
+      const ext = file.name.split(".").pop() || "jpg";
+      setReceipt({ base64, ext, mime: file.type || "image/jpeg" });
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function submit() {
+    if (!selected || busy) return;
+    setBusy(true);
+    setMsg("");
+    try {
+      await submitPaymentRequest({ tier: selected, ...(receipt ?? {}) });
+      setMsg("✅ So'rovingiz yuborildi. Admin tasdiqlagach premium faollashadi.");
+      setSelected(null);
+      setInstr(null);
+      setReceipt(null);
+      await refresh();
+    } catch (e) {
+      setMsg("⚠️ " + (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div style={page}>
+      <h2 style={{ margin: 0 }}>💎 Premium</h2>
+      {status && (
+        <p style={{ opacity: 0.7, fontSize: 13, margin: "6px 0" }}>
+          Joriy: <b>{status.tier}</b>
+          {status.expiresAt ? ` · ${new Date(status.expiresAt).toISOString().slice(0, 10)} gacha` : ""}
+          {user?.isPremium ? " 💎" : ""}
+        </p>
+      )}
+
+      {tiers.map((t2) => (
+        <div key={t2.tier} style={{ ...card, cursor: "default" }}>
+          <b>
+            {t2.tier === "pro" ? "🏆 " : t2.tier === "standart" ? "⭐ " : ""}
+            {t2.name} — {t2.price ? fmtSum(t2.price) : "Bepul"}
+          </b>
+          <ul style={{ margin: "6px 0", paddingLeft: 18, opacity: 0.75, fontSize: 13 }}>
+            {t2.features.map((f, i) => (
+              <li key={i}>{f}</li>
+            ))}
+          </ul>
+          {t2.tier !== "free" && (
+            <button
+              onClick={() => void choose(t2.tier)}
+              style={{ ...primary, marginTop: 4, background: "#8b5cf6" }}
+            >
+              To'lash
+            </button>
+          )}
+        </div>
+      ))}
+
+      {instr && selected && (
+        <div style={{ ...card, cursor: "default", background: "#f8fafc" }}>
+          <b>To'lov ko'rsatmalari ({selected})</b>
+          <p style={{ margin: "6px 0", fontSize: 14 }}>
+            Summa: <b>{fmtSum(instr.instructions.amount)}</b>
+          </p>
+          {instr.instructions.cardNumber && (
+            <p style={{ margin: "2px 0", fontSize: 14 }}>
+              Karta: <b>{instr.instructions.cardNumber}</b>
+            </p>
+          )}
+          {instr.instructions.cardHolder && (
+            <p style={{ margin: "2px 0", fontSize: 14 }}>Egasi: {instr.instructions.cardHolder}</p>
+          )}
+          {instr.instructions.instructions && (
+            <p style={{ margin: "6px 0", fontSize: 13, opacity: 0.75 }}>
+              {instr.instructions.instructions}
+            </p>
+          )}
+          <label style={{ fontSize: 13, opacity: 0.75, marginTop: 6 }}>Chek rasmini yuklang:</label>
+          <input type="file" accept="image/*" onChange={onFile} style={{ margin: "6px 0" }} />
+          {receipt && <p style={{ fontSize: 12, color: "#16a34a" }}>✅ Chek tanlandi</p>}
+          <button
+            onClick={submit}
+            disabled={busy}
+            style={{ ...primary, marginTop: 6, width: "100%", background: "#22c55e" }}
+          >
+            So'rov yuborish
+          </button>
+        </div>
+      )}
+
+      {msg && <p style={{ fontSize: 14, margin: "8px 0" }}>{msg}</p>}
+
+      {requests.length > 0 && (
+        <>
+          <h3 style={{ margin: "16px 0 8px" }}>Mening so'rovlarim</h3>
+          {requests.map((r) => (
+            <div key={r.id} style={{ ...card, cursor: "default" }}>
+              <b>
+                {r.tier} · {fmtSum(r.amount)}
+              </b>
+              <span style={{ fontSize: 13, opacity: 0.7 }}>
+                {r.status === "approved"
+                  ? "✅ tasdiqlangan"
+                  : r.status === "rejected"
+                    ? "❌ rad etilgan"
+                    : "⏳ ko'rib chiqilmoqda"}
+                {r.note ? ` · ${r.note}` : ""}
+              </span>
+            </div>
+          ))}
+        </>
+      )}
+
+      <button onClick={onBack} style={{ ...primary, marginTop: 16, background: "#64748b" }}>
+        ← Ortga
+      </button>
+    </div>
+  );
+}
+
+function LeaderboardScreen({ onBack }: { onBack: () => void }) {
+  const [period, setPeriod] = useState<"week" | "all">("all");
+  const [board, setBoard] = useState<UserLeaderboard | null>(null);
+
+  useEffect(() => {
+    void (async () => setBoard(await getLeaderboard(period)))();
+  }, [period]);
+
+  return (
+    <div style={page}>
+      <h2 style={{ margin: 0 }}>🏆 Reyting</h2>
+      <div style={{ display: "flex", gap: 8, margin: "12px 0" }}>
+        <button
+          onClick={() => setPeriod("week")}
+          style={{ ...primary, flex: 1, background: period === "week" ? "#f59e0b" : "#94a3b8" }}
+        >
+          Hafta
+        </button>
+        <button
+          onClick={() => setPeriod("all")}
+          style={{ ...primary, flex: 1, background: period === "all" ? "#f59e0b" : "#94a3b8" }}
+        >
+          Umumiy
+        </button>
+      </div>
+      {!board || board.leaderboard.length === 0 ? (
+        <p style={{ opacity: 0.6 }}>Reyting hali bo'sh</p>
+      ) : (
+        board.leaderboard.map((r) => (
+          <div
+            key={r.userId}
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              padding: "8px 12px",
+              borderRadius: 8,
+              background: r.rank === 1 ? "#fef3c7" : r.rank <= 3 ? "#fef9c3" : "#f1f5f9",
+              marginBottom: 4,
+              fontSize: 14,
+            }}
+          >
+            <span>
+              {r.rank === 1 ? "🥇" : r.rank === 2 ? "🥈" : r.rank === 3 ? "🥉" : `${r.rank}.`}{" "}
+              {r.fullName ?? r.userId.slice(0, 6)}
+            </span>
+            <b>{r.totalScore}</b>
+          </div>
+        ))
+      )}
+      <button onClick={onBack} style={{ ...primary, marginTop: 16, background: "#64748b" }}>
+        ← Ortga
+      </button>
+    </div>
+  );
+}
+
+function CertificatesScreen({ onBack }: { onBack: () => void }) {
+  const [certs, setCerts] = useState<CertificateItem[]>([]);
+
+  useEffect(() => {
+    void (async () => setCerts(await getMyCertificates()))();
+  }, []);
+
+  return (
+    <div style={page}>
+      <h2 style={{ margin: 0 }}>🎓 Sertifikatlar</h2>
+      {certs.length === 0 && (
+        <p style={{ opacity: 0.6, marginTop: 12 }}>
+          Hozircha sertifikat yo'q. Testni yuqori ball bilan yakunlang.
+        </p>
+      )}
+      {certs.map((c) => (
+        <div key={c.id} style={{ ...card, cursor: "default" }}>
+          <b>{c.title}</b>
+          <span style={{ fontSize: 12, opacity: 0.6 }}>
+            {c.code} · {new Date(c.issuedAt).toISOString().slice(0, 10)}
+          </span>
+          <div style={{ display: "flex", gap: 12, marginTop: 6 }}>
+            {c.pdfUrl && (
+              <a href={apiUrl(c.pdfUrl)} target="_blank" rel="noreferrer" style={{ color: "#2563eb", fontSize: 14 }}>
+                PDF ↗
+              </a>
+            )}
+            <a href={c.verifyPath} target="_blank" rel="noreferrer" style={{ color: "#10b981", fontSize: 14 }}>
+              Tekshirish ↗
+            </a>
+          </div>
+        </div>
+      ))}
+      <button onClick={onBack} style={{ ...primary, marginTop: 16, background: "#64748b" }}>
+        ← Ortga
+      </button>
+    </div>
+  );
+}
+
+function ProfileScreen({ user, onBack }: { user: UserDto | null; onBack: () => void }) {
+  const [stats, setStats] = useState<ProfileStats | null>(null);
+  const [ref, setRef] = useState<ReferralInfo | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    void (async () => {
+      const [s, r] = await Promise.all([getUserStats(), getReferral()]);
+      setStats(s);
+      setRef(r);
+    })();
+  }, []);
+
+  function copyLink() {
+    if (!ref) return;
+    void navigator.clipboard?.writeText(ref.link).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    });
+  }
+
+  return (
+    <div style={page}>
+      <h2 style={{ margin: 0 }}>👤 Profil</h2>
+      <p style={{ opacity: 0.6, fontSize: 13, margin: "4px 0 12px" }}>
+        {user?.fullName} {user?.isPremium ? "· 💎 Premium" : ""}
+      </p>
+
+      {stats && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 16 }}>
+          <StatBox label="Testlar" value={stats.testsCompleted} />
+          <StatBox label="O'rtacha" value={`${stats.avgPercent}%`} />
+          <StatBox label="Eng yaxshi" value={`${stats.bestPercent}%`} />
+          <StatBox label="Simulyator" value={stats.simulatorsCompleted} />
+          <StatBox label="Darslar" value={stats.lessonsCompleted} />
+          <StatBox label="Sertifikat" value={stats.certificates} />
+        </div>
+      )}
+
+      {ref && (
+        <div style={{ ...card, cursor: "default" }}>
+          <b>🎁 Referral</b>
+          <span style={{ fontSize: 13, opacity: 0.7 }}>
+            {ref.count} do'st taklif qilingan · {ref.rewardDays} premium-kun
+          </span>
+          <div
+            style={{
+              marginTop: 6,
+              fontSize: 12,
+              wordBreak: "break-all",
+              padding: "6px 8px",
+              background: "#f1f5f9",
+              borderRadius: 8,
+            }}
+          >
+            {ref.link}
+          </div>
+          <button onClick={copyLink} style={{ ...primary, marginTop: 8, background: "#8b5cf6" }}>
+            {copied ? "✅ Nusxalandi" : "Havolani nusxalash"}
+          </button>
+        </div>
+      )}
+
+      <button onClick={onBack} style={{ ...primary, marginTop: 16, background: "#64748b" }}>
+        ← Ortga
+      </button>
+    </div>
+  );
+}
+
+function StatBox({ label, value }: { label: string; value: number | string }) {
+  return (
+    <div
+      style={{
+        flex: "1 1 30%",
+        minWidth: 90,
+        padding: "10px 8px",
+        borderRadius: 12,
+        background: "#f1f5f9",
+        textAlign: "center",
+      }}
+    >
+      <div style={{ fontSize: 22, fontWeight: 700 }}>{value}</div>
+      <div style={{ fontSize: 12, opacity: 0.6 }}>{label}</div>
+    </div>
+  );
+}
+
 function StatsBar({ stats, labels }: { stats: StatMap; labels: Record<string, string> }) {
   const entries = Object.entries(stats);
   if (entries.length === 0) return null;
@@ -1217,5 +1621,15 @@ const primary: CSSProperties = {
   color: "#fff",
   fontWeight: 600,
   fontSize: 15,
+  cursor: "pointer",
+};
+
+const iconBtn: CSSProperties = {
+  border: "1px solid #e2e8f0",
+  borderRadius: 999,
+  background: "#fff",
+  width: 40,
+  height: 40,
+  fontSize: 18,
   cursor: "pointer",
 };

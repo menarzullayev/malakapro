@@ -2,6 +2,7 @@ import type { ApiEnvelope, AuthResponse, UserDto } from "@malakapro/shared";
 import type {
   AnswerResult,
   AttemptStart,
+  CertificateItem,
   CourseDetail,
   CourseListItem,
   DuelResult,
@@ -18,11 +19,19 @@ import type {
   MaterialModuleDetail,
   MaterialModuleListItem,
   MaterialTopicDetail,
+  PaymentInstructions,
+  PaymentRequestCreated,
+  PaymentRequestItem,
+  ProfileStats,
+  ReferralInfo,
   SimulatorChoiceResult,
   SimulatorFinishResult,
   SimulatorListItem,
   SimulatorStart,
+  SubscriptionStatus,
   TestListItem,
+  TierInfo,
+  UserLeaderboard,
 } from "./types";
 
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) || "/api/v1";
@@ -238,4 +247,101 @@ export function fileStreamUrl(signedUrl: string): string {
   // Signed URL `/api/v1/...` bilan boshlanadi; API_BASE bilan bir xil origin.
   if (signedUrl.startsWith("/api/v1")) return signedUrl.replace("/api/v1", API_BASE);
   return signedUrl;
+}
+
+// ─────────────── Premium / To'lov (M6) ───────────────
+export async function getTiers(): Promise<TierInfo[]> {
+  return unwrap<TierInfo[]>(await fetch(`${API_BASE}/payment/tiers`, { headers: authHeader() }));
+}
+
+export async function getPaymentInstructions(tier: string): Promise<PaymentInstructions> {
+  return unwrap<PaymentInstructions>(
+    await fetch(`${API_BASE}/payment/instructions?tier=${tier}`, { headers: authHeader() }),
+  );
+}
+
+export async function getSubscriptionStatus(): Promise<SubscriptionStatus> {
+  return unwrap<SubscriptionStatus>(
+    await fetch(`${API_BASE}/payment/status`, { headers: authHeader() }),
+  );
+}
+
+export async function submitPaymentRequest(dto: {
+  tier: string;
+  base64?: string;
+  ext?: string;
+  mime?: string;
+}): Promise<PaymentRequestCreated> {
+  return unwrap<PaymentRequestCreated>(
+    await fetch(`${API_BASE}/payment/requests`, {
+      method: "POST",
+      headers: { ...authHeader(), "Content-Type": "application/json" },
+      body: JSON.stringify(dto),
+    }),
+  );
+}
+
+export async function getMyPaymentRequests(): Promise<PaymentRequestItem[]> {
+  return unwrap<PaymentRequestItem[]>(
+    await fetch(`${API_BASE}/payment/requests`, { headers: authHeader() }),
+  );
+}
+
+// ─────────────── Sertifikat (M6) ───────────────
+export async function issueCertificate(attemptId?: string): Promise<CertificateItem> {
+  return unwrap<CertificateItem>(
+    await fetch(`${API_BASE}/certificates`, {
+      method: "POST",
+      headers: { ...authHeader(), "Content-Type": "application/json" },
+      body: JSON.stringify(attemptId ? { attemptId } : {}),
+    }),
+  );
+}
+
+export async function getMyCertificates(): Promise<CertificateItem[]> {
+  return unwrap<CertificateItem[]>(
+    await fetch(`${API_BASE}/certificates/mine`, { headers: authHeader() }),
+  );
+}
+
+/** Sertifikat verify (PUBLIC — auth yo'q). */
+export async function verifyCertificate(code: string): Promise<{
+  valid: boolean;
+  code: string;
+  title?: string;
+  holder?: string;
+  issuedAt?: string;
+}> {
+  return unwrap(await fetch(`${API_BASE}/certificates/${encodeURIComponent(code)}/verify`));
+}
+
+// ─────────────── Referral / Reyting / Profil (M6) ───────────────
+export async function getReferral(): Promise<ReferralInfo> {
+  return unwrap<ReferralInfo>(await fetch(`${API_BASE}/user/referral`, { headers: authHeader() }));
+}
+
+export async function claimReferral(code: string): Promise<{ claimed: boolean }> {
+  return unwrap(
+    await fetch(`${API_BASE}/referral/claim`, {
+      method: "POST",
+      headers: { ...authHeader(), "Content-Type": "application/json" },
+      body: JSON.stringify({ code }),
+    }),
+  );
+}
+
+export async function getLeaderboard(period: "week" | "all"): Promise<UserLeaderboard> {
+  return unwrap<UserLeaderboard>(
+    await fetch(`${API_BASE}/leaderboard?period=${period}`, { headers: authHeader() }),
+  );
+}
+
+export async function getUserStats(): Promise<ProfileStats> {
+  return unwrap<ProfileStats>(await fetch(`${API_BASE}/user/stats`, { headers: authHeader() }));
+}
+
+/** Nisbiy API yo'lini to'liq URL'ga aylantiradi (PDF ochish uchun). */
+export function apiUrl(path: string): string {
+  if (path.startsWith("/api/v1")) return path.replace("/api/v1", API_BASE);
+  return path;
 }

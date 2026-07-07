@@ -41,3 +41,23 @@ export interface ApiEnvelope<T> {
   data: T;
   message: string;
 }
+
+// ─────────────── Premium / To'lov (M6) ───────────────
+/** Sotib olinadigan tariflar (free bepul — sotilmaydi) [ADR-0007/0010]. */
+export const PAID_TIERS = ["standart", "pro"] as const;
+export type PaidTier = (typeof PAID_TIERS)[number];
+
+/** To'lov usullari — hozir faqat P2P (qo'lda) [ADR-0020]. */
+export const PAYMENT_METHODS = ["p2p"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+/** To'lov so'rovi holati. */
+export const PAYMENT_STATUSES = ["pending", "approved", "rejected"] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+export interface TierInfo {
+  tier: Tier;
+  name: string;
+  price: number; // so'm (free = 0)
+  features: string[];
+}

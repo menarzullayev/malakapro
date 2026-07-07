@@ -1,0 +1,42 @@
+import { Body, Controller, Get, Param, Post, Query, Req, UseGuards } from "@nestjs/common";
+import { JwtGuard } from "../auth/jwt.guard";
+import { PaymentService } from "./payment.service";
+
+@UseGuards(JwtGuard)
+@Controller("payment")
+export class PaymentController {
+  constructor(private readonly payment: PaymentService) {}
+
+  @Get("tiers")
+  tiers() {
+    return this.payment.tiers();
+  }
+
+  @Get("instructions")
+  instructions(@Query("tier") tier = "standart") {
+    return this.payment.instructions(tier);
+  }
+
+  @Get("status")
+  status(@Req() req: { user: { sub: string } }) {
+    return this.payment.myStatus(req.user.sub);
+  }
+
+  @Post("requests")
+  create(
+    @Req() req: { user: { sub: string } },
+    @Body() dto: Parameters<PaymentService["createRequest"]>[1],
+  ) {
+    return this.payment.createRequest(req.user.sub, dto);
+  }
+
+  @Get("requests")
+  myRequests(@Req() req: { user: { sub: string } }) {
+    return this.payment.myRequests(req.user.sub);
+  }
+
+  @Get("requests/:id/receipt")
+  receipt(@Req() req: { user: { sub: string } }, @Param("id") id: string) {
+    return this.payment.receiptUrl(req.user.sub, id);
+  }
+}
