@@ -4,10 +4,16 @@ import type {
   AttemptStart,
   CourseDetail,
   CourseListItem,
+  DuelResult,
+  DuelStart,
   FinishResult,
+  Leaderboard,
   LessonAttemptComplete,
   LessonAttemptStart,
   LessonDetail,
+  LiveJoinResult,
+  LiveTestDetail,
+  LiveTestListItem,
   SimulatorChoiceResult,
   SimulatorFinishResult,
   SimulatorListItem,
@@ -153,5 +159,46 @@ export async function completeLesson(attemptId: string): Promise<LessonAttemptCo
       method: "POST",
       headers: authHeader(),
     }),
+  );
+}
+
+// ─────────────── Live + Duel (M4) ───────────────
+export async function getLiveTests(lang: string): Promise<LiveTestListItem[]> {
+  return unwrap<LiveTestListItem[]>(
+    await fetch(`${API_BASE}/live-tests?lang=${lang}`, { headers: authHeader() }),
+  );
+}
+
+export async function getLiveTest(id: string, lang: string): Promise<LiveTestDetail> {
+  return unwrap<LiveTestDetail>(
+    await fetch(`${API_BASE}/live-tests/${id}?lang=${lang}`, { headers: authHeader() }),
+  );
+}
+
+export async function joinLiveTest(id: string): Promise<LiveJoinResult> {
+  return unwrap<LiveJoinResult>(
+    await fetch(`${API_BASE}/live-tests/${id}/join`, { method: "POST", headers: authHeader() }),
+  );
+}
+
+export async function getLiveLeaderboard(id: string): Promise<Leaderboard> {
+  return unwrap<Leaderboard>(
+    await fetch(`${API_BASE}/live-tests/${id}/leaderboard`, { headers: authHeader() }),
+  );
+}
+
+export async function startDuel(lang: string, liveTestId?: string): Promise<DuelStart> {
+  return unwrap<DuelStart>(
+    await fetch(`${API_BASE}/duels`, {
+      method: "POST",
+      headers: { ...authHeader(), "Content-Type": "application/json" },
+      body: JSON.stringify({ lang, liveTestId }),
+    }),
+  );
+}
+
+export async function finishDuel(duelId: string): Promise<DuelResult> {
+  return unwrap<DuelResult>(
+    await fetch(`${API_BASE}/duels/${duelId}/finish`, { method: "POST", headers: authHeader() }),
   );
 }

@@ -173,3 +173,94 @@ export interface LessonAttemptComplete {
   progressPercent: number;
   finishedAt: string;
 }
+
+// ─────────────── Live + Duel (M4) ───────────────
+export interface LiveTestListItem {
+  id: string;
+  name: string;
+  description: string;
+  scheduledTime: string | null;
+  timeLimitMinutes: number;
+  basePoints: number;
+  tier: string;
+  isPremium: boolean;
+  questionCount: number;
+}
+
+export interface LiveQuestionOption {
+  id: string;
+  text: string;
+  order: number;
+}
+
+export interface LiveQuestion {
+  id: string;
+  content: string;
+  points: number;
+  options: LiveQuestionOption[];
+}
+
+export interface LiveTestDetail {
+  id: string;
+  name: string;
+  description: string;
+  scheduledTime: string | null;
+  timeLimitMinutes: number;
+  basePoints: number;
+  tier: string;
+  isPremium: boolean;
+  questions: LiveQuestion[];
+}
+
+export interface LiveJoinResult {
+  sessionId: string;
+  liveTestId: string;
+  status: string;
+  participantId: string;
+  score: number;
+  isCompleted: boolean;
+}
+
+export interface LiveAnswerResult {
+  isCorrect: boolean;
+  score: number;
+}
+
+export interface LeaderboardRow {
+  userId: string;
+  fullName?: string;
+  score: number;
+  isCompleted?: boolean;
+  rank: number;
+}
+
+export interface Leaderboard {
+  sessionId: string | null;
+  status: string | null;
+  leaderboard: LeaderboardRow[];
+}
+
+export interface DuelStart {
+  duelId: string;
+  vsBot: boolean;
+  opponentId: string | null;
+  status: string;
+  basePoints: number;
+  questions: LiveQuestion[];
+}
+
+export interface DuelAnswerResult {
+  isCorrect: boolean;
+  score: number;
+}
+
+export interface DuelResult {
+  duelId: string;
+  status: string;
+  vsBot: boolean;
+  score1: number;
+  score2: number;
+  user1: { id: string | null; fullName: string };
+  user2: { id: string | null; fullName: string };
+  winner: "user1" | "user2" | "draw";
+}

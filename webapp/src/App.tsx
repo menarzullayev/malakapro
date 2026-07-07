@@ -1,18 +1,23 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { UserDto } from "@malakapro/shared";
 import { getTelegram } from "./telegram";
 import {
   completeLesson,
   finishAttempt,
+  finishDuel,
   finishSimulator,
   getCourse,
   getCourses,
   getLesson,
+  getLiveTest,
+  getLiveTests,
+  joinLiveTest,
   getProfile,
   getSimulators,
   getTests,
   login,
   startAttempt,
+  startDuel,
   startLesson,
   startSimulator,
   submitAnswer,
@@ -22,14 +27,22 @@ import type {
   AttemptStart,
   CourseDetail,
   CourseListItem,
+  DuelResult,
+  DuelStart,
   FinishResult,
+  Leaderboard,
   LessonDetail,
+  LiveAnswerResult,
+  LiveJoinResult,
+  LiveTestDetail,
+  LiveTestListItem,
   SimulatorFinishResult,
   SimulatorListItem,
   SimulatorStart,
   StatMap,
   TestListItem,
 } from "./types";
+import { getSocket } from "./socket";
 import { t } from "./i18n";
 
 type Phase = "loading" | "no-tg" | "error" | "ready";
@@ -42,7 +55,11 @@ type Screen =
   | { name: "sim-result"; result: SimulatorFinishResult }
   | { name: "course-list" }
   | { name: "course-detail"; course: CourseDetail }
-  | { name: "lesson"; lesson: LessonDetail };
+  | { name: "lesson"; lesson: LessonDetail }
+  | { name: "live-list" }
+  | { name: "live-play"; test: LiveTestDetail; join: LiveJoinResult }
+  | { name: "duel-play"; start: DuelStart }
+  | { name: "duel-result"; result: DuelResult };
 
 function pickLang(code?: string): string {
   return code === "ru" ? "ru" : code === "en" ? "en" : "uz";
@@ -56,6 +73,7 @@ export default function App() {
   const [tests, setTests] = useState<TestListItem[]>([]);
   const [simulators, setSimulators] = useState<SimulatorListItem[]>([]);
   const [courses, setCourses] = useState<CourseListItem[]>([]);
+  const [liveTests, setLiveTests] = useState<LiveTestListItem[]>([]);
   const [screen, setScreen] = useState<Screen>({ name: "list" });
 
   useEffect(() => {
@@ -76,14 +94,16 @@ export default function App() {
         const u = await getProfile(auth.accessToken);
         setUser(u);
         setLang(u.language);
-        const [ts, sims, crs] = await Promise.all([
+        const [ts, sims, crs, lts] = await Promise.all([
           getTests(u.language),
           getSimulators(u.language),
           getCourses(u.language),
+          getLiveTests(u.language),
         ]);
         setTests(ts);
         setSimulators(sims);
         setCourses(crs);
+        setLiveTests(lts);
         setPhase("ready");
       } catch (e) {
         setErr((e as Error).message);
@@ -166,12 +186,50 @@ export default function App() {
       />
     );
   }
+  if (screen.name === "live-list") {
+    return (
+      <LiveList
+        user={user}
+        liveTests={liveTests}
+        onBack={() => setScreen({ name: "list" })}
+        onJoin={async (id) => {
+          const [test, join] = await Promise.all([getLiveTest(id, lang), joinLiveTest(id)]);
+          setScreen({ name: "live-play", test, join });
+        }}
+        onDuel={async () => {
+          const start = await startDuel(lang);
+          setScreen({ name: "duel-play", start });
+        }}
+      />
+    );
+  }
+  if (screen.name === "live-play") {
+    return (
+      <LivePlay
+        test={screen.test}
+        join={screen.join}
+        onBack={() => setScreen({ name: "live-list" })}
+      />
+    );
+  }
+  if (screen.name === "duel-play") {
+    return (
+      <DuelPlay
+        start={screen.start}
+        onDone={(r) => setScreen({ name: "duel-result", result: r })}
+      />
+    );
+  }
+  if (screen.name === "duel-result") {
+    return <DuelResultView result={screen.result} onBack={() => setScreen({ name: "live-list" })} />;
+  }
   return (
     <TestList
       user={user}
       tests={tests}
       onGoSimulator={() => setScreen({ name: "sim-list" })}
       onGoCourses={() => setScreen({ name: "course-list" })}
+      onGoLive={() => setScreen({ name: "live-list" })}
       onStart={async (id) => {
         const a = await startAttempt(id, lang);
         setScreen({ name: "test", attempt: a });
@@ -186,12 +244,14 @@ function TestList({
   onStart,
   onGoSimulator,
   onGoCourses,
+  onGoLive,
 }: {
   user: UserDto | null;
   tests: TestListItem[];
   onStart: (id: string) => void;
   onGoSimulator: () => void;
   onGoCourses: () => void;
+  onGoLive: () => void;
 }) {
   return (
     <div style={page}>
@@ -202,8 +262,11 @@ function TestList({
       <button onClick={onGoSimulator} style={{ ...primary, width: "100%", marginBottom: 8 }}>
         🎭 Simulyatorlar
       </button>
-      <button onClick={onGoCourses} style={{ ...primary, width: "100%", marginBottom: 12 }}>
+      <button onClick={onGoCourses} style={{ ...primary, width: "100%", marginBottom: 8 }}>
         📚 Kurslar
+      </button>
+      <button onClick={onGoLive} style={{ ...primary, width: "100%", marginBottom: 12, background: "#ef4444" }}>
+        ⚡ Live + Duel
       </button>
       <h3 style={{ margin: "0 0 8px" }}>Testlar</h3>
       {tests.length === 0 && <p style={{ opacity: 0.6 }}>Hozircha test yo'q</p>}
@@ -391,6 +454,303 @@ function LessonView({
         ← Kursga qaytish
       </button>
     </div>
+  );
+}
+
+// ─────────────── Live + Duel (M4) ───────────────
+function LiveList({
+  user,
+  liveTests,
+  onJoin,
+  onDuel,
+  onBack,
+}: {
+  user: UserDto | null;
+  liveTests: LiveTestListItem[];
+  onJoin: (id: string) => void;
+  onDuel: () => void;
+  onBack: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <div style={page}>
+      <div style={{ marginBottom: 16 }}>
+        <h2 style={{ margin: 0 }}>⚡ Live + Duel</h2>
+        <p style={{ margin: 0, opacity: 0.6, fontSize: 13 }}>{user?.fullName}</p>
+      </div>
+      <button
+        onClick={async () => {
+          if (busy) return;
+          setBusy(true);
+          try {
+            await onDuel();
+          } finally {
+            setBusy(false);
+          }
+        }}
+        disabled={busy}
+        style={{ ...primary, width: "100%", marginBottom: 16, background: "#8b5cf6" }}
+      >
+        ⚔️ Duel (bot bilan)
+      </button>
+      <h3 style={{ margin: "0 0 8px" }}>Jonli testlar</h3>
+      {liveTests.length === 0 && <p style={{ opacity: 0.6 }}>Hozircha jonli test yo'q</p>}
+      {liveTests.map((lt) => (
+        <button
+          key={lt.id}
+          onClick={() => onJoin(lt.id)}
+          style={{ ...card, borderLeft: "4px solid #ef4444" }}
+        >
+          <b>{lt.name}</b>
+          {lt.description && <span style={{ opacity: 0.7, fontSize: 13 }}>{lt.description}</span>}
+          <span style={{ opacity: 0.6, fontSize: 12 }}>
+            {lt.questionCount} savol · {lt.basePoints} ball · {lt.isPremium ? "premium" : lt.tier}
+          </span>
+        </button>
+      ))}
+      <button onClick={onBack} style={{ ...primary, marginTop: 16, background: "#64748b" }}>
+        ← Ortga
+      </button>
+    </div>
+  );
+}
+
+function Leaderboard({ board }: { board: Leaderboard | null }) {
+  if (!board || board.leaderboard.length === 0) {
+    return <p style={{ opacity: 0.6, fontSize: 13 }}>Reyting hali bo'sh</p>;
+  }
+  return (
+    <div style={{ margin: "8px 0 16px" }}>
+      {board.leaderboard.slice(0, 10).map((r) => (
+        <div
+          key={r.userId}
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            padding: "6px 10px",
+            borderRadius: 8,
+            background: r.rank === 1 ? "#fef3c7" : "#f1f5f9",
+            marginBottom: 4,
+            fontSize: 14,
+          }}
+        >
+          <span>
+            {r.rank}. {r.fullName ?? r.userId.slice(0, 6)} {r.isCompleted ? "✅" : ""}
+          </span>
+          <b>{r.score}</b>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function LivePlay({
+  test,
+  join,
+  onBack,
+}: {
+  test: LiveTestDetail;
+  join: LiveJoinResult;
+  onBack: () => void;
+}) {
+  const [i, setI] = useState(0);
+  const [feedback, setFeedback] = useState<boolean | null>(null);
+  const [score, setScore] = useState(join.score);
+  const [board, setBoard] = useState<Leaderboard | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const q = test.questions[i];
+  const socketRef = useRef(getSocket());
+
+  useEffect(() => {
+    const socket = socketRef.current;
+    const onLeaderboard = (b: Leaderboard) => setBoard(b);
+    const onAnswerResult = (r: LiveAnswerResult) => {
+      setFeedback(r.isCorrect);
+      setScore(r.score);
+    };
+    socket.on("leaderboard_update", onLeaderboard);
+    socket.on("answer_result", onAnswerResult);
+    socket.emit("join_session", { liveTestId: test.id });
+    return () => {
+      socket.off("leaderboard_update", onLeaderboard);
+      socket.off("answer_result", onAnswerResult);
+    };
+  }, [test.id]);
+
+  function pick(optId: string) {
+    if (busy || feedback !== null || !q) return;
+    setBusy(true);
+    socketRef.current.emit("answer", {
+      sessionId: join.sessionId,
+      questionId: q.id,
+      optionId: optId,
+    });
+    // answer_result event feedback'ni o'rnatadi; busy'ni qisqa vaqtdan keyin ozod qilamiz.
+    setTimeout(() => setBusy(false), 300);
+  }
+
+  function next() {
+    setFeedback(null);
+    if (i + 1 < test.questions.length) {
+      setI(i + 1);
+    } else {
+      socketRef.current.emit("complete", { sessionId: join.sessionId });
+      setDone(true);
+    }
+  }
+
+  if (done) {
+    return (
+      <div style={page}>
+        <h2 style={{ margin: 0 }}>⚡ {test.name}</h2>
+        <p style={{ fontSize: 32, fontWeight: 700, margin: "12px 0" }}>{score} ball</p>
+        <h3 style={{ margin: "8px 0" }}>Reyting</h3>
+        <Leaderboard board={board} />
+        <button onClick={onBack} style={{ ...primary, width: "100%", background: "#64748b" }}>
+          ← Ortga
+        </button>
+      </div>
+    );
+  }
+
+  if (!q) {
+    return (
+      <div style={page}>
+        <p style={{ opacity: 0.6 }}>Bu jonli testda savol yo'q</p>
+        <button onClick={onBack} style={{ ...primary, background: "#64748b" }}>
+          ← Ortga
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div style={page}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <p style={{ opacity: 0.6, margin: 0 }}>
+          {i + 1} / {test.questions.length}
+        </p>
+        <b style={{ color: "#ef4444" }}>⚡ {score}</b>
+      </div>
+      <Leaderboard board={board} />
+      <h3 style={{ marginTop: 4 }}>{q.content}</h3>
+      {q.options.map((o) => (
+        <button key={o.id} onClick={() => pick(o.id)} disabled={feedback !== null} style={card}>
+          {o.text}
+        </button>
+      ))}
+      {feedback !== null && (
+        <div style={{ marginTop: 14 }}>
+          <p style={{ fontWeight: 600 }}>{feedback ? "✅ To'g'ri" : "❌ Xato"}</p>
+          <button onClick={next} style={primary}>
+            {i + 1 < test.questions.length ? "Keyingi" : "Yakunlash"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DuelPlay({ start, onDone }: { start: DuelStart; onDone: (r: DuelResult) => void }) {
+  const [i, setI] = useState(0);
+  const [feedback, setFeedback] = useState<boolean | null>(null);
+  const [score, setScore] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const q = start.questions[i];
+  const socketRef = useRef(getSocket());
+
+  useEffect(() => {
+    const socket = socketRef.current;
+    const onResult = (r: { isCorrect: boolean; score: number }) => {
+      setFeedback(r.isCorrect);
+      setScore(r.score);
+    };
+    socket.on("duel_answer_result", onResult);
+    return () => {
+      socket.off("duel_answer_result", onResult);
+    };
+  }, []);
+
+  function pick(optId: string) {
+    if (busy || feedback !== null || !q) return;
+    setBusy(true);
+    socketRef.current.emit("duel_answer", {
+      duelId: start.duelId,
+      questionId: q.id,
+      optionId: optId,
+    });
+    setTimeout(() => setBusy(false), 300);
+  }
+
+  async function next() {
+    setFeedback(null);
+    if (i + 1 < start.questions.length) {
+      setI(i + 1);
+    } else {
+      onDone(await finishDuel(start.duelId));
+    }
+  }
+
+  if (!q) {
+    return (
+      <div style={page}>
+        <p style={{ opacity: 0.6 }}>Duelda savol yo'q</p>
+      </div>
+    );
+  }
+
+  return (
+    <div style={page}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <p style={{ opacity: 0.6, margin: 0 }}>
+          ⚔️ {i + 1} / {start.questions.length} {start.vsBot ? "· 🤖 bot bilan" : ""}
+        </p>
+        <b style={{ color: "#8b5cf6" }}>{score}</b>
+      </div>
+      <h3 style={{ marginTop: 8 }}>{q.content}</h3>
+      {q.options.map((o) => (
+        <button key={o.id} onClick={() => pick(o.id)} disabled={feedback !== null} style={card}>
+          {o.text}
+        </button>
+      ))}
+      {feedback !== null && (
+        <div style={{ marginTop: 14 }}>
+          <p style={{ fontWeight: 600 }}>{feedback ? "✅ To'g'ri" : "❌ Xato"}</p>
+          <button onClick={next} style={{ ...primary, background: "#8b5cf6" }}>
+            {i + 1 < start.questions.length ? "Keyingi" : "Yakunlash"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DuelResultView({ result, onBack }: { result: DuelResult; onBack: () => void }) {
+  const youWon = result.winner === "user1";
+  const draw = result.winner === "draw";
+  return (
+    <Center>
+      <h2 style={{ margin: 0 }}>⚔️ Duel natijasi</h2>
+      <div style={{ fontSize: 56 }}>{draw ? "🤝" : youWon ? "🏆" : "😔"}</div>
+      <div style={{ fontSize: 22, fontWeight: 700 }}>
+        {draw ? "Durrang" : youWon ? "G'alaba!" : "Mag'lubiyat"}
+      </div>
+      <div style={{ display: "flex", gap: 24, marginTop: 12 }}>
+        <div>
+          <div style={{ opacity: 0.6, fontSize: 13 }}>{result.user1.fullName}</div>
+          <div style={{ fontSize: 28, fontWeight: 700 }}>{result.score1}</div>
+        </div>
+        <div style={{ fontSize: 24, alignSelf: "center" }}>vs</div>
+        <div>
+          <div style={{ opacity: 0.6, fontSize: 13 }}>{result.user2.fullName}</div>
+          <div style={{ fontSize: 28, fontWeight: 700 }}>{result.score2}</div>
+        </div>
+      </div>
+      <button onClick={onBack} style={{ ...primary, marginTop: 16 }}>
+        ← Ortga
+      </button>
+    </Center>
   );
 }
 

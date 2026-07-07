@@ -1,0 +1,176 @@
+import { Logger } from "@nestjs/common";
+import { JwtService } from "@nestjs/jwt";
+import {
+  ConnectedSocket,
+  MessageBody,
+  OnGatewayConnection,
+  SubscribeMessage,
+  WebSocketGateway,
+  WebSocketServer,
+} from "@nestjs/websockets";
+import type { Server, Socket } from "socket.io";
+import { LiveService } from "./live.service";
+import { DuelService } from "./duel.service";
+
+interface AuthedSocket extends Socket {
+  data: { userId?: string; role?: string };
+}
+
+/**
+ * Live + Duel real-time gateway (Socket.IO).
+ * - Handshake JWT auth: token `socket.handshake.auth.token` dan o'qiladi.
+ * - Live: join_session / answer / leaderboard_update / session_end.
+ * - Duel: duel_answer / duel_result (bot fallback service tarafida).
+ * - Server-side scoring: is_correct hech qachon oldindan yuborilmaydi.
+ *
+ * Adapter: standart in-memory (bitta instans uchun yetarli). Redis adapter
+ * ko'p-instans deploy'da qo'shiladi (MP-012).
+ */
+@WebSocketGateway({
+  cors: { origin: true, credentials: true },
+})
+export class LiveGateway implements OnGatewayConnection {
+  private readonly logger = new Logger(LiveGateway.name);
+
+  @WebSocketServer()
+  server!: Server;
+
+  constructor(
+    private readonly jwt: JwtService,
+    private readonly live: LiveService,
+    private readonly duel: DuelService,
+  ) {}
+
+  handleConnection(client: AuthedSocket): void {
+    const token =
+      (client.handshake.auth?.token as string | undefined) ??
+      (client.handshake.headers["authorization"] as string | undefined)?.replace(/^Bearer /, "");
+    if (!token) {
+      client.emit("auth_error", { message: "Token yo'q" });
+      client.disconnect(true);
+      return;
+    }
+    try {
+      const payload = this.jwt.verify<{ sub: string; role?: string }>(token);
+      client.data.userId = payload.sub;
+      client.data.role = payload.role;
+    } catch {
+      client.emit("auth_error", { message: "Token noto'g'ri yoki eskirgan" });
+      client.disconnect(true);
+    }
+  }
+
+  private userId(client: AuthedSocket): string {
+    const id = client.data.userId;
+    if (!id) {
+      client.disconnect(true);
+      throw new Error("unauthenticated");
+    }
+    return id;
+  }
+
+  private room(sessionId: string): string {
+    return `session:${sessionId}`;
+  }
+
+  // ─────────────── Live events ───────────────
+  @SubscribeMessage("join_session")
+  async onJoin(
+    @ConnectedSocket() client: AuthedSocket,
+    @MessageBody() body: { liveTestId: string },
+  ) {
+    try {
+      const userId = this.userId(client);
+      const res = await this.live.join(userId, body.liveTestId);
+      await client.join(this.room(res.sessionId));
+      client.emit("joined", res);
+      await this.broadcastLeaderboard(res.sessionId);
+      return res;
+    } catch (e) {
+      client.emit("live_error", { message: (e as Error).message });
+    }
+  }
+
+  @SubscribeMessage("answer")
+  async onAnswer(
+    @ConnectedSocket() client: AuthedSocket,
+    @MessageBody() body: { sessionId: string; questionId: string; optionId: string },
+  ) {
+    try {
+      const userId = this.userId(client);
+      const res = await this.live.answer(userId, body.sessionId, body.questionId, body.optionId);
+      client.emit("answer_result", res); // faqat javob beruvchiga (is_correct submit'dan keyin)
+      await this.broadcastLeaderboard(body.sessionId);
+      return res;
+    } catch (e) {
+      client.emit("live_error", { message: (e as Error).message });
+    }
+  }
+
+  @SubscribeMessage("complete")
+  async onComplete(
+    @ConnectedSocket() client: AuthedSocket,
+    @MessageBody() body: { sessionId: string },
+  ) {
+    try {
+      const userId = this.userId(client);
+      const res = await this.live.complete(userId, body.sessionId);
+      client.emit("completed", res);
+      await this.broadcastLeaderboard(body.sessionId);
+      return res;
+    } catch (e) {
+      client.emit("live_error", { message: (e as Error).message });
+    }
+  }
+
+  @SubscribeMessage("session_end")
+  async onSessionEnd(
+    @ConnectedSocket() client: AuthedSocket,
+    @MessageBody() body: { sessionId: string },
+  ) {
+    try {
+      this.userId(client);
+      const res = await this.live.endSession(body.sessionId);
+      this.server.to(this.room(body.sessionId)).emit("session_ended", res);
+      return res;
+    } catch (e) {
+      client.emit("live_error", { message: (e as Error).message });
+    }
+  }
+
+  private async broadcastLeaderboard(sessionId: string): Promise<void> {
+    const board = await this.live.leaderboard(sessionId);
+    this.server.to(this.room(sessionId)).emit("leaderboard_update", board);
+  }
+
+  // ─────────────── Duel events ───────────────
+  @SubscribeMessage("duel_answer")
+  async onDuelAnswer(
+    @ConnectedSocket() client: AuthedSocket,
+    @MessageBody() body: { duelId: string; questionId: string; optionId: string },
+  ) {
+    try {
+      const userId = this.userId(client);
+      const res = await this.duel.answer(userId, body.duelId, body.questionId, body.optionId);
+      client.emit("duel_answer_result", res);
+      return res;
+    } catch (e) {
+      client.emit("duel_error", { message: (e as Error).message });
+    }
+  }
+
+  @SubscribeMessage("duel_result")
+  async onDuelResult(
+    @ConnectedSocket() client: AuthedSocket,
+    @MessageBody() body: { duelId: string },
+  ) {
+    try {
+      const userId = this.userId(client);
+      const res = await this.duel.finish(userId, body.duelId);
+      client.emit("duel_result", res);
+      return res;
+    } catch (e) {
+      client.emit("duel_error", { message: (e as Error).message });
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # 🗂 Malaka Pro — Kanban Board
 
-**Yangilangan:** 2026-07-07 · Qo'llanma: [README.md](README.md) · Reja: [09-development-plan](../09-development-plan/development-plan.md)
+**Yangilangan:** 2026-07-07 (M4 Live+Duel) · Qo'llanma: [README.md](README.md) · Reja: [09-development-plan](../09-development-plan/development-plan.md)
 
 **Status:** 📋 Backlog · 🔜 To Do · 🏗 In Progress · 👀 In Review · ✅ Done · 🚫 Blocked
 **Pri:** 🔴 P0 · 🟠 P1 · 🟡 P2 · ⚪ P3
@@ -18,7 +18,7 @@
 | **E1** | Test moduli | M1 · Release #1 | MP-020…028 | 7/9 | 🏗 In Progress |
 | **E2** | Simulyator | M2 · Release #2 | MP-030…036 | 5/7 | 🏗 In Progress |
 | **E3** | Kurs/Dars | M3 · Release #3 | MP-040…046 | 5/7 | 🏗 In Progress |
-| **E4** | Live + Duel | M4 · Release #4 | MP-050…058 | 0/9 | 📋 |
+| **E4** | Live + Duel | M4 · Release #4 | MP-050…058 | 6/9 | 🏗 In Progress |
 | **E5** | Materiallar | M5 · Release #5 | MP-060…065 | 0/6 | 📋 |
 | **E6** | Premium/To'lov/Sertifikat/Referral | M6 · Release #6 | MP-070…079 | 0/10 | 📋 |
 | **E7** | Polish/i18n/Admin/Monitoring | M7 · Launch | MP-080…087 | 0/8 | 📋 |
@@ -95,18 +95,21 @@
 | MP-045 | Kontent: darslar (E8) | Task | 🟡 | 3 | 📋 | MP-044 |
 | MP-046 | **E2E + Release #3** | Story | 🟠 | 2 | 📋 | MP-043, MP-045 |
 
-## E4 — Live + Duel (M4 · Release #4)  ·  📋
+## E4 — Live + Duel (M4 · Release #4)  ·  🏗 In Progress (6/9)
+> ✅ MP-050 sxema (LiveTest/LiveTestTranslation/LiveSession/LiveParticipant/Duel + questionIds JSON — M1 Question qayta ishlatiladi, `@@unique([sessionId,userId])`, soft-delete + i18n, migratsiya `m4_live_duel`) · MP-051 **Socket.IO gateway** (`live.gateway.ts`, handshake JWT auth `socket.handshake.auth.token`, `session:<id>` rooms, `join_session/answer/complete/session_end` + `duel_answer/duel_result`, in-memory adapter) · MP-052 API+RT live (list/detail i18n, join session+participant upsert, **server-side scoring** M1 `is_correct` asosida, `leaderboard_update` broadcast) · MP-053 duel (bot fallback score2 server-side, answer, finish+winner) · MP-054/055 webapp UI (⚡ Live+Duel nav → jonli test ro'yxati → socket lobby/play + jonli leaderboard; ⚔️ Duel bot bilan → play → natija; `socket.ts` helper) · MP-057 admin CRUD (create/list/update/soft-delete + RBAC). **Server-side scoring**: `is_correct`/`score2` client'ga sizmaydi (skalyar sof funksiyalar `live/scoring.ts`da, **16 unit test**). build 4/4 + test yashil (shared 4 + api 36). **Runtime smoke ✅** (login→admin create live→join→socket join_session/answer/leaderboard_update/complete→REST leaderboard; duel vs bot→answer→finish winner; is_correct/score2 leak YOQ; RBAC 403). 🔜 MP-056 scheduler cron · MP-058 E2E+Release (deploy'ga bog'liq).
+>
+> **Socket.IO eslatma:** NestJS 11 + `@nestjs/platform-socket.io` IoAdapter avtomatik ulanadi (`useWebSocketAdapter` shart emas). Standart **in-memory adapter** ishlatildi — bitta instans uchun yetarli; Redis adapter ko'p-instans deploy'da (MP-012) qo'shiladi.
 
 | Key | Summary | Type | Pri | SP | Status | Depends |
 |---|---|---|---|---|---|---|
-| MP-050 | Prisma: LiveTest/Session/Participant + Duel | Task | 🟠 | 3 | 📋 | MP-005 |
-| MP-051 | **Socket.IO gateway** (JWT auth, rooms, Redis adapter) | Story | 🔴 | 5 | 📋 | MP-012, MP-007 |
-| MP-052 | API+RT: live join/lobby/play/answer/leaderboard | Story | 🔴 | 8 | 📋 | MP-051, MP-050 |
-| MP-053 | API+RT: duel (bot fallback, answer, result) | Story | 🟠 | 5 | 📋 | MP-051 |
-| MP-054 | Webapp: live lobby/play/leaderboard UI (real-time) | Story | 🔴 | 8 | 📋 | MP-052 |
-| MP-055 | Webapp: duel UI | Story | 🟠 | 5 | 📋 | MP-053 |
+| MP-050 | Prisma: LiveTest/Session/Participant + Duel | Task | 🟠 | 3 | ✅ | MP-005 |
+| MP-051 | **Socket.IO gateway** (JWT auth, rooms, Redis adapter) | Story | 🔴 | 5 | ✅ | MP-012, MP-007 |
+| MP-052 | API+RT: live join/lobby/play/answer/leaderboard | Story | 🔴 | 8 | ✅ | MP-051, MP-050 |
+| MP-053 | API+RT: duel (bot fallback, answer, result) | Story | 🟠 | 5 | ✅ | MP-051 |
+| MP-054 | Webapp: live lobby/play/leaderboard UI (real-time) | Story | 🔴 | 8 | ✅ | MP-052 |
+| MP-055 | Webapp: duel UI | Story | 🟠 | 5 | ✅ | MP-053 |
 | MP-056 | Scheduler: jadvalli live sessiya (cron) | Task | 🟠 | 3 | 📋 | MP-052 |
-| MP-057 | Admin: live test CRUD + jadval | Story | 🟡 | 3 | 📋 | MP-050 |
+| MP-057 | Admin: live test CRUD + jadval | Story | 🟡 | 3 | ✅ | MP-050 |
 | MP-058 | **E2E + Release #4** | Story | 🟠 | 2 | 📋 | MP-054, MP-055 |
 
 ## E5 — Materiallar (M5 · Release #5)  ·  📋
@@ -182,5 +185,5 @@
 - Staging — kechiktirildi (prod-only hozir) [ADR-0028]
 
 ## 📈 Umumiy progress
-**~34 / ~82 task** · M0+M1 ✅ · M2 simulyator kodi ✅ (5/7) · M3 kurs/dars kodi ✅ (5/7) · **`pnpm -r build && pnpm -r test` = 0** (shared 4 + api 20).
-**🟢 JONLI DEPLOY:** `malakapro.bugvector.uz` (webapp+API cloudflared named tunnel) + **@MalakaProBot** polling + **doimiy** (PHP-FPM watchdog → uid1047 :8010/:8011 sessiyadan tashqarida). **Prod E2E ✅** (login 201 / profile 200 / tests 200, 2 test bazada). **M2 runtime smoke ✅** (start→choice→finish: server stat qo'llash + rank; `statEffects` client'ga sizmaydi). Qolgan: MP-035 simulyator kontenti + MP-036 Release #2 (deploy), E3–E7 modullar + webhook/Redis. Keyingi: simulyator kontenti + deploy.
+**~40 / ~82 task** · M0+M1 ✅ · M2 simulyator kodi ✅ (5/7) · M3 kurs/dars kodi ✅ (5/7) · **M4 Live+Duel kodi ✅ (6/9)** · **`pnpm -r build && pnpm -r test` = 0** (shared 4 + api 36; 4/4 build; webapp tsc clean).
+**🟢 JONLI DEPLOY:** `malakapro.bugvector.uz` (webapp+API cloudflared named tunnel) + **@MalakaProBot** polling + **doimiy** (PHP-FPM watchdog → uid1047 :8010/:8011 sessiyadan tashqarida). **Prod E2E ✅** (login 201 / profile 200 / tests 200, 2 test bazada). **M2 runtime smoke ✅** (start→choice→finish: server stat qo'llash + rank; `statEffects` client'ga sizmaydi). **M4 runtime smoke ✅** (Socket.IO join_session/answer/leaderboard_update/complete + duel vs bot→winner; `is_correct`/`score2` sizmaydi; RBAC 403; throwaway :8765 + DB nusxa, prod :8010 tegilmadi). Qolgan: MP-035 simulyator kontenti + M4 MP-056 scheduler cron/MP-058 Release #4 + Releases (deploy), E5–E7 modullar + webhook/Redis. Keyingi: kontent + deploy.
