@@ -1,0 +1,172 @@
+# 🗂 Malaka Pro — Kanban Board
+
+**Yangilangan:** 2026-07-07 · Qo'llanma: [README.md](README.md) · Reja: [09-development-plan](../09-development-plan/development-plan.md)
+
+**Status:** 📋 Backlog · 🔜 To Do · 🏗 In Progress · 👀 In Review · ✅ Done · 🚫 Blocked
+**Pri:** 🔴 P0 · 🟠 P1 · 🟡 P2 · ⚪ P3
+
+---
+
+## 🎯 Joriy sprint — M0 Poydevor (E0)
+> Maqsad: end-to-end ishlaydigan skelet (bot → Mini App → login → shell). Barcha E0 → 🔜 To Do.
+
+## 📊 Epiklar
+
+| Epic | Nomi | Milestone | Key diapazon | Progress | Status |
+|---|---|---|---|---|---|
+| **E0** | Poydevor | M0 | MP-001…016 | 0/16 | 🔜 To Do |
+| **E1** | Test moduli | M1 · Release #1 | MP-020…028 | 0/9 | 📋 |
+| **E2** | Simulyator | M2 · Release #2 | MP-030…036 | 0/7 | 📋 |
+| **E3** | Kurs/Dars | M3 · Release #3 | MP-040…046 | 0/7 | 📋 |
+| **E4** | Live + Duel | M4 · Release #4 | MP-050…058 | 0/9 | 📋 |
+| **E5** | Materiallar | M5 · Release #5 | MP-060…065 | 0/6 | 📋 |
+| **E6** | Premium/To'lov/Sertifikat/Referral | M6 · Release #6 | MP-070…079 | 0/10 | 📋 |
+| **E7** | Polish/i18n/Admin/Monitoring | M7 · Launch | MP-080…087 | 0/8 | 📋 |
+| **E8** | Kontent (parallel track) | doimiy | MP-090…094 | 0/5 | 📋 |
+| **E9** | Xavfsizlik & QA (cross-cutting) | doimiy | MP-095…099 | 0/5 | 📋 |
+
+---
+
+## 🏗 E0 — Poydevor (M0)  ·  🔜 To Do
+
+| Key | Summary | Type | Pri | SP | Status | Depends |
+|---|---|---|---|---|---|---|
+| MP-001 | Monorepo: pnpm workspaces + Turbo + tsconfig/eslint/prettier | Chore | 🔴 | 3 | 🔜 | — |
+| MP-002 | `packages/shared`: umumiy tiplar + zod + API konvert | Task | 🟠 | 2 | 🔜 | MP-001 |
+| MP-003 | PostgreSQL DB + user/rol (`malakapro`) | Chore | 🔴 | 1 | 🔜 | — |
+| MP-004 | Prisma init + base sxema (User, Language, base) + 1-migratsiya | Task | 🔴 | 3 | 🔜 | MP-003 |
+| MP-005 | Prisma: UUID + soft-delete extension + tarjima-jadval patterni | Task | 🟠 | 3 | 🔜 | MP-004 |
+| MP-006 | NestJS API skeleti (config, health, konvert, OpenAPI) | Task | 🔴 | 2 | 🔜 | MP-001 |
+| MP-007 | Auth: initData HMAC → JWT (access/refresh) + guard + RBAC | Story | 🔴 | 5 | 🔜 | MP-006, MP-004 |
+| MP-008 | grammY bot skeleti: /start + WebApp menu button (dual-mode) | Story | 🔴 | 3 | 🔜 | MP-002 |
+| MP-009 | Bot↔API webhook (secret_token) + dev polling | Task | 🟠 | 2 | 🔜 | MP-008, MP-006 |
+| MP-010 | React+Vite webapp skeleti: WebApp SDK + auth oqimi + shell + router | Story | 🔴 | 5 | 🔜 | MP-007 |
+| MP-011 | i18n karkas: react-i18next + backend Accept-Language + fallback uz | Task | 🟠 | 3 | 🔜 | MP-006, MP-010 |
+| MP-012 | Redis wiring: cache + bot session + Socket.IO adapter base | Task | 🟠 | 2 | 🔜 | MP-006 |
+| MP-013 | CI: GitHub Actions (install/lint/test/build) | Chore | 🟠 | 2 | 🔜 | MP-001 |
+| MP-014 | Deploy: supervisord config + cloudflared + webhook auto-deploy | Chore | 🟠 | 5 | 🔜 | MP-006, MP-010 |
+| MP-015 | scripts: backup.sh + deploy.sh + .env yakuni | Chore | 🟡 | 2 | 🔜 | MP-014 |
+| MP-016 | **E2E smoke + Release M0**: bot → Mini App → login → shell | Story | 🔴 | 3 | 🔜 | MP-009, MP-010, MP-014 |
+
+**M0 acceptance:** bot `/start` → WebApp ochiladi → initData login → JWT olinadi → bo'sh shell + til tanlash ishlaydi; CI yashil; serverда deploy.
+
+---
+
+## E1 — Test moduli (M1 · Release #1)  ·  📋
+
+| Key | Summary | Type | Pri | SP | Status | Depends |
+|---|---|---|---|---|---|---|
+| MP-020 | Prisma: Test/Question/Option + translations sxema | Task | 🔴 | 3 | 📋 | MP-005 |
+| MP-021 | API: tests list/detail (tier + demo + i18n) | Story | 🔴 | 3 | 📋 | MP-020 |
+| MP-022 | API: attempt start/answer/finish (**server-side scoring**) + result + my-attempts | Story | 🔴 | 5 | 📋 | MP-021 |
+| MP-023 | Webapp: test list/detail UI | Story | 🟠 | 3 | 📋 | MP-021 |
+| MP-024 | Webapp: test-taking UI (savol oqimi, timer, submit) | Story | 🔴 | 5 | 📋 | MP-022 |
+| MP-025 | Webapp: natija/review UI | Story | 🟠 | 3 | 📋 | MP-024 |
+| MP-026 | Admin: test/savol/variant CRUD + i18n | Story | 🟠 | 5 | 📋 | MP-020 |
+| MP-027 | Kontent: birinchi demo + real testlar yuklash (E8 bilan) | Task | 🟠 | 3 | 📋 | MP-026 |
+| MP-028 | **E2E + Release #1** | Story | 🔴 | 2 | 📋 | MP-024, MP-027 |
+
+## E2 — Simulyator (M2 · Release #2)  ·  📋
+
+| Key | Summary | Type | Pri | SP | Status | Depends |
+|---|---|---|---|---|---|---|
+| MP-030 | Prisma: Simulator/Situation/Choice + stats/ranks + translations | Task | 🔴 | 3 | 📋 | MP-005 |
+| MP-031 | API: simulator list/detail/play | Story | 🟠 | 3 | 📋 | MP-030 |
+| MP-032 | API: simulator-attempt (stat effekt, ball, rank) | Story | 🔴 | 5 | 📋 | MP-031 |
+| MP-033 | Webapp: stsenariy/tanlov UI + stat/rank ko'rsatish | Story | 🔴 | 5 | 📋 | MP-032 |
+| MP-034 | Admin: simulator CRUD | Story | 🟠 | 5 | 📋 | MP-030 |
+| MP-035 | Kontent: simulyator stsenariylari (E8) | Task | 🟠 | 5 | 📋 | MP-034 |
+| MP-036 | **E2E + Release #2** | Story | 🟠 | 2 | 📋 | MP-033, MP-035 |
+
+## E3 — Kurs/Dars (M3 · Release #3)  ·  📋
+
+| Key | Summary | Type | Pri | SP | Status | Depends |
+|---|---|---|---|---|---|---|
+| MP-040 | Prisma: Course/Module/Lesson + translations | Task | 🟠 | 3 | 📋 | MP-005 |
+| MP-041 | API: courses/modules/lessons | Story | 🟠 | 3 | 📋 | MP-040 |
+| MP-042 | API: lesson-attempt + progress | Story | 🟠 | 3 | 📋 | MP-041 |
+| MP-043 | Webapp: kurs/dars UI + progress | Story | 🟠 | 5 | 📋 | MP-042 |
+| MP-044 | Admin: kurs/dars CRUD | Story | 🟡 | 3 | 📋 | MP-040 |
+| MP-045 | Kontent: darslar (E8) | Task | 🟡 | 3 | 📋 | MP-044 |
+| MP-046 | **E2E + Release #3** | Story | 🟠 | 2 | 📋 | MP-043, MP-045 |
+
+## E4 — Live + Duel (M4 · Release #4)  ·  📋
+
+| Key | Summary | Type | Pri | SP | Status | Depends |
+|---|---|---|---|---|---|---|
+| MP-050 | Prisma: LiveTest/Session/Participant + Duel | Task | 🟠 | 3 | 📋 | MP-005 |
+| MP-051 | **Socket.IO gateway** (JWT auth, rooms, Redis adapter) | Story | 🔴 | 5 | 📋 | MP-012, MP-007 |
+| MP-052 | API+RT: live join/lobby/play/answer/leaderboard | Story | 🔴 | 8 | 📋 | MP-051, MP-050 |
+| MP-053 | API+RT: duel (bot fallback, answer, result) | Story | 🟠 | 5 | 📋 | MP-051 |
+| MP-054 | Webapp: live lobby/play/leaderboard UI (real-time) | Story | 🔴 | 8 | 📋 | MP-052 |
+| MP-055 | Webapp: duel UI | Story | 🟠 | 5 | 📋 | MP-053 |
+| MP-056 | Scheduler: jadvalli live sessiya (cron) | Task | 🟠 | 3 | 📋 | MP-052 |
+| MP-057 | Admin: live test CRUD + jadval | Story | 🟡 | 3 | 📋 | MP-050 |
+| MP-058 | **E2E + Release #4** | Story | 🟠 | 2 | 📋 | MP-054, MP-055 |
+
+## E5 — Materiallar (M5 · Release #5)  ·  📋
+
+| Key | Summary | Type | Pri | SP | Status | Depends |
+|---|---|---|---|---|---|---|
+| MP-060 | Prisma: MaterialModule/Topic/File + translations | Task | 🟠 | 2 | 📋 | MP-005 |
+| MP-061 | API: material tree + **signed URL** download (tier/demo) | Story | 🟠 | 3 | 📋 | MP-060 |
+| MP-062 | Webapp: material UI + pdf/audio/video viewer | Story | 🟠 | 5 | 📋 | MP-061 |
+| MP-063 | Fayl saqlash (storage) + upload (admin) | Task | 🟠 | 3 | 📋 | MP-060 |
+| MP-064 | Admin: material CRUD + upload | Story | 🟡 | 3 | 📋 | MP-063 |
+| MP-065 | **E2E + Release #5** | Story | 🟡 | 2 | 📋 | MP-062 |
+
+## E6 — Premium / To'lov / Sertifikat / Referral (M6 · Release #6)  ·  📋
+
+| Key | Summary | Type | Pri | SP | Status | Depends |
+|---|---|---|---|---|---|---|
+| MP-070 | Prisma: Subscription/PaymentRequest/PaymentSettings/Certificate/Referral | Task | 🔴 | 3 | 📋 | MP-005 |
+| MP-071 | API: tariflar + tier gate (funksiya-chegara) | Story | 🔴 | 3 | 📋 | MP-070 |
+| MP-072 | **To'lov: P2P oqimi** (karta+summa, chek yuklash, PaymentRequest) | Story | 🔴 | 5 | 📋 | MP-070 |
+| MP-073 | Admin: to'lov tasdiq/rad + qo'lda grant | Story | 🔴 | 3 | 📋 | MP-072 |
+| MP-074 | Sertifikat: server PDF + QR + `verify/:code` (public) | Story | 🟠 | 5 | 📋 | MP-070 |
+| MP-075 | Referral: link + reward + premium-kun | Story | 🟡 | 3 | 📋 | MP-070 |
+| MP-076 | API+UI: reyting (leaderboard) | Story | 🟡 | 3 | 📋 | MP-070 |
+| MP-077 | Webapp: premium/to'lov/sertifikat/profil UI | Story | 🟠 | 5 | 📋 | MP-072, MP-074 |
+| MP-078 | `PaymentProvider` abstraksiya (kelajak gateway) | Task | 🟡 | 2 | 📋 | MP-072 |
+| MP-079 | **E2E + Release #6** | Story | 🟠 | 2 | 📋 | MP-077 |
+
+## E7 — Polish / i18n / Admin / Monitoring (M7 · Launch)  ·  📋
+
+| Key | Summary | Type | Pri | SP | Status | Depends |
+|---|---|---|---|---|---|---|
+| MP-080 | i18n: ru + en to'liq rollout (UI + kontent tarjima) | Story | 🟠 | 5 | 📋 | MP-011 |
+| MP-081 | Admin panel: yakuniy (barcha modul, i18n, dashboard) | Story | 🟠 | 5 | 📋 | — |
+| MP-082 | Analitika: KPI dashboard (activation/retention/conversion) | Story | 🟡 | 3 | 📋 | — |
+| MP-083 | Monitoring: log + Telegram alert bot | Task | 🟠 | 3 | 📋 | MP-014 |
+| MP-084 | Performance: p95<300ms, webapp bundle, indekslar | Task | 🟡 | 3 | 📋 | — |
+| MP-085 | Hardening: rate-limit, RBAC audit, CSP | Task | 🟠 | 3 | 📋 | — |
+| MP-086 | UX polish: dizayn, animatsiya, xato holatlari | Story | 🟡 | 5 | 📋 | — |
+| MP-087 | **To'liq super-app LAUNCH** | Story | 🔴 | 2 | 📋 | barcha E |
+
+## E8 — Kontent (parallel track)  ·  📋
+
+| Key | Summary | Type | Pri | SP | Status | Depends |
+|---|---|---|---|---|---|---|
+| MP-090 | Kontent standarti + shablon (savol/simulyator/material) | Task | 🟠 | 2 | 📋 | — |
+| MP-091 | Test savollari (AI qoralama → inson tasdiq) | Task | 🟠 | 8 | 📋 | MP-090 |
+| MP-092 | Simulyator stsenariylari | Task | 🟠 | 8 | 📋 | MP-090 |
+| MP-093 | Kurs/dars materiallari | Task | 🟡 | 5 | 📋 | MP-090 |
+| MP-094 | i18n tarjima (uz→ru/en) | Task | 🟡 | 5 | 📋 | MP-090 |
+
+## E9 — Xavfsizlik & QA (cross-cutting)  ·  📋
+
+| Key | Summary | Type | Pri | SP | Status | Depends |
+|---|---|---|---|---|---|---|
+| MP-095 | Auth/initData/JWT xavfsizlik review | Task | 🔴 | 3 | 📋 | MP-007 |
+| MP-096 | Server-side scoring audit (`is_correct` sizmasligi) | Task | 🔴 | 2 | 📋 | MP-022 |
+| MP-097 | Rate-limit + anti-abuse | Task | 🟠 | 3 | 📋 | MP-006 |
+| MP-098 | Load test (live/duel real-time) | Task | 🟡 | 3 | 📋 | MP-052 |
+| MP-099 | Test coverage + E2E harness | Chore | 🟠 | 5 | 📋 | MP-006 |
+
+---
+
+## 📌 Blocked / eslatmalar
+- (yo'q)
+
+## 📈 Umumiy progress
+**0 / ~82 task** · **0 / 8 milestone**
