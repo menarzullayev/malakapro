@@ -173,7 +173,7 @@
 ## 🆕 Qo'shimcha qarorlar (ADR 0027–0030) → backlog
 - **MP-017** `StorageProvider` interfeysi (lokal → R2-ready) [ADR-0027] · 📋
 - **MP-013+** CI **test-gate** (bloklovchi) + deploy **healthcheck rollback** [ADR-0028]
-- **MP-099+** test steki: Jest+Supertest / RTL / Playwright [ADR-0029]
+- **MP-099** test steki: 🏗 boshlandi — `node:test` real testlar (shared 4 + api 4, `pnpm -r test` **exit 0**); Jest/Supertest/Playwright kengaytma keyin [ADR-0029]
 - **MP-097+** `@nestjs/throttler` + Cloudflare WAF/Zero Trust [ADR-0030]
 - **MP-088** refresh token rotation (E7/M7) [ADR-0030] · 📋
 - Staging — kechiktirildi (prod-only hozir) [ADR-0028]

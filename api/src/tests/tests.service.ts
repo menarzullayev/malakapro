@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { computeScore } from "./scoring";
 
 function tr<T extends { lang: string }>(arr: T[], lang: string): T | undefined {
   return arr.find((x) => x.lang === lang) ?? arr.find((x) => x.lang === "uz") ?? arr[0];
@@ -105,7 +106,7 @@ export class TestsService {
     if (!attempt || attempt.userId !== userId) throw new ForbiddenException();
     const total = attempt.test?.questions.length ?? attempt.answers.length;
     const correct = attempt.answers.filter((a) => a.isCorrect).length;
-    const percentage = total ? Math.round((correct / total) * 100) : 0;
+    const percentage = computeScore(correct, total);
     const updated = await this.prisma.attempt.update({
       where: { id: attemptId },
       data: { status: "completed", finishedAt: new Date(), score: correct, percentage },
