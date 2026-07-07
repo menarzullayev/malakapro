@@ -14,7 +14,7 @@
 
 | Epic | Nomi | Milestone | Key diapazon | Progress | Status |
 |---|---|---|---|---|---|
-| **E0** | Poydevor | M0 | MP-001…016 | 9/16 | 🏗 In Progress |
+| **E0** | Poydevor | M0 | MP-001…016 | 14/16 | 🏗 In Progress |
 | **E1** | Test moduli | M1 · Release #1 | MP-020…028 | 0/9 | 📋 |
 | **E2** | Simulyator | M2 · Release #2 | MP-030…036 | 0/7 | 📋 |
 | **E3** | Kurs/Dars | M3 · Release #3 | MP-040…046 | 0/7 | 📋 |
@@ -27,8 +27,8 @@
 
 ---
 
-## 🏗 E0 — Poydevor (M0)  ·  🏗 In Progress (9/16)
-> ✅ MP-001,002,003,004,006,007,008,010,011 (build yashil, **auth E2E ✅**) · 👀 MP-016 · 🏗 MP-005 · 🔜 MP-009,012,013,014,015
+## 🏗 E0 — Poydevor (M0)  ·  🏗 In Progress (14/16)
+> ✅ MP-001–004, 006–008, 010, 011, 013, 014, 015 (build yashil, **auth E2E ✅**, CI + deploy + supervisord config) · 👀 MP-016 · 🏗 MP-005 · 🔜 MP-009 (webhook), MP-012 (Redis)
 
 | Key | Summary | Type | Pri | SP | Status | Depends |
 |---|---|---|---|---|---|---|
@@ -170,4 +170,4 @@
 - (yo'q)
 
 ## 📈 Umumiy progress
-**~9 / ~82 task** · **0 / 8 milestone** — M0 yadro ishlaydi: `pnpm -r build` yashil, **auth initData→JWT→RBAC E2E ✅** (login 201 / profile 200 / no-auth 401). Qolgan M0: Redis, CI, deploy, webhook, scripts.
+**~14 / ~82 task** · **0 / 8 milestone** — M0 yadro ishlaydi: `pnpm -r build` yashil, **auth initData→JWT→RBAC E2E ✅** (login 201 / profile 200 / no-auth 401), CI + deploy skript + supervisord config tayyor. Qolgan M0: webhook (MP-009), Redis (MP-012). Keyingi: M1 test moduli.
