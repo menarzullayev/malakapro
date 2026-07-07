@@ -15,6 +15,15 @@ if [ -S "$SOCK" ]; then
   supervisorctl -c "$CONF" restart "malakapro:*" 2>/dev/null || supervisorctl -c "$CONF" start "malakapro:*"
   supervisorctl -c "$CONF" status "malakapro:*"
 else
-  echo "⚠️ supervisord ishlamayapti. Avval: supervisord -c $CONF"
-  echo "   so'ng qayta: bash scripts/start-all.sh"
+  echo "supervisord o'chiq — ishga tushirilmoqda..."
+  "$HOME/.local/bin/supervisord" -c "$CONF" || true
+  sleep 3
+  if [ -S "$SOCK" ]; then
+    supervisorctl -c "$CONF" reread || true
+    supervisorctl -c "$CONF" update || true
+    supervisorctl -c "$CONF" start "malakapro:*" 2>/dev/null || true
+    supervisorctl -c "$CONF" status "malakapro:*"
+  else
+    echo "⚠️ supervisord ko'tarilmadi — PHP-FPM watchdog kerak (yuzdanyuz namunasi)."
+  fi
 fi
