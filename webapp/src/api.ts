@@ -2,7 +2,12 @@ import type { ApiEnvelope, AuthResponse, UserDto } from "@malakapro/shared";
 import type {
   AnswerResult,
   AttemptStart,
+  CourseDetail,
+  CourseListItem,
   FinishResult,
+  LessonAttemptComplete,
+  LessonAttemptStart,
+  LessonDetail,
   SimulatorChoiceResult,
   SimulatorFinishResult,
   SimulatorListItem,
@@ -107,6 +112,44 @@ export async function submitChoice(
 export async function finishSimulator(attemptId: string): Promise<SimulatorFinishResult> {
   return unwrap<SimulatorFinishResult>(
     await fetch(`${API_BASE}/simulator-attempts/${attemptId}/finish`, {
+      method: "POST",
+      headers: authHeader(),
+    }),
+  );
+}
+
+// ─────────────── Kurs / Dars (M3) ───────────────
+export async function getCourses(lang: string): Promise<CourseListItem[]> {
+  return unwrap<CourseListItem[]>(
+    await fetch(`${API_BASE}/courses?lang=${lang}`, { headers: authHeader() }),
+  );
+}
+
+export async function getCourse(courseId: string, lang: string): Promise<CourseDetail> {
+  return unwrap<CourseDetail>(
+    await fetch(`${API_BASE}/courses/${courseId}?lang=${lang}`, { headers: authHeader() }),
+  );
+}
+
+export async function getLesson(lessonId: string, lang: string): Promise<LessonDetail> {
+  return unwrap<LessonDetail>(
+    await fetch(`${API_BASE}/lessons/${lessonId}?lang=${lang}`, { headers: authHeader() }),
+  );
+}
+
+export async function startLesson(lessonId: string): Promise<LessonAttemptStart> {
+  return unwrap<LessonAttemptStart>(
+    await fetch(`${API_BASE}/lesson-attempts/start`, {
+      method: "POST",
+      headers: { ...authHeader(), "Content-Type": "application/json" },
+      body: JSON.stringify({ lessonId }),
+    }),
+  );
+}
+
+export async function completeLesson(attemptId: string): Promise<LessonAttemptComplete> {
+  return unwrap<LessonAttemptComplete>(
+    await fetch(`${API_BASE}/lesson-attempts/${attemptId}/complete`, {
       method: "POST",
       headers: authHeader(),
     }),

@@ -72,6 +72,31 @@ interface UpdateSimulatorDto {
   ranks?: RankDef[];
 }
 
+interface CreateCourseDto {
+  moduleId?: string;
+  category: string;
+  order?: number;
+  tier?: string;
+  isPremium?: boolean;
+  isDemo?: boolean;
+  translations: { lang: string; title: string; description?: string }[];
+  lessons: {
+    order?: number;
+    tier?: string;
+    translations: { lang: string; title: string; body: string }[];
+  }[];
+}
+
+interface UpdateCourseDto {
+  moduleId?: string;
+  category?: string;
+  order?: number;
+  tier?: string;
+  isPremium?: boolean;
+  isDemo?: boolean;
+  isActive?: boolean;
+}
+
 @Injectable()
 export class AdminService {
   constructor(private readonly prisma: PrismaService) {}
@@ -203,6 +228,75 @@ export class AdminService {
     const sim = await this.prisma.simulator.findUnique({ where: { id } });
     if (!sim) throw new NotFoundException("Simulyator topilmadi");
     await this.prisma.simulator.update({
+      where: { id },
+      data: { isDeleted: true, deletedAt: new Date() },
+    });
+    return { id, deleted: true };
+  }
+
+  // ─────────────── Kurs / Dars (M3) ───────────────
+  async createCourse(dto: CreateCourseDto) {
+    const course = await this.prisma.course.create({
+      data: {
+        moduleId: dto.moduleId ?? null,
+        category: dto.category,
+        order: dto.order ?? 0,
+        tier: dto.tier ?? "free",
+        isPremium: dto.isPremium ?? false,
+        isDemo: dto.isDemo ?? false,
+        translations: { create: dto.translations },
+        lessons: {
+          create: (dto.lessons ?? []).map((l, li) => ({
+            order: l.order ?? li + 1,
+            tier: l.tier ?? "free",
+            translations: { create: l.translations },
+          })),
+        },
+      },
+      include: { _count: { select: { lessons: true } } },
+    });
+    return { id: course.id, lessonsCount: course._count.lessons };
+  }
+
+  async listCourses() {
+    const courses = await this.prisma.course.findMany({
+      where: { isDeleted: false },
+      include: { translations: true, _count: { select: { lessons: true } } },
+      orderBy: { order: "asc" },
+    });
+    return courses.map((c) => ({
+      id: c.id,
+      title: c.translations.find((x) => x.lang === "uz")?.title ?? c.translations[0]?.title ?? "",
+      category: c.category,
+      tier: c.tier,
+      isPremium: c.isPremium,
+      isDemo: c.isDemo,
+      lessonsCount: c._count.lessons,
+    }));
+  }
+
+  async updateCourse(id: string, dto: UpdateCourseDto) {
+    const course = await this.prisma.course.findUnique({ where: { id } });
+    if (!course) throw new NotFoundException("Kurs topilmadi");
+    const updated = await this.prisma.course.update({
+      where: { id },
+      data: {
+        moduleId: dto.moduleId ?? undefined,
+        category: dto.category ?? undefined,
+        order: dto.order ?? undefined,
+        tier: dto.tier ?? undefined,
+        isPremium: dto.isPremium ?? undefined,
+        isDemo: dto.isDemo ?? undefined,
+        isActive: dto.isActive ?? undefined,
+      },
+    });
+    return { id: updated.id, updated: true };
+  }
+
+  async softDeleteCourse(id: string) {
+    const course = await this.prisma.course.findUnique({ where: { id } });
+    if (!course) throw new NotFoundException("Kurs topilmadi");
+    await this.prisma.course.update({
       where: { id },
       data: { isDeleted: true, deletedAt: new Date() },
     });

@@ -112,3 +112,64 @@ export interface SimulatorFinishResult {
   rank: SimulatorRank | null;
   status: string;
 }
+
+// ─────────────── Kurs / Dars (M3) ───────────────
+export interface CourseListItem {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  tier: string;
+  isPremium: boolean;
+  isDemo: boolean;
+  lessonsCount: number;
+  completedCount: number;
+  percentage: number;
+}
+
+export interface CourseLessonRef {
+  id: string;
+  title: string;
+  order: number;
+  tier: string;
+  completed: boolean;
+}
+
+export interface CourseDetail {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  tier: string;
+  isPremium: boolean;
+  isDemo: boolean;
+  lessonsCount: number;
+  lessons: CourseLessonRef[];
+}
+
+export interface LessonDetail {
+  id: string;
+  courseId: string;
+  title: string;
+  body: string;
+  order: number;
+  tier: string;
+  status: string | null;
+  progressPercent: number;
+}
+
+export interface LessonAttemptStart {
+  attemptId: string;
+  lessonId: string;
+  status: string;
+  progressPercent: number;
+  startedAt: string;
+}
+
+export interface LessonAttemptComplete {
+  attemptId: string;
+  lessonId: string;
+  status: string;
+  progressPercent: number;
+  finishedAt: string;
+}

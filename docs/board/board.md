@@ -17,7 +17,7 @@
 | **E0** | Poydevor | M0 | MP-001…016 | 14/16 | 🏗 In Progress |
 | **E1** | Test moduli | M1 · Release #1 | MP-020…028 | 7/9 | 🏗 In Progress |
 | **E2** | Simulyator | M2 · Release #2 | MP-030…036 | 5/7 | 🏗 In Progress |
-| **E3** | Kurs/Dars | M3 · Release #3 | MP-040…046 | 0/7 | 📋 |
+| **E3** | Kurs/Dars | M3 · Release #3 | MP-040…046 | 5/7 | 🏗 In Progress |
 | **E4** | Live + Duel | M4 · Release #4 | MP-050…058 | 0/9 | 📋 |
 | **E5** | Materiallar | M5 · Release #5 | MP-060…065 | 0/6 | 📋 |
 | **E6** | Premium/To'lov/Sertifikat/Referral | M6 · Release #6 | MP-070…079 | 0/10 | 📋 |
@@ -82,15 +82,16 @@
 | MP-035 | Kontent: simulyator stsenariylari (E8) | Task | 🟠 | 5 | 📋 | MP-034 |
 | MP-036 | **E2E + Release #2** | Story | 🟠 | 2 | 📋 | MP-033, MP-035 |
 
-## E3 — Kurs/Dars (M3 · Release #3)  ·  📋
+## E3 — Kurs/Dars (M3 · Release #3)  ·  🏗 In Progress (5/7)
+> ✅ MP-040 sxema (Course/CourseTranslation/Lesson/LessonTranslation/LessonAttempt + category/order/tier/isPremium/isDemo + soft-delete + translations, migratsiya `m3_courses`; Module 1—N Course) · MP-041 API list/detail/lesson (i18n, tier/demo, lessonsCount + user completedCount) · MP-042 lesson-attempt start/complete (**server-side progress**, upsert idempotent, `courses/me/progress` per-kurs foiz) · MP-043 webapp UI (Kurslar nav → kurs ro'yxati+progress bar → kurs detali+darslar → dars body + "Tugatdim") · MP-044 admin CRUD (create+nested lessons/list/update/soft-delete + RBAC). build 4/4 + test yashil (shared 4 + api 20). **Runtime smoke ✅** (create→list→detail→lesson→start→complete→progress 1/2=50%; RBAC 403). 🔜 MP-045 kontent · MP-046 E2E+Release (deploy'ga bog'liq)
 
 | Key | Summary | Type | Pri | SP | Status | Depends |
 |---|---|---|---|---|---|---|
-| MP-040 | Prisma: Course/Module/Lesson + translations | Task | 🟠 | 3 | 📋 | MP-005 |
-| MP-041 | API: courses/modules/lessons | Story | 🟠 | 3 | 📋 | MP-040 |
-| MP-042 | API: lesson-attempt + progress | Story | 🟠 | 3 | 📋 | MP-041 |
-| MP-043 | Webapp: kurs/dars UI + progress | Story | 🟠 | 5 | 📋 | MP-042 |
-| MP-044 | Admin: kurs/dars CRUD | Story | 🟡 | 3 | 📋 | MP-040 |
+| MP-040 | Prisma: Course/Module/Lesson + translations | Task | 🟠 | 3 | ✅ | MP-005 |
+| MP-041 | API: courses/modules/lessons | Story | 🟠 | 3 | ✅ | MP-040 |
+| MP-042 | API: lesson-attempt + progress | Story | 🟠 | 3 | ✅ | MP-041 |
+| MP-043 | Webapp: kurs/dars UI + progress | Story | 🟠 | 5 | ✅ | MP-042 |
+| MP-044 | Admin: kurs/dars CRUD | Story | 🟡 | 3 | ✅ | MP-040 |
 | MP-045 | Kontent: darslar (E8) | Task | 🟡 | 3 | 📋 | MP-044 |
 | MP-046 | **E2E + Release #3** | Story | 🟠 | 2 | 📋 | MP-043, MP-045 |
 
@@ -181,5 +182,5 @@
 - Staging — kechiktirildi (prod-only hozir) [ADR-0028]
 
 ## 📈 Umumiy progress
-**~29 / ~82 task** · M0+M1 ✅ · M2 simulyator kodi ✅ (5/7) · **`pnpm -r build && pnpm -r test` = 0** (shared 4 + api 18).
+**~34 / ~82 task** · M0+M1 ✅ · M2 simulyator kodi ✅ (5/7) · M3 kurs/dars kodi ✅ (5/7) · **`pnpm -r build && pnpm -r test` = 0** (shared 4 + api 20).
 **🟢 JONLI DEPLOY:** `malakapro.bugvector.uz` (webapp+API cloudflared named tunnel) + **@MalakaProBot** polling + **doimiy** (PHP-FPM watchdog → uid1047 :8010/:8011 sessiyadan tashqarida). **Prod E2E ✅** (login 201 / profile 200 / tests 200, 2 test bazada). **M2 runtime smoke ✅** (start→choice→finish: server stat qo'llash + rank; `statEffects` client'ga sizmaydi). Qolgan: MP-035 simulyator kontenti + MP-036 Release #2 (deploy), E3–E7 modullar + webhook/Redis. Keyingi: simulyator kontenti + deploy.

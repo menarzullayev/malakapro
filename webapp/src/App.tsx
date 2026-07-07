@@ -2,20 +2,28 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import type { UserDto } from "@malakapro/shared";
 import { getTelegram } from "./telegram";
 import {
+  completeLesson,
   finishAttempt,
   finishSimulator,
+  getCourse,
+  getCourses,
+  getLesson,
   getProfile,
   getSimulators,
   getTests,
   login,
   startAttempt,
+  startLesson,
   startSimulator,
   submitAnswer,
   submitChoice,
 } from "./api";
 import type {
   AttemptStart,
+  CourseDetail,
+  CourseListItem,
   FinishResult,
+  LessonDetail,
   SimulatorFinishResult,
   SimulatorListItem,
   SimulatorStart,
@@ -31,7 +39,10 @@ type Screen =
   | { name: "result"; result: FinishResult }
   | { name: "sim-list" }
   | { name: "sim-run"; start: SimulatorStart; simLang: string }
-  | { name: "sim-result"; result: SimulatorFinishResult };
+  | { name: "sim-result"; result: SimulatorFinishResult }
+  | { name: "course-list" }
+  | { name: "course-detail"; course: CourseDetail }
+  | { name: "lesson"; lesson: LessonDetail };
 
 function pickLang(code?: string): string {
   return code === "ru" ? "ru" : code === "en" ? "en" : "uz";
@@ -44,6 +55,7 @@ export default function App() {
   const [err, setErr] = useState("");
   const [tests, setTests] = useState<TestListItem[]>([]);
   const [simulators, setSimulators] = useState<SimulatorListItem[]>([]);
+  const [courses, setCourses] = useState<CourseListItem[]>([]);
   const [screen, setScreen] = useState<Screen>({ name: "list" });
 
   useEffect(() => {
@@ -64,9 +76,14 @@ export default function App() {
         const u = await getProfile(auth.accessToken);
         setUser(u);
         setLang(u.language);
-        const [ts, sims] = await Promise.all([getTests(u.language), getSimulators(u.language)]);
+        const [ts, sims, crs] = await Promise.all([
+          getTests(u.language),
+          getSimulators(u.language),
+          getCourses(u.language),
+        ]);
         setTests(ts);
         setSimulators(sims);
+        setCourses(crs);
         setPhase("ready");
       } catch (e) {
         setErr((e as Error).message);
@@ -110,11 +127,51 @@ export default function App() {
       />
     );
   }
+  if (screen.name === "course-list") {
+    return (
+      <CourseList
+        user={user}
+        courses={courses}
+        onBack={() => setScreen({ name: "list" })}
+        onOpen={async (id) => {
+          const c = await getCourse(id, lang);
+          setScreen({ name: "course-detail", course: c });
+        }}
+      />
+    );
+  }
+  if (screen.name === "course-detail") {
+    return (
+      <CourseDetailView
+        course={screen.course}
+        onBack={async () => {
+          setCourses(await getCourses(lang));
+          setScreen({ name: "course-list" });
+        }}
+        onOpenLesson={async (id) => {
+          const l = await getLesson(id, lang);
+          setScreen({ name: "lesson", lesson: l });
+        }}
+      />
+    );
+  }
+  if (screen.name === "lesson") {
+    return (
+      <LessonView
+        lesson={screen.lesson}
+        onBack={async (courseId) => {
+          const c = await getCourse(courseId, lang);
+          setScreen({ name: "course-detail", course: c });
+        }}
+      />
+    );
+  }
   return (
     <TestList
       user={user}
       tests={tests}
       onGoSimulator={() => setScreen({ name: "sim-list" })}
+      onGoCourses={() => setScreen({ name: "course-list" })}
       onStart={async (id) => {
         const a = await startAttempt(id, lang);
         setScreen({ name: "test", attempt: a });
@@ -128,11 +185,13 @@ function TestList({
   tests,
   onStart,
   onGoSimulator,
+  onGoCourses,
 }: {
   user: UserDto | null;
   tests: TestListItem[];
   onStart: (id: string) => void;
   onGoSimulator: () => void;
+  onGoCourses: () => void;
 }) {
   return (
     <div style={page}>
@@ -140,8 +199,11 @@ function TestList({
         <h2 style={{ margin: 0 }}>Malaka Pro</h2>
         <p style={{ margin: 0, opacity: 0.6, fontSize: 13 }}>{user?.fullName}</p>
       </div>
-      <button onClick={onGoSimulator} style={{ ...primary, width: "100%", marginBottom: 12 }}>
+      <button onClick={onGoSimulator} style={{ ...primary, width: "100%", marginBottom: 8 }}>
         🎭 Simulyatorlar
+      </button>
+      <button onClick={onGoCourses} style={{ ...primary, width: "100%", marginBottom: 12 }}>
+        📚 Kurslar
       </button>
       <h3 style={{ margin: "0 0 8px" }}>Testlar</h3>
       {tests.length === 0 && <p style={{ opacity: 0.6 }}>Hozircha test yo'q</p>}
@@ -192,6 +254,141 @@ function SimulatorList({
       ))}
       <button onClick={onBack} style={{ ...primary, marginTop: 16, background: "#64748b" }}>
         ← Ortga
+      </button>
+    </div>
+  );
+}
+
+// ─────────────── Kurs / Dars (M3) ───────────────
+function ProgressBar({ percent }: { percent: number }) {
+  return (
+    <div style={{ height: 6, borderRadius: 999, background: "#e2e8f0", width: "100%", marginTop: 6 }}>
+      <div
+        style={{
+          height: 6,
+          borderRadius: 999,
+          width: `${Math.max(0, Math.min(100, percent))}%`,
+          background: "#22c55e",
+        }}
+      />
+    </div>
+  );
+}
+
+function CourseList({
+  user,
+  courses,
+  onOpen,
+  onBack,
+}: {
+  user: UserDto | null;
+  courses: CourseListItem[];
+  onOpen: (id: string) => void;
+  onBack: () => void;
+}) {
+  return (
+    <div style={page}>
+      <div style={{ marginBottom: 16 }}>
+        <h2 style={{ margin: 0 }}>📚 Kurslar</h2>
+        <p style={{ margin: 0, opacity: 0.6, fontSize: 13 }}>{user?.fullName}</p>
+      </div>
+      {courses.length === 0 && <p style={{ opacity: 0.6 }}>Hozircha kurs yo'q</p>}
+      {courses.map((c) => (
+        <button key={c.id} onClick={() => onOpen(c.id)} style={card}>
+          <b>{c.title}</b>
+          {c.description && <span style={{ opacity: 0.7, fontSize: 13 }}>{c.description}</span>}
+          <span style={{ opacity: 0.6, fontSize: 12 }}>
+            {c.completedCount}/{c.lessonsCount} dars · {c.isDemo ? "demo" : c.tier}
+          </span>
+          <ProgressBar percent={c.percentage} />
+        </button>
+      ))}
+      <button onClick={onBack} style={{ ...primary, marginTop: 16, background: "#64748b" }}>
+        ← Ortga
+      </button>
+    </div>
+  );
+}
+
+function CourseDetailView({
+  course,
+  onOpenLesson,
+  onBack,
+}: {
+  course: CourseDetail;
+  onOpenLesson: (id: string) => void;
+  onBack: () => void;
+}) {
+  const completed = course.lessons.filter((l) => l.completed).length;
+  const percent = course.lessonsCount > 0 ? Math.round((completed / course.lessonsCount) * 100) : 0;
+  return (
+    <div style={page}>
+      <h2 style={{ margin: 0 }}>{course.title}</h2>
+      {course.description && <p style={{ opacity: 0.7, margin: "6px 0" }}>{course.description}</p>}
+      <p style={{ opacity: 0.6, fontSize: 13, margin: "6px 0 0" }}>
+        {completed}/{course.lessonsCount} dars tugatildi
+      </p>
+      <ProgressBar percent={percent} />
+      <h3 style={{ margin: "16px 0 8px" }}>Darslar</h3>
+      {course.lessons.length === 0 && <p style={{ opacity: 0.6 }}>Hozircha dars yo'q</p>}
+      {course.lessons.map((l) => (
+        <button key={l.id} onClick={() => onOpenLesson(l.id)} style={card}>
+          <b>
+            {l.completed ? "✅ " : ""}
+            {l.order}. {l.title}
+          </b>
+          <span style={{ opacity: 0.6, fontSize: 12 }}>{l.completed ? "tugatildi" : "boshlanmagan"}</span>
+        </button>
+      ))}
+      <button onClick={onBack} style={{ ...primary, marginTop: 16, background: "#64748b" }}>
+        ← Kurslar
+      </button>
+    </div>
+  );
+}
+
+function LessonView({
+  lesson,
+  onBack,
+}: {
+  lesson: LessonDetail;
+  onBack: (courseId: string) => void;
+}) {
+  const [done, setDone] = useState(lesson.status === "completed");
+  const [busy, setBusy] = useState(false);
+
+  async function finish() {
+    if (busy || done) return;
+    setBusy(true);
+    try {
+      const attempt = await startLesson(lesson.id);
+      await completeLesson(attempt.attemptId);
+      setDone(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div style={page}>
+      <h2 style={{ margin: 0 }}>{lesson.title}</h2>
+      <p style={{ whiteSpace: "pre-wrap", lineHeight: 1.6, marginTop: 12 }}>{lesson.body}</p>
+      {done ? (
+        <p style={{ fontWeight: 600, color: "#16a34a", marginTop: 16 }}>✅ Dars tugatildi</p>
+      ) : (
+        <button
+          onClick={finish}
+          disabled={busy}
+          style={{ ...primary, width: "100%", marginTop: 16, background: "#22c55e" }}
+        >
+          Tugatdim
+        </button>
+      )}
+      <button
+        onClick={() => onBack(lesson.courseId)}
+        style={{ ...primary, width: "100%", marginTop: 8, background: "#64748b" }}
+      >
+        ← Kursga qaytish
       </button>
     </div>
   );

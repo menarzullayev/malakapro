@@ -48,4 +48,28 @@ export class AdminController {
   removeSimulator(@Param("id") id: string) {
     return this.admin.softDeleteSimulator(id);
   }
+
+  // ─────────────── Kurs / Dars (M3) ───────────────
+  @Post("courses")
+  createCourse(@Body() dto: Parameters<AdminService["createCourse"]>[0]) {
+    return this.admin.createCourse(dto);
+  }
+
+  @Get("courses")
+  listCourses() {
+    return this.admin.listCourses();
+  }
+
+  @Patch("courses/:id")
+  updateCourse(
+    @Param("id") id: string,
+    @Body() dto: Parameters<AdminService["updateCourse"]>[1],
+  ) {
+    return this.admin.updateCourse(id, dto);
+  }
+
+  @Delete("courses/:id")
+  removeCourse(@Param("id") id: string) {
+    return this.admin.softDeleteCourse(id);
+  }
 }
