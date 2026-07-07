@@ -15,7 +15,7 @@
 | Epic | Nomi | Milestone | Key diapazon | Progress | Status |
 |---|---|---|---|---|---|
 | **E0** | Poydevor | M0 | MP-001…016 | 14/16 | 🏗 In Progress |
-| **E1** | Test moduli | M1 · Release #1 | MP-020…028 | 0/9 | 📋 |
+| **E1** | Test moduli | M1 · Release #1 | MP-020…028 | 1/9 | 🏗 In Progress |
 | **E2** | Simulyator | M2 · Release #2 | MP-030…036 | 0/7 | 📋 |
 | **E3** | Kurs/Dars | M3 · Release #3 | MP-040…046 | 0/7 | 📋 |
 | **E4** | Live + Duel | M4 · Release #4 | MP-050…058 | 0/9 | 📋 |
@@ -53,7 +53,8 @@
 
 ---
 
-## E1 — Test moduli (M1 · Release #1)  ·  📋
+## E1 — Test moduli (M1 · Release #1)  ·  🏗 In Progress (1/9)
+> ✅ MP-020 (sxema: Test/Question/Option + Topic/Module + tarjima jadvallari + Attempt/AnswerLog; migratsiya `m1_tests` qo'llandi, build yashil) · 🔜 MP-021…028
 
 | Key | Summary | Type | Pri | SP | Status | Depends |
 |---|---|---|---|---|---|---|
@@ -178,4 +179,4 @@
 - Staging — kechiktirildi (prod-only hozir) [ADR-0028]
 
 ## 📈 Umumiy progress
-**~14 / ~82 task** · **0 / 8 milestone** — M0 yadro ishlaydi: `pnpm -r build` yashil, **auth initData→JWT→RBAC E2E ✅** (login 201 / profile 200 / no-auth 401), CI + deploy skript + supervisord config tayyor. Qolgan M0: webhook (MP-009), Redis (MP-012). Keyingi: M1 test moduli.
+**~15 / ~82 task** · **0 / 8 milestone** — M0 yadro ✅ (`pnpm -r build` yashil, **auth E2E ✅**, CI+deploy+supervisord). M1 sxema ✅ (MP-020: test entity'lar+i18n+soft-delete). Qolgan M0: webhook, Redis. Keyingi M1: API (server-side scoring) → webapp UI → admin → Release #1.

@@ -1,4 +1,5 @@
-// Malaka Pro — Prisma sxema (M0). Dev: SQLite; production maqsad: PostgreSQL.
+// Malaka Pro — Prisma sxema. Dev: SQLite; production maqsad: PostgreSQL.
+// UUID PK [ADR-0013], tarjima jadvallari [ADR-0012], soft-delete kontent [ADR-0014].
 generator client {
   provider = "prisma-client-js"
 }
@@ -8,17 +9,19 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// ─────────────── Identity ───────────────
 model User {
-  id         String   @id @default(uuid())
-  telegramId String   @unique @map("telegram_id")
-  fullName   String   @map("full_name")
+  id         String    @id @default(uuid())
+  telegramId String    @unique @map("telegram_id")
+  fullName   String    @map("full_name")
   username   String?
   phone      String?
-  language   String   @default("uz")
-  isPremium  Boolean  @default(false) @map("is_premium")
-  role       String   @default("user") // user | admin | superadmin
-  createdAt  DateTime @default(now()) @map("created_at")
-  updatedAt  DateTime @updatedAt @map("updated_at")
+  language   String    @default("uz")
+  isPremium  Boolean   @default(false) @map("is_premium")
+  role       String    @default("user") // user | admin | superadmin
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+  attempts   Attempt[]
 
   @@map("users")
 }
@@ -30,4 +33,178 @@ model Language {
   isDefault Boolean @default(false) @map("is_default")
 
   @@map("languages")
+}
+
+// ─────────────── Taksonomiya ───────────────
+model Module {
+  id           String              @id @default(uuid())
+  category     String              // kindergarten | school
+  order        Int                 @default(0)
+  color        String?
+  tier         String              @default("free")
+  isPremium    Boolean             @default(false) @map("is_premium")
+  isActive     Boolean             @default(true) @map("is_active")
+  isDeleted    Boolean             @default(false) @map("is_deleted")
+  createdAt    DateTime            @default(now()) @map("created_at")
+  updatedAt    DateTime            @updatedAt @map("updated_at")
+  deletedAt    DateTime?           @map("deleted_at")
+  translations ModuleTranslation[]
+  topics       Topic[]
+  tests        Test[]
+
+  @@map("modules")
+}
+
+model ModuleTranslation {
+  id          String  @id @default(uuid())
+  moduleId    String  @map("module_id")
+  lang        String
+  name        String
+  description String?
+  module      Module  @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@unique([moduleId, lang])
+  @@map("module_translations")
+}
+
+model Topic {
+  id           String             @id @default(uuid())
+  moduleId     String             @map("module_id")
+  order        Int                @default(0)
+  isActive     Boolean            @default(true) @map("is_active")
+  isDeleted    Boolean            @default(false) @map("is_deleted")
+  createdAt    DateTime           @default(now()) @map("created_at")
+  updatedAt    DateTime           @updatedAt @map("updated_at")
+  module       Module             @relation(fields: [moduleId], references: [id])
+  translations TopicTranslation[]
+  questions    Question[]
+
+  @@map("topics")
+}
+
+model TopicTranslation {
+  id      String @id @default(uuid())
+  topicId String @map("topic_id")
+  lang    String
+  name    String
+  topic   Topic  @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@unique([topicId, lang])
+  @@map("topic_translations")
+}
+
+// ─────────────── Testlar ───────────────
+model Test {
+  id           String            @id @default(uuid())
+  moduleId     String?           @map("module_id")
+  timeLimit    Int               @default(0) @map("time_limit")
+  tier         String            @default("free")
+  isDemo       Boolean           @default(false) @map("is_demo")
+  kind         String            @default("test") // test | attestatsiya | sinov | max20
+  isActive     Boolean           @default(true) @map("is_active")
+  isDeleted    Boolean           @default(false) @map("is_deleted")
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+  deletedAt    DateTime?         @map("deleted_at")
+  module       Module?           @relation(fields: [moduleId], references: [id])
+  translations TestTranslation[]
+  questions    Question[]
+  attempts     Attempt[]
+
+  @@map("tests")
+}
+
+model TestTranslation {
+  id          String  @id @default(uuid())
+  testId      String  @map("test_id")
+  lang        String
+  title       String
+  description String?
+  test        Test    @relation(fields: [testId], references: [id], onDelete: Cascade)
+
+  @@unique([testId, lang])
+  @@map("test_translations")
+}
+
+model Question {
+  id           String                @id @default(uuid())
+  testId       String                @map("test_id")
+  topicId      String?               @map("topic_id")
+  type         String                @default("single_choice")
+  points       Int                   @default(1)
+  order        Int                   @default(0)
+  isActive     Boolean               @default(true) @map("is_active")
+  isDeleted    Boolean               @default(false) @map("is_deleted")
+  createdAt    DateTime              @default(now()) @map("created_at")
+  updatedAt    DateTime              @updatedAt @map("updated_at")
+  test         Test                  @relation(fields: [testId], references: [id], onDelete: Cascade)
+  topic        Topic?                @relation(fields: [topicId], references: [id])
+  translations QuestionTranslation[]
+  options      Option[]
+
+  @@map("questions")
+}
+
+model QuestionTranslation {
+  id         String   @id @default(uuid())
+  questionId String   @map("question_id")
+  lang       String
+  content    String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, lang])
+  @@map("question_translations")
+}
+
+model Option {
+  id           String              @id @default(uuid())
+  questionId   String              @map("question_id")
+  isCorrect    Boolean             @default(false) @map("is_correct") // SERVER-ONLY [ADR: adolat]
+  order        Int                 @default(0)
+  isDeleted    Boolean             @default(false) @map("is_deleted")
+  question     Question            @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  translations OptionTranslation[]
+
+  @@map("options")
+}
+
+model OptionTranslation {
+  id       String @id @default(uuid())
+  optionId String @map("option_id")
+  lang     String
+  text     String
+  option   Option @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  @@unique([optionId, lang])
+  @@map("option_translations")
+}
+
+// ─────────────── Urinish & Baholash ───────────────
+model Attempt {
+  id         String      @id @default(uuid())
+  userId     String      @map("user_id")
+  testId     String?     @map("test_id")
+  kind       String      @default("test")
+  startedAt  DateTime    @default(now()) @map("started_at")
+  finishedAt DateTime?   @map("finished_at")
+  score      Int         @default(0)
+  percentage Int         @default(0)
+  status     String      @default("in_progress") // in_progress | completed
+  user       User        @relation(fields: [userId], references: [id])
+  test       Test?       @relation(fields: [testId], references: [id])
+  answers    AnswerLog[]
+
+  @@map("attempts")
+}
+
+model AnswerLog {
+  id         String   @id @default(uuid())
+  attemptId  String   @map("attempt_id")
+  questionId String   @map("question_id")
+  optionId   String?  @map("option_id")
+  isCorrect  Boolean  @default(false) @map("is_correct")
+  answeredAt DateTime @default(now()) @map("answered_at")
+  attempt    Attempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@map("answer_logs")
 }
