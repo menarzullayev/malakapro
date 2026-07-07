@@ -32,6 +32,9 @@ tmp/
 # Uploaded materials (M5 StorageProvider — never commit) [ADR-0027]
 api/storage/
 
+# Local scratch (DB backups, throwaway JWTs, load-test artifacts — never commit)
+.bak/
+
 # OS / IDE
 .DS_Store
 .idea/

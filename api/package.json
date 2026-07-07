@@ -7,6 +7,7 @@
     "dev": "nest start --watch",
     "lint": "echo \"(api) lint skip\"",
     "test": "node --test test/*.test.mjs",
+    "seed": "node prisma/seed.mjs",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate deploy",
     "prisma:push": "prisma db push"
@@ -22,7 +23,9 @@
     "@nestjs/websockets": "^11.1.27",
     "@prisma/client": "^6.1.0",
     "dotenv": "^16.4.5",
+    "grammy": "^1.30.0",
     "helmet": "^8.2.0",
+    "ioredis": "^5.11.1",
     "pdfkit": "^0.19.1",
     "qrcode": "^1.5.4",
     "reflect-metadata": "^0.2.2",

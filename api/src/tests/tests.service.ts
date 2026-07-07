@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { RedisService } from "../redis/redis.service";
 import { computeScore } from "./scoring";
 
 function tr<T extends { lang: string }>(arr: T[], lang: string): T | undefined {
@@ -13,23 +14,30 @@ function tr<T extends { lang: string }>(arr: T[], lang: string): T | undefined {
 
 @Injectable()
 export class TestsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly redis: RedisService,
+  ) {}
 
   async list(lang: string) {
-    const tests = await this.prisma.test.findMany({
-      where: { isDeleted: false, isActive: true },
-      include: { translations: true, _count: { select: { questions: true } } },
-      orderBy: { createdAt: "desc" },
+    // Cache-aside [MP-012]: testlar ro'yxati kam o'zgaradi. Redis yo'q bo'lsa
+    // `cached` to'g'ridan-to'g'ri loader'ni ishga tushiradi (DB fallback).
+    return this.redis.cached(`tests:list:${lang}`, 60, async () => {
+      const tests = await this.prisma.test.findMany({
+        where: { isDeleted: false, isActive: true },
+        include: { translations: true, _count: { select: { questions: true } } },
+        orderBy: { createdAt: "desc" },
+      });
+      return tests.map((t) => ({
+        id: t.id,
+        title: tr(t.translations, lang)?.title ?? "",
+        timeLimit: t.timeLimit,
+        tier: t.tier,
+        isDemo: t.isDemo,
+        kind: t.kind,
+        questionCount: t._count.questions,
+      }));
     });
-    return tests.map((t) => ({
-      id: t.id,
-      title: tr(t.translations, lang)?.title ?? "",
-      timeLimit: t.timeLimit,
-      tier: t.tier,
-      isDemo: t.isDemo,
-      kind: t.kind,
-      questionCount: t._count.questions,
-    }));
   }
 
   /** Test + savollar — VARIANTLARDA is_correct YO'Q (server-only, adolat) */

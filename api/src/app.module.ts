@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule, seconds } from "@nestjs/throttler";
 import { PrismaModule } from "./prisma/prisma.module";
+import { RedisModule } from "./redis/redis.module";
 import { AuthModule } from "./auth/auth.module";
 import { TestsModule } from "./tests/tests.module";
 import { SimulatorModule } from "./simulator/simulator.module";
@@ -12,6 +13,7 @@ import { PaymentModule } from "./payment/payment.module";
 import { CertificatesModule } from "./certificates/certificates.module";
 import { UserModule } from "./user/user.module";
 import { AdminModule } from "./admin/admin.module";
+import { WebhookModule } from "./webhook/webhook.module";
 import { HealthController } from "./health/health.controller";
 
 @Module({
@@ -22,6 +24,7 @@ import { HealthController } from "./health/health.controller";
       { name: "default", ttl: seconds(60), limit: 60 },
     ]),
     PrismaModule,
+    RedisModule,
     AuthModule,
     TestsModule,
     SimulatorModule,
@@ -32,6 +35,7 @@ import { HealthController } from "./health/health.controller";
     CertificatesModule,
     UserModule,
     AdminModule,
+    WebhookModule,
   ],
   controllers: [HealthController],
   providers: [
