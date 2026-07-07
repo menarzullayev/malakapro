@@ -1,0 +1,28 @@
+/* Malaka Pro dizayn tokenlari (CSS o'zgaruvchilar) */
+:root {
+  --mp-primary: #2aabee;
+  --mp-live: #ef4444;
+  --mp-gold: #f59e0b;
+  --mp-green: #22c55e;
+  --mp-success: #10b981;
+  --mp-purple: #8b5cf6;
+  --mp-slate: #64748b;
+  --mp-muted: #94a3b8;
+  --mp-border: #e2e8f0;
+  --mp-surface: #ffffff;
+  --mp-surface-alt: #f1f5f9;
+  --mp-surface-soft: #f8fafc;
+  --mp-text: #0f172a;
+  --mp-warn: #b45309;
+  --mp-link: #2563eb;
+
+  --mp-radius-sm: 8px;
+  --mp-radius-md: 12px;
+  --mp-radius-pill: 999px;
+  --mp-space-sm: 8px;
+  --mp-space-md: 12px;
+  --mp-space-lg: 16px;
+  --mp-space-xl: 20px;
+
+  --mp-font: system-ui, -apple-system, sans-serif;
+}
