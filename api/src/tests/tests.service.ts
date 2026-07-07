@@ -1,0 +1,146 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import { PrismaService } from "../prisma/prisma.service";
+
+function tr<T extends { lang: string }>(arr: T[], lang: string): T | undefined {
+  return arr.find((x) => x.lang === lang) ?? arr.find((x) => x.lang === "uz") ?? arr[0];
+}
+
+@Injectable()
+export class TestsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async list(lang: string) {
+    const tests = await this.prisma.test.findMany({
+      where: { isDeleted: false, isActive: true },
+      include: { translations: true, _count: { select: { questions: true } } },
+      orderBy: { createdAt: "desc" },
+    });
+    return tests.map((t) => ({
+      id: t.id,
+      title: tr(t.translations, lang)?.title ?? "",
+      timeLimit: t.timeLimit,
+      tier: t.tier,
+      isDemo: t.isDemo,
+      kind: t.kind,
+      questionCount: t._count.questions,
+    }));
+  }
+
+  /** Test + savollar — VARIANTLARDA is_correct YO'Q (server-only, adolat) */
+  async getTest(id: string, lang: string) {
+    const test = await this.prisma.test.findFirst({
+      where: { id, isDeleted: false },
+      include: {
+        translations: true,
+        questions: {
+          where: { isDeleted: false },
+          orderBy: { order: "asc" },
+          include: {
+            translations: true,
+            options: {
+              where: { isDeleted: false },
+              orderBy: { order: "asc" },
+              include: { translations: true },
+            },
+          },
+        },
+      },
+    });
+    if (!test) throw new NotFoundException("Test topilmadi");
+    return {
+      id: test.id,
+      title: tr(test.translations, lang)?.title ?? "",
+      timeLimit: test.timeLimit,
+      questions: test.questions.map((q) => ({
+        id: q.id,
+        content: tr(q.translations, lang)?.content ?? "",
+        points: q.points,
+        order: q.order,
+        type: q.type,
+        options: q.options.map((o) => ({
+          id: o.id,
+          text: tr(o.translations, lang)?.text ?? "",
+          order: o.order,
+        })),
+      })),
+    };
+  }
+
+  async startAttempt(userId: string, testId: string, lang: string) {
+    const test = await this.prisma.test.findFirst({ where: { id: testId, isDeleted: false } });
+    if (!test) throw new NotFoundException("Test topilmadi");
+    const attempt = await this.prisma.attempt.create({
+      data: { userId, testId, kind: test.kind, status: "in_progress" },
+    });
+    const detail = await this.getTest(testId, lang);
+    return { attemptId: attempt.id, startedAt: attempt.startedAt, ...detail };
+  }
+
+  /** Javob — server to'g'ri/xatoni HISOBLAYDI (client is_correct yubormaydi) */
+  async answer(userId: string, attemptId: string, questionId: string, optionId: string) {
+    const attempt = await this.prisma.attempt.findUnique({ where: { id: attemptId } });
+    if (!attempt || attempt.userId !== userId) throw new ForbiddenException();
+    if (attempt.status !== "in_progress") throw new BadRequestException("Urinish tugagan");
+    const option = await this.prisma.option.findFirst({ where: { id: optionId, questionId } });
+    if (!option) throw new BadRequestException("Variant topilmadi");
+    await this.prisma.answerLog.create({
+      data: { attemptId, questionId, optionId, isCorrect: option.isCorrect },
+    });
+    return { isCorrect: option.isCorrect }; // submit'DAN KEYIN oshkor — adolatli
+  }
+
+  async finish(userId: string, attemptId: string) {
+    const attempt = await this.prisma.attempt.findUnique({
+      where: { id: attemptId },
+      include: {
+        answers: true,
+        test: { include: { questions: { where: { isDeleted: false } } } },
+      },
+    });
+    if (!attempt || attempt.userId !== userId) throw new ForbiddenException();
+    const total = attempt.test?.questions.length ?? attempt.answers.length;
+    const correct = attempt.answers.filter((a) => a.isCorrect).length;
+    const percentage = total ? Math.round((correct / total) * 100) : 0;
+    const updated = await this.prisma.attempt.update({
+      where: { id: attemptId },
+      data: { status: "completed", finishedAt: new Date(), score: correct, percentage },
+    });
+    return { attemptId: updated.id, score: correct, total, percentage, status: updated.status };
+  }
+
+  async result(userId: string, attemptId: string) {
+    const attempt = await this.prisma.attempt.findUnique({ where: { id: attemptId } });
+    if (!attempt || attempt.userId !== userId) throw new ForbiddenException();
+    return {
+      attemptId: attempt.id,
+      score: attempt.score,
+      percentage: attempt.percentage,
+      status: attempt.status,
+      startedAt: attempt.startedAt,
+      finishedAt: attempt.finishedAt,
+    };
+  }
+
+  async myAttempts(userId: string) {
+    const attempts = await this.prisma.attempt.findMany({
+      where: { userId },
+      orderBy: { startedAt: "desc" },
+      take: 50,
+      include: { test: { include: { translations: true } } },
+    });
+    return attempts.map((a) => ({
+      attemptId: a.id,
+      testTitle: tr(a.test?.translations ?? [], "uz")?.title ?? "Test",
+      score: a.score,
+      percentage: a.percentage,
+      status: a.status,
+      startedAt: a.startedAt,
+      finishedAt: a.finishedAt,
+    }));
+  }
+}

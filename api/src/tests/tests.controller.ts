@@ -1,0 +1,48 @@
+import { Body, Controller, Get, Param, Post, Query, Req, UseGuards } from "@nestjs/common";
+import { JwtGuard } from "../auth/jwt.guard";
+import { TestsService } from "./tests.service";
+
+@UseGuards(JwtGuard)
+@Controller()
+export class TestsController {
+  constructor(private readonly tests: TestsService) {}
+
+  @Get("tests")
+  list(@Query("lang") lang = "uz") {
+    return this.tests.list(lang);
+  }
+
+  @Get("tests/:id")
+  get(@Param("id") id: string, @Query("lang") lang = "uz") {
+    return this.tests.getTest(id, lang);
+  }
+
+  @Post("attempts/start")
+  start(@Req() req: { user: { sub: string } }, @Body() b: { testId: string; lang?: string }) {
+    return this.tests.startAttempt(req.user.sub, b.testId, b.lang ?? "uz");
+  }
+
+  @Post("attempts/:id/answer")
+  answer(
+    @Req() req: { user: { sub: string } },
+    @Param("id") id: string,
+    @Body() b: { questionId: string; optionId: string },
+  ) {
+    return this.tests.answer(req.user.sub, id, b.questionId, b.optionId);
+  }
+
+  @Post("attempts/:id/finish")
+  finish(@Req() req: { user: { sub: string } }, @Param("id") id: string) {
+    return this.tests.finish(req.user.sub, id);
+  }
+
+  @Get("attempts/:id/result")
+  result(@Req() req: { user: { sub: string } }, @Param("id") id: string) {
+    return this.tests.result(req.user.sub, id);
+  }
+
+  @Get("attempts")
+  mine(@Req() req: { user: { sub: string } }) {
+    return this.tests.myAttempts(req.user.sub);
+  }
+}
