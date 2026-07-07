@@ -180,4 +180,5 @@
 - Staging — kechiktirildi (prod-only hozir) [ADR-0028]
 
 ## 📈 Umumiy progress
-**~22 / ~82 task** · **0 / 8 milestone** — M0 yadro ✅ + M1 test moduli ✅ (schema+API+scoring+UI+admin+testlar). **`pnpm -r build && pnpm -r test` = 0** (4 build + 8 test yashil). Qolgan: deploy (Cloudflare auth kerak) + E2–E7 modullar. Keyingi: jonli deploy → M2 simulyator.
+**~24 / ~82 task** · M0+M1 ✅ · **`pnpm -r build && pnpm -r test` = 0**.
+**🟢 JONLI DEPLOY:** `malakapro.bugvector.uz` (webapp+API cloudflared named tunnel) + **@MalakaProBot** polling + **doimiy** (PHP-FPM watchdog → uid1047 :8010/:8011 sessiyadan tashqarida). **Prod E2E ✅** (login 201 / profile 200 / tests 200, 2 test bazada). Qolgan: E2–E7 modullar + webhook/Redis. Keyingi: M2 simulyator.
