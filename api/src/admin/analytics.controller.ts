@@ -1,0 +1,18 @@
+import { Controller, Get, UseGuards } from "@nestjs/common";
+import { JwtGuard } from "../auth/jwt.guard";
+import { RolesGuard } from "../auth/roles.guard";
+import { Roles } from "../auth/roles.decorator";
+import { AnalyticsService } from "./analytics.service";
+
+@UseGuards(JwtGuard, RolesGuard)
+@Roles("admin", "superadmin")
+@Controller("admin")
+export class AnalyticsController {
+  constructor(private readonly analytics: AnalyticsService) {}
+
+  /** KPI dashboard (read-only): foydalanuvchi/premium/urinish/to'lov/daromad/modul-usage. */
+  @Get("analytics")
+  overview() {
+    return this.analytics.overview();
+  }
+}

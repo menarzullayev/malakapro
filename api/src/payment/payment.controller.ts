@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Param, Post, Query, Req, UseGuards } from "@nestjs/common";
+import { Throttle, seconds } from "@nestjs/throttler";
 import { JwtGuard } from "../auth/jwt.guard";
 import { PaymentService } from "./payment.service";
 
@@ -22,6 +23,8 @@ export class PaymentController {
     return this.payment.myStatus(req.user.sub);
   }
 
+  // To'lov so'rovi anti-spam [ADR-0030]: 5 so'rov/daqiqa.
+  @Throttle({ default: { limit: 5, ttl: seconds(60) } })
   @Post("requests")
   create(
     @Req() req: { user: { sub: string } },

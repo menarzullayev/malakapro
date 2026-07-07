@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Post, Req, UseGuards } from "@nestjs/common";
+import { Throttle, seconds } from "@nestjs/throttler";
 import { LoginRequest, RefreshRequest } from "@malakapro/shared";
 import { AuthService } from "./auth.service";
 import { JwtGuard } from "./jwt.guard";
@@ -7,12 +8,15 @@ import { JwtGuard } from "./jwt.guard";
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
+  // Qattiqroq auth rate-limit [ADR-0030]: 10 urinish/daqiqa (brute-force/replay anti-abuse).
+  @Throttle({ default: { limit: 10, ttl: seconds(60) } })
   @Post("auth/login")
   login(@Body() body: unknown) {
     const { initData } = LoginRequest.parse(body);
     return this.auth.login(initData);
   }
 
+  @Throttle({ default: { limit: 20, ttl: seconds(60) } })
   @Post("auth/refresh")
   refresh(@Body() body: unknown) {
     const { refreshToken } = RefreshRequest.parse(body);

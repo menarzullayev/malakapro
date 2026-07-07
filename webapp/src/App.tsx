@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ChangeEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import type { UserDto } from "@malakapro/shared";
 import { getTelegram } from "./telegram";
 import {
@@ -70,7 +70,10 @@ import type {
   UserLeaderboard,
 } from "./types";
 import { getSocket } from "./socket";
-import { t } from "./i18n";
+import { t, normLang, LANGS, LANG_LABEL, type Lang } from "./i18n";
+import { colors, page, card, primary, iconBtn, btn } from "./theme";
+
+const LANG_KEY = "malakapro_lang";
 
 type Phase = "loading" | "no-tg" | "error" | "ready";
 type Screen =
@@ -95,12 +98,8 @@ type Screen =
   | { name: "certificates" }
   | { name: "profile" };
 
-function pickLang(code?: string): string {
-  return code === "ru" ? "ru" : code === "en" ? "en" : "uz";
-}
-
 export default function App() {
-  const [lang, setLang] = useState("uz");
+  const [lang, setLangState] = useState<Lang>("uz");
   const [user, setUser] = useState<UserDto | null>(null);
   const [phase, setPhase] = useState<Phase>("loading");
   const [err, setErr] = useState("");
@@ -111,12 +110,50 @@ export default function App() {
   const [liveTests, setLiveTests] = useState<LiveTestListItem[]>([]);
   const [screen, setScreen] = useState<Screen>({ name: "list" });
 
+  function setLang(l: Lang) {
+    setLangState(l);
+    try {
+      localStorage.setItem(LANG_KEY, l);
+    } catch {
+      /* localStorage yo'q — e'tibor bermaymiz */
+    }
+  }
+
+  // Til almashganda joriy tilга mos kontentni qayta yuklaymiz.
+  async function changeLang(l: Lang) {
+    if (l === lang) return;
+    setLang(l);
+    try {
+      const [ts, sims, crs, mats, lts] = await Promise.all([
+        getTests(l),
+        getSimulators(l),
+        getCourses(l),
+        getMaterials(l),
+        getLiveTests(l),
+      ]);
+      setTests(ts);
+      setSimulators(sims);
+      setCourses(crs);
+      setMaterials(mats);
+      setLiveTests(lts);
+    } catch {
+      /* qayta yuklash muvaffaqiyatsiz — joriy ro'yxat qoladi */
+    }
+  }
+
   useEffect(() => {
     const tg = getTelegram();
     tg?.ready();
     tg?.expand();
-    const l = pickLang(tg?.initDataUnsafe?.user?.language_code);
-    setLang(l);
+    const stored = (() => {
+      try {
+        return localStorage.getItem(LANG_KEY);
+      } catch {
+        return null;
+      }
+    })();
+    const initial = normLang(stored ?? tg?.initDataUnsafe?.user?.language_code);
+    setLangState(initial);
     if (!tg || !tg.initData) {
       setPhase("no-tg");
       return;
@@ -128,13 +165,15 @@ export default function App() {
         localStorage.setItem("refresh_token", auth.refreshToken);
         const u = await getProfile(auth.accessToken);
         setUser(u);
-        setLang(u.language);
+        // Foydalanuvchi ilgari til tanlagan bo'lsa — o'shani, aks holda profil tilini.
+        const effective = normLang(stored ?? u.language);
+        setLangState(effective);
         const [ts, sims, crs, mats, lts] = await Promise.all([
-          getTests(u.language),
-          getSimulators(u.language),
-          getCourses(u.language),
-          getMaterials(u.language),
-          getLiveTests(u.language),
+          getTests(effective),
+          getSimulators(effective),
+          getCourses(effective),
+          getMaterials(effective),
+          getLiveTests(effective),
         ]);
         setTests(ts);
         setSimulators(sims);
@@ -151,13 +190,22 @@ export default function App() {
 
   if (phase === "loading") return <Center>{t(lang, "loading")}</Center>;
   if (phase === "no-tg") return <Center>📱 {t(lang, "open_in_tg")}</Center>;
-  if (phase === "error") return <Center>⚠️ {err}</Center>;
+  if (phase === "error")
+    return (
+      <Center>
+        <div style={{ fontSize: 40 }}>⚠️</div>
+        <b>{t(lang, "error")}</b>
+        <p style={{ opacity: 0.6, fontSize: 13 }}>{err}</p>
+      </Center>
+    );
 
   if (screen.name === "test") {
-    return <TestRunner attempt={screen.attempt} onDone={(r) => setScreen({ name: "result", result: r })} />;
+    return (
+      <TestRunner lang={lang} attempt={screen.attempt} onDone={(r) => setScreen({ name: "result", result: r })} />
+    );
   }
   if (screen.name === "result") {
-    return <Result result={screen.result} onBack={() => setScreen({ name: "list" })} />;
+    return <Result lang={lang} result={screen.result} onBack={() => setScreen({ name: "list" })} />;
   }
   if (screen.name === "sim-run") {
     return (
@@ -169,11 +217,12 @@ export default function App() {
     );
   }
   if (screen.name === "sim-result") {
-    return <SimulatorResult result={screen.result} onBack={() => setScreen({ name: "sim-list" })} />;
+    return <SimulatorResult lang={lang} result={screen.result} onBack={() => setScreen({ name: "sim-list" })} />;
   }
   if (screen.name === "sim-list") {
     return (
       <SimulatorList
+        lang={lang}
         user={user}
         simulators={simulators}
         onBack={() => setScreen({ name: "list" })}
@@ -187,6 +236,7 @@ export default function App() {
   if (screen.name === "course-list") {
     return (
       <CourseList
+        lang={lang}
         user={user}
         courses={courses}
         onBack={() => setScreen({ name: "list" })}
@@ -200,6 +250,7 @@ export default function App() {
   if (screen.name === "course-detail") {
     return (
       <CourseDetailView
+        lang={lang}
         course={screen.course}
         onBack={async () => {
           setCourses(await getCourses(lang));
@@ -215,6 +266,7 @@ export default function App() {
   if (screen.name === "lesson") {
     return (
       <LessonView
+        lang={lang}
         lesson={screen.lesson}
         onBack={async (courseId) => {
           const c = await getCourse(courseId, lang);
@@ -226,6 +278,7 @@ export default function App() {
   if (screen.name === "material-list") {
     return (
       <MaterialList
+        lang={lang}
         user={user}
         materials={materials}
         onBack={() => setScreen({ name: "list" })}
@@ -239,6 +292,7 @@ export default function App() {
   if (screen.name === "material-detail") {
     return (
       <MaterialDetailView
+        lang={lang}
         module={screen.module}
         onBack={() => setScreen({ name: "material-list" })}
         onOpenTopic={async (id) => {
@@ -251,6 +305,7 @@ export default function App() {
   if (screen.name === "material-topic") {
     return (
       <MaterialTopicView
+        lang={lang}
         topic={screen.topic}
         onBack={async (moduleId) => {
           const m = await getMaterialModule(moduleId, lang);
@@ -262,6 +317,7 @@ export default function App() {
   if (screen.name === "live-list") {
     return (
       <LiveList
+        lang={lang}
         user={user}
         liveTests={liveTests}
         onBack={() => setScreen({ name: "list" })}
@@ -279,6 +335,7 @@ export default function App() {
   if (screen.name === "live-play") {
     return (
       <LivePlay
+        lang={lang}
         test={screen.test}
         join={screen.join}
         onBack={() => setScreen({ name: "live-list" })}
@@ -288,28 +345,37 @@ export default function App() {
   if (screen.name === "duel-play") {
     return (
       <DuelPlay
+        lang={lang}
         start={screen.start}
         onDone={(r) => setScreen({ name: "duel-result", result: r })}
       />
     );
   }
   if (screen.name === "duel-result") {
-    return <DuelResultView result={screen.result} onBack={() => setScreen({ name: "live-list" })} />;
+    return <DuelResultView lang={lang} result={screen.result} onBack={() => setScreen({ name: "live-list" })} />;
   }
   if (screen.name === "premium") {
-    return <PremiumScreen user={user} onBack={() => setScreen({ name: "list" })} />;
+    return <PremiumScreen lang={lang} user={user} onBack={() => setScreen({ name: "list" })} />;
   }
   if (screen.name === "leaderboard") {
-    return <LeaderboardScreen onBack={() => setScreen({ name: "list" })} />;
+    return <LeaderboardScreen lang={lang} onBack={() => setScreen({ name: "list" })} />;
   }
   if (screen.name === "certificates") {
-    return <CertificatesScreen onBack={() => setScreen({ name: "list" })} />;
+    return <CertificatesScreen lang={lang} onBack={() => setScreen({ name: "list" })} />;
   }
   if (screen.name === "profile") {
-    return <ProfileScreen user={user} onBack={() => setScreen({ name: "list" })} />;
+    return (
+      <ProfileScreen
+        lang={lang}
+        user={user}
+        onChangeLang={changeLang}
+        onBack={() => setScreen({ name: "list" })}
+      />
+    );
   }
   return (
     <TestList
+      lang={lang}
       user={user}
       tests={tests}
       onGoSimulator={() => setScreen({ name: "sim-list" })}
@@ -320,6 +386,7 @@ export default function App() {
       onGoLeaderboard={() => setScreen({ name: "leaderboard" })}
       onGoCertificates={() => setScreen({ name: "certificates" })}
       onGoProfile={() => setScreen({ name: "profile" })}
+      onChangeLang={changeLang}
       onStart={async (id) => {
         const a = await startAttempt(id, lang);
         setScreen({ name: "test", attempt: a });
@@ -328,7 +395,55 @@ export default function App() {
   );
 }
 
+// ─────────────── Umumiy kichik komponentlar ───────────────
+function BackButton({ lang, onClick, label }: { lang: string; onClick: () => void; label?: string }) {
+  return (
+    <button onClick={onClick} style={btn(colors.slate, { marginTop: 16 })}>
+      ← {label ?? t(lang, "back")}
+    </button>
+  );
+}
+
+function LangSwitcher({
+  lang,
+  onChange,
+  compact = false,
+}: {
+  lang: Lang;
+  onChange: (l: Lang) => void;
+  compact?: boolean;
+}) {
+  return (
+    <div style={{ display: "flex", gap: 4 }}>
+      {LANGS.map((l) => {
+        const active = l === lang;
+        return (
+          <button
+            key={l}
+            onClick={() => onChange(l)}
+            title={LANG_LABEL[l]}
+            style={{
+              border: `1px solid ${active ? colors.primary : colors.border}`,
+              background: active ? colors.primary : colors.surface,
+              color: active ? "#fff" : colors.text,
+              borderRadius: 999,
+              padding: compact ? "4px 8px" : "6px 12px",
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: "pointer",
+              textTransform: "uppercase",
+            }}
+          >
+            {l}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function TestList({
+  lang,
   user,
   tests,
   onStart,
@@ -340,7 +455,9 @@ function TestList({
   onGoLeaderboard,
   onGoCertificates,
   onGoProfile,
+  onChangeLang,
 }: {
+  lang: Lang;
   user: UserDto | null;
   tests: TestListItem[];
   onStart: (id: string) => void;
@@ -352,6 +469,7 @@ function TestList({
   onGoLeaderboard: () => void;
   onGoCertificates: () => void;
   onGoProfile: () => void;
+  onChangeLang: (l: Lang) => void;
 }) {
   return (
     <div style={page}>
@@ -360,38 +478,41 @@ function TestList({
           <h2 style={{ margin: 0 }}>Malaka Pro {user?.isPremium ? "💎" : ""}</h2>
           <p style={{ margin: 0, opacity: 0.6, fontSize: 13 }}>{user?.fullName}</p>
         </div>
-        <button onClick={onGoProfile} style={{ ...iconBtn }} title="Profil">
-          👤
-        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <LangSwitcher lang={lang} onChange={onChangeLang} compact />
+          <button onClick={onGoProfile} style={iconBtn} title={t(lang, "nav_profile")}>
+            👤
+          </button>
+        </div>
       </div>
-      <button onClick={onGoSimulator} style={{ ...primary, width: "100%", marginBottom: 8 }}>
-        🎭 Simulyatorlar
+      <button onClick={onGoSimulator} style={btn(colors.primary, { width: "100%", marginBottom: 8 })}>
+        🎭 {t(lang, "nav_simulators")}
       </button>
-      <button onClick={onGoCourses} style={{ ...primary, width: "100%", marginBottom: 8 }}>
-        📚 Kurslar
+      <button onClick={onGoCourses} style={btn(colors.primary, { width: "100%", marginBottom: 8 })}>
+        📚 {t(lang, "nav_courses")}
       </button>
-      <button onClick={onGoMaterials} style={{ ...primary, width: "100%", marginBottom: 8 }}>
-        📁 Materiallar
+      <button onClick={onGoMaterials} style={btn(colors.primary, { width: "100%", marginBottom: 8 })}>
+        📁 {t(lang, "nav_materials")}
       </button>
-      <button onClick={onGoLive} style={{ ...primary, width: "100%", marginBottom: 8, background: "#ef4444" }}>
-        ⚡ Live + Duel
+      <button onClick={onGoLive} style={btn(colors.live, { width: "100%", marginBottom: 8 })}>
+        ⚡ {t(lang, "nav_live")}
       </button>
-      <button onClick={onGoLeaderboard} style={{ ...primary, width: "100%", marginBottom: 8, background: "#f59e0b" }}>
-        🏆 Reyting
+      <button onClick={onGoLeaderboard} style={btn(colors.gold, { width: "100%", marginBottom: 8 })}>
+        🏆 {t(lang, "nav_leaderboard")}
       </button>
-      <button onClick={onGoCertificates} style={{ ...primary, width: "100%", marginBottom: 8, background: "#10b981" }}>
-        🎓 Sertifikatlar
+      <button onClick={onGoCertificates} style={btn(colors.success, { width: "100%", marginBottom: 8 })}>
+        🎓 {t(lang, "nav_certificates")}
       </button>
-      <button onClick={onGoPremium} style={{ ...primary, width: "100%", marginBottom: 12, background: "#8b5cf6" }}>
-        💎 Premium
+      <button onClick={onGoPremium} style={btn(colors.purple, { width: "100%", marginBottom: 12 })}>
+        💎 {t(lang, "nav_premium")}
       </button>
-      <h3 style={{ margin: "0 0 8px" }}>Testlar</h3>
-      {tests.length === 0 && <p style={{ opacity: 0.6 }}>Hozircha test yo'q</p>}
+      <h3 style={{ margin: "0 0 8px" }}>{t(lang, "tab_tests")}</h3>
+      {tests.length === 0 && <p style={{ opacity: 0.6 }}>{t(lang, "no_tests")}</p>}
       {tests.map((t2) => (
         <button key={t2.id} onClick={() => onStart(t2.id)} style={card}>
           <b>{t2.title}</b>
           <span style={{ opacity: 0.6, fontSize: 12 }}>
-            {t2.questionCount} savol · {t2.isDemo ? "demo" : t2.tier}
+            {t2.questionCount} {t(lang, "questions_count")} · {t2.isDemo ? t(lang, "demo") : t2.tier}
           </span>
         </button>
       ))}
@@ -400,11 +521,13 @@ function TestList({
 }
 
 function SimulatorList({
+  lang,
   user,
   simulators,
   onStart,
   onBack,
 }: {
+  lang: Lang;
   user: UserDto | null;
   simulators: SimulatorListItem[];
   onStart: (id: string) => void;
@@ -413,28 +536,24 @@ function SimulatorList({
   return (
     <div style={page}>
       <div style={{ marginBottom: 16 }}>
-        <h2 style={{ margin: 0 }}>🎭 Simulyatorlar</h2>
+        <h2 style={{ margin: 0 }}>🎭 {t(lang, "simulators_title")}</h2>
         <p style={{ margin: 0, opacity: 0.6, fontSize: 13 }}>{user?.fullName}</p>
       </div>
-      {simulators.length === 0 && <p style={{ opacity: 0.6 }}>Hozircha simulyator yo'q</p>}
+      {simulators.length === 0 && <p style={{ opacity: 0.6 }}>{t(lang, "no_simulators")}</p>}
       {simulators.map((s) => (
         <button
           key={s.id}
           onClick={() => onStart(s.id)}
-          style={{ ...card, borderLeft: `4px solid ${s.color ?? "#2AABEE"}` }}
+          style={{ ...card, borderLeft: `4px solid ${s.color ?? colors.primary}` }}
         >
           <b>{s.name}</b>
-          {s.description && (
-            <span style={{ opacity: 0.7, fontSize: 13 }}>{s.description}</span>
-          )}
+          {s.description && <span style={{ opacity: 0.7, fontSize: 13 }}>{s.description}</span>}
           <span style={{ opacity: 0.6, fontSize: 12 }}>
-            {s.situationCount} vaziyat · {s.isDemo ? "demo" : s.tier}
+            {s.situationCount} {t(lang, "situations_count")} · {s.isDemo ? t(lang, "demo") : s.tier}
           </span>
         </button>
       ))}
-      <button onClick={onBack} style={{ ...primary, marginTop: 16, background: "#64748b" }}>
-        ← Ortga
-      </button>
+      <BackButton lang={lang} onClick={onBack} />
     </div>
   );
 }
@@ -442,13 +561,13 @@ function SimulatorList({
 // ─────────────── Kurs / Dars (M3) ───────────────
 function ProgressBar({ percent }: { percent: number }) {
   return (
-    <div style={{ height: 6, borderRadius: 999, background: "#e2e8f0", width: "100%", marginTop: 6 }}>
+    <div style={{ height: 6, borderRadius: 999, background: colors.border, width: "100%", marginTop: 6 }}>
       <div
         style={{
           height: 6,
           borderRadius: 999,
           width: `${Math.max(0, Math.min(100, percent))}%`,
-          background: "#22c55e",
+          background: colors.green,
         }}
       />
     </div>
@@ -456,11 +575,13 @@ function ProgressBar({ percent }: { percent: number }) {
 }
 
 function CourseList({
+  lang,
   user,
   courses,
   onOpen,
   onBack,
 }: {
+  lang: Lang;
   user: UserDto | null;
   courses: CourseListItem[];
   onOpen: (id: string) => void;
@@ -469,32 +590,32 @@ function CourseList({
   return (
     <div style={page}>
       <div style={{ marginBottom: 16 }}>
-        <h2 style={{ margin: 0 }}>📚 Kurslar</h2>
+        <h2 style={{ margin: 0 }}>📚 {t(lang, "courses_title")}</h2>
         <p style={{ margin: 0, opacity: 0.6, fontSize: 13 }}>{user?.fullName}</p>
       </div>
-      {courses.length === 0 && <p style={{ opacity: 0.6 }}>Hozircha kurs yo'q</p>}
+      {courses.length === 0 && <p style={{ opacity: 0.6 }}>{t(lang, "no_courses")}</p>}
       {courses.map((c) => (
         <button key={c.id} onClick={() => onOpen(c.id)} style={card}>
           <b>{c.title}</b>
           {c.description && <span style={{ opacity: 0.7, fontSize: 13 }}>{c.description}</span>}
           <span style={{ opacity: 0.6, fontSize: 12 }}>
-            {c.completedCount}/{c.lessonsCount} dars · {c.isDemo ? "demo" : c.tier}
+            {c.completedCount}/{c.lessonsCount} {t(lang, "lessons_word")} · {c.isDemo ? t(lang, "demo") : c.tier}
           </span>
           <ProgressBar percent={c.percentage} />
         </button>
       ))}
-      <button onClick={onBack} style={{ ...primary, marginTop: 16, background: "#64748b" }}>
-        ← Ortga
-      </button>
+      <BackButton lang={lang} onClick={onBack} />
     </div>
   );
 }
 
 function CourseDetailView({
+  lang,
   course,
   onOpenLesson,
   onBack,
 }: {
+  lang: Lang;
   course: CourseDetail;
   onOpenLesson: (id: string) => void;
   onBack: () => void;
@@ -506,31 +627,33 @@ function CourseDetailView({
       <h2 style={{ margin: 0 }}>{course.title}</h2>
       {course.description && <p style={{ opacity: 0.7, margin: "6px 0" }}>{course.description}</p>}
       <p style={{ opacity: 0.6, fontSize: 13, margin: "6px 0 0" }}>
-        {completed}/{course.lessonsCount} dars tugatildi
+        {completed}/{course.lessonsCount} {t(lang, "lessons_completed")}
       </p>
       <ProgressBar percent={percent} />
-      <h3 style={{ margin: "16px 0 8px" }}>Darslar</h3>
-      {course.lessons.length === 0 && <p style={{ opacity: 0.6 }}>Hozircha dars yo'q</p>}
+      <h3 style={{ margin: "16px 0 8px" }}>{t(lang, "lessons_title")}</h3>
+      {course.lessons.length === 0 && <p style={{ opacity: 0.6 }}>{t(lang, "no_lessons")}</p>}
       {course.lessons.map((l) => (
         <button key={l.id} onClick={() => onOpenLesson(l.id)} style={card}>
           <b>
             {l.completed ? "✅ " : ""}
             {l.order}. {l.title}
           </b>
-          <span style={{ opacity: 0.6, fontSize: 12 }}>{l.completed ? "tugatildi" : "boshlanmagan"}</span>
+          <span style={{ opacity: 0.6, fontSize: 12 }}>
+            {l.completed ? t(lang, "completed_state") : t(lang, "not_started_state")}
+          </span>
         </button>
       ))}
-      <button onClick={onBack} style={{ ...primary, marginTop: 16, background: "#64748b" }}>
-        ← Kurslar
-      </button>
+      <BackButton lang={lang} onClick={onBack} label={t(lang, "back_to_courses")} />
     </div>
   );
 }
 
 function LessonView({
+  lang,
   lesson,
   onBack,
 }: {
+  lang: Lang;
   lesson: LessonDetail;
   onBack: (courseId: string) => void;
 }) {
@@ -554,21 +677,17 @@ function LessonView({
       <h2 style={{ margin: 0 }}>{lesson.title}</h2>
       <p style={{ whiteSpace: "pre-wrap", lineHeight: 1.6, marginTop: 12 }}>{lesson.body}</p>
       {done ? (
-        <p style={{ fontWeight: 600, color: "#16a34a", marginTop: 16 }}>✅ Dars tugatildi</p>
+        <p style={{ fontWeight: 600, color: colors.greenDark, marginTop: 16 }}>✅ {t(lang, "lesson_done")}</p>
       ) : (
-        <button
-          onClick={finish}
-          disabled={busy}
-          style={{ ...primary, width: "100%", marginTop: 16, background: "#22c55e" }}
-        >
-          Tugatdim
+        <button onClick={finish} disabled={busy} style={btn(colors.green, { width: "100%", marginTop: 16 })}>
+          {busy ? t(lang, "loading") : t(lang, "mark_done")}
         </button>
       )}
       <button
         onClick={() => onBack(lesson.courseId)}
-        style={{ ...primary, width: "100%", marginTop: 8, background: "#64748b" }}
+        style={btn(colors.slate, { width: "100%", marginTop: 8 })}
       >
-        ← Kursga qaytish
+        ← {t(lang, "back_to_course")}
       </button>
     </div>
   );
@@ -587,11 +706,13 @@ function fileIcon(type: string): string {
 }
 
 function MaterialList({
+  lang,
   user,
   materials,
   onOpen,
   onBack,
 }: {
+  lang: Lang;
   user: UserDto | null;
   materials: MaterialModuleListItem[];
   onOpen: (id: string) => void;
@@ -600,10 +721,10 @@ function MaterialList({
   return (
     <div style={page}>
       <div style={{ marginBottom: 16 }}>
-        <h2 style={{ margin: 0 }}>📁 Materiallar</h2>
+        <h2 style={{ margin: 0 }}>📁 {t(lang, "materials_title")}</h2>
         <p style={{ margin: 0, opacity: 0.6, fontSize: 13 }}>{user?.fullName}</p>
       </div>
-      {materials.length === 0 && <p style={{ opacity: 0.6 }}>Hozircha material yo'q</p>}
+      {materials.length === 0 && <p style={{ opacity: 0.6 }}>{t(lang, "no_materials")}</p>}
       {materials.map((m) => (
         <button key={m.id} onClick={() => onOpen(m.id)} style={card}>
           <b>
@@ -612,22 +733,23 @@ function MaterialList({
           </b>
           {m.description && <span style={{ opacity: 0.7, fontSize: 13 }}>{m.description}</span>}
           <span style={{ opacity: 0.6, fontSize: 12 }}>
-            {m.topicsCount} mavzu · {m.filesCount} fayl · {m.isDemo ? "demo" : m.tier}
+            {m.topicsCount} {t(lang, "topics_count")} · {m.filesCount} {t(lang, "files_count")} ·{" "}
+            {m.isDemo ? t(lang, "demo") : m.tier}
           </span>
         </button>
       ))}
-      <button onClick={onBack} style={{ ...primary, marginTop: 16, background: "#64748b" }}>
-        ← Ortga
-      </button>
+      <BackButton lang={lang} onClick={onBack} />
     </div>
   );
 }
 
 function MaterialDetailView({
+  lang,
   module,
   onOpenTopic,
   onBack,
 }: {
+  lang: Lang;
   module: MaterialModuleDetail;
   onOpenTopic: (id: string) => void;
   onBack: () => void;
@@ -637,39 +759,37 @@ function MaterialDetailView({
       <h2 style={{ margin: 0 }}>{module.name}</h2>
       {module.description && <p style={{ opacity: 0.7, margin: "6px 0" }}>{module.description}</p>}
       {!module.hasAccess && (
-        <p style={{ color: "#b45309", fontSize: 13, margin: "6px 0 0" }}>
-          🔒 Bu material premium — kirish uchun obuna kerak.
-        </p>
+        <p style={{ color: colors.warn, fontSize: 13, margin: "6px 0 0" }}>🔒 {t(lang, "premium_locked")}</p>
       )}
-      <h3 style={{ margin: "16px 0 8px" }}>Mavzular</h3>
-      {module.topics.length === 0 && <p style={{ opacity: 0.6 }}>Hozircha mavzu yo'q</p>}
+      <h3 style={{ margin: "16px 0 8px" }}>{t(lang, "topics_title")}</h3>
+      {module.topics.length === 0 && <p style={{ opacity: 0.6 }}>{t(lang, "no_topics")}</p>}
       {module.topics.map((tp) => (
         <button key={tp.id} onClick={() => onOpenTopic(tp.id)} style={card}>
           <b>
             {tp.order}. {tp.name}
           </b>
-          <span style={{ opacity: 0.6, fontSize: 12 }}>{tp.filesCount} fayl</span>
+          <span style={{ opacity: 0.6, fontSize: 12 }}>
+            {tp.filesCount} {t(lang, "files_count")}
+          </span>
         </button>
       ))}
-      <button onClick={onBack} style={{ ...primary, marginTop: 16, background: "#64748b" }}>
-        ← Materiallar
-      </button>
+      <BackButton lang={lang} onClick={onBack} label={t(lang, "back_to_materials")} />
     </div>
   );
 }
 
 function MaterialTopicView({
+  lang,
   topic,
   onBack,
 }: {
+  lang: Lang;
   topic: MaterialTopicDetail;
   onBack: (moduleId: string) => void;
 }) {
   const [active, setActive] = useState<MaterialFileRef | null>(null);
 
   async function openFile(f: MaterialFileRef) {
-    // downloadUrl signed (nisbiy) URL — viewer uchun to'liq URL'ga aylantiramiz.
-    // Agar mavjud bo'lmasa (server bermagan), yangi signed URL so'raymiz.
     let signed = f.downloadUrl;
     if (!signed) {
       const dl = await getFileDownload(f.id);
@@ -682,12 +802,10 @@ function MaterialTopicView({
     <div style={page}>
       <h2 style={{ margin: 0 }}>{topic.name}</h2>
       {!topic.hasAccess && (
-        <p style={{ color: "#b45309", fontSize: 13, margin: "6px 0 0" }}>
-          🔒 Bu material premium — kirish uchun obuna kerak.
-        </p>
+        <p style={{ color: colors.warn, fontSize: 13, margin: "6px 0 0" }}>🔒 {t(lang, "premium_locked")}</p>
       )}
-      <h3 style={{ margin: "16px 0 8px" }}>Fayllar</h3>
-      {topic.files.length === 0 && <p style={{ opacity: 0.6 }}>Hozircha fayl yo'q</p>}
+      <h3 style={{ margin: "16px 0 8px" }}>{t(lang, "files_title")}</h3>
+      {topic.files.length === 0 && <p style={{ opacity: 0.6 }}>{t(lang, "no_files")}</p>}
       {topic.files.map((f) => (
         <button
           key={f.id}
@@ -717,21 +835,21 @@ function MaterialTopicView({
               <iframe
                 title={active.name}
                 src={active.downloadUrl}
-                style={{ width: "100%", height: 420, border: "1px solid #e2e8f0", borderRadius: 8 }}
+                style={{ width: "100%", height: 420, border: `1px solid ${colors.border}`, borderRadius: 8 }}
               />
               <a
                 href={active.downloadUrl}
                 target="_blank"
                 rel="noreferrer"
-                style={{ display: "inline-block", marginTop: 8, color: "#2563eb" }}
+                style={{ display: "inline-block", marginTop: 8, color: colors.link }}
               >
-                Yangi oynada ochish ↗
+                {t(lang, "open_new_tab")} ↗
               </a>
             </>
           )}
           {active.type !== "audio" && active.type !== "video" && active.type !== "pdf" && (
-            <a href={active.downloadUrl} target="_blank" rel="noreferrer" style={{ color: "#2563eb" }}>
-              Yuklab olish ↗
+            <a href={active.downloadUrl} target="_blank" rel="noreferrer" style={{ color: colors.link }}>
+              {t(lang, "download")} ↗
             </a>
           )}
         </div>
@@ -739,9 +857,9 @@ function MaterialTopicView({
 
       <button
         onClick={() => onBack(topic.moduleId)}
-        style={{ ...primary, width: "100%", marginTop: 16, background: "#64748b" }}
+        style={btn(colors.slate, { width: "100%", marginTop: 16 })}
       >
-        ← Mavzular
+        ← {t(lang, "back_to_topics")}
       </button>
     </div>
   );
@@ -749,12 +867,14 @@ function MaterialTopicView({
 
 // ─────────────── Live + Duel (M4) ───────────────
 function LiveList({
+  lang,
   user,
   liveTests,
   onJoin,
   onDuel,
   onBack,
 }: {
+  lang: Lang;
   user: UserDto | null;
   liveTests: LiveTestListItem[];
   onJoin: (id: string) => void;
@@ -765,7 +885,7 @@ function LiveList({
   return (
     <div style={page}>
       <div style={{ marginBottom: 16 }}>
-        <h2 style={{ margin: 0 }}>⚡ Live + Duel</h2>
+        <h2 style={{ margin: 0 }}>⚡ {t(lang, "live_title")}</h2>
         <p style={{ margin: 0, opacity: 0.6, fontSize: 13 }}>{user?.fullName}</p>
       </div>
       <button
@@ -779,35 +899,30 @@ function LiveList({
           }
         }}
         disabled={busy}
-        style={{ ...primary, width: "100%", marginBottom: 16, background: "#8b5cf6" }}
+        style={btn(colors.purple, { width: "100%", marginBottom: 16 })}
       >
-        ⚔️ Duel (bot bilan)
+        ⚔️ {t(lang, "duel_with_bot")}
       </button>
-      <h3 style={{ margin: "0 0 8px" }}>Jonli testlar</h3>
-      {liveTests.length === 0 && <p style={{ opacity: 0.6 }}>Hozircha jonli test yo'q</p>}
+      <h3 style={{ margin: "0 0 8px" }}>{t(lang, "live_tests_title")}</h3>
+      {liveTests.length === 0 && <p style={{ opacity: 0.6 }}>{t(lang, "no_live_tests")}</p>}
       {liveTests.map((lt) => (
-        <button
-          key={lt.id}
-          onClick={() => onJoin(lt.id)}
-          style={{ ...card, borderLeft: "4px solid #ef4444" }}
-        >
+        <button key={lt.id} onClick={() => onJoin(lt.id)} style={{ ...card, borderLeft: `4px solid ${colors.live}` }}>
           <b>{lt.name}</b>
           {lt.description && <span style={{ opacity: 0.7, fontSize: 13 }}>{lt.description}</span>}
           <span style={{ opacity: 0.6, fontSize: 12 }}>
-            {lt.questionCount} savol · {lt.basePoints} ball · {lt.isPremium ? "premium" : lt.tier}
+            {lt.questionCount} {t(lang, "questions_count")} · {lt.basePoints} {t(lang, "points_word")} ·{" "}
+            {lt.isPremium ? t(lang, "premium").toLowerCase() : lt.tier}
           </span>
         </button>
       ))}
-      <button onClick={onBack} style={{ ...primary, marginTop: 16, background: "#64748b" }}>
-        ← Ortga
-      </button>
+      <BackButton lang={lang} onClick={onBack} />
     </div>
   );
 }
 
-function Leaderboard({ board }: { board: Leaderboard | null }) {
+function LeaderboardInline({ lang, board }: { lang: Lang; board: Leaderboard | null }) {
   if (!board || board.leaderboard.length === 0) {
-    return <p style={{ opacity: 0.6, fontSize: 13 }}>Reyting hali bo'sh</p>;
+    return <p style={{ opacity: 0.6, fontSize: 13 }}>{t(lang, "leaderboard_empty")}</p>;
   }
   return (
     <div style={{ margin: "8px 0 16px" }}>
@@ -819,7 +934,7 @@ function Leaderboard({ board }: { board: Leaderboard | null }) {
             justifyContent: "space-between",
             padding: "6px 10px",
             borderRadius: 8,
-            background: r.rank === 1 ? "#fef3c7" : "#f1f5f9",
+            background: r.rank === 1 ? "#fef3c7" : colors.surfaceAlt,
             marginBottom: 4,
             fontSize: 14,
           }}
@@ -835,10 +950,12 @@ function Leaderboard({ board }: { board: Leaderboard | null }) {
 }
 
 function LivePlay({
+  lang,
   test,
   join,
   onBack,
 }: {
+  lang: Lang;
   test: LiveTestDetail;
   join: LiveJoinResult;
   onBack: () => void;
@@ -876,7 +993,6 @@ function LivePlay({
       questionId: q.id,
       optionId: optId,
     });
-    // answer_result event feedback'ni o'rnatadi; busy'ni qisqa vaqtdan keyin ozod qilamiz.
     setTimeout(() => setBusy(false), 300);
   }
 
@@ -894,12 +1010,12 @@ function LivePlay({
     return (
       <div style={page}>
         <h2 style={{ margin: 0 }}>⚡ {test.name}</h2>
-        <p style={{ fontSize: 32, fontWeight: 700, margin: "12px 0" }}>{score} ball</p>
-        <h3 style={{ margin: "8px 0" }}>Reyting</h3>
-        <Leaderboard board={board} />
-        <button onClick={onBack} style={{ ...primary, width: "100%", background: "#64748b" }}>
-          ← Ortga
-        </button>
+        <p style={{ fontSize: 32, fontWeight: 700, margin: "12px 0" }}>
+          {score} {t(lang, "points_word")}
+        </p>
+        <h3 style={{ margin: "8px 0" }}>{t(lang, "leaderboard_word")}</h3>
+        <LeaderboardInline lang={lang} board={board} />
+        <BackButton lang={lang} onClick={onBack} />
       </div>
     );
   }
@@ -907,10 +1023,8 @@ function LivePlay({
   if (!q) {
     return (
       <div style={page}>
-        <p style={{ opacity: 0.6 }}>Bu jonli testda savol yo'q</p>
-        <button onClick={onBack} style={{ ...primary, background: "#64748b" }}>
-          ← Ortga
-        </button>
+        <p style={{ opacity: 0.6 }}>{t(lang, "no_question")}</p>
+        <BackButton lang={lang} onClick={onBack} />
       </div>
     );
   }
@@ -921,9 +1035,9 @@ function LivePlay({
         <p style={{ opacity: 0.6, margin: 0 }}>
           {i + 1} / {test.questions.length}
         </p>
-        <b style={{ color: "#ef4444" }}>⚡ {score}</b>
+        <b style={{ color: colors.live }}>⚡ {score}</b>
       </div>
-      <Leaderboard board={board} />
+      <LeaderboardInline lang={lang} board={board} />
       <h3 style={{ marginTop: 4 }}>{q.content}</h3>
       {q.options.map((o) => (
         <button key={o.id} onClick={() => pick(o.id)} disabled={feedback !== null} style={card}>
@@ -932,9 +1046,9 @@ function LivePlay({
       ))}
       {feedback !== null && (
         <div style={{ marginTop: 14 }}>
-          <p style={{ fontWeight: 600 }}>{feedback ? "✅ To'g'ri" : "❌ Xato"}</p>
+          <p style={{ fontWeight: 600 }}>{feedback ? `✅ ${t(lang, "correct")}` : `❌ ${t(lang, "wrong")}`}</p>
           <button onClick={next} style={primary}>
-            {i + 1 < test.questions.length ? "Keyingi" : "Yakunlash"}
+            {i + 1 < test.questions.length ? t(lang, "next") : t(lang, "finish")}
           </button>
         </div>
       )}
@@ -942,7 +1056,15 @@ function LivePlay({
   );
 }
 
-function DuelPlay({ start, onDone }: { start: DuelStart; onDone: (r: DuelResult) => void }) {
+function DuelPlay({
+  lang,
+  start,
+  onDone,
+}: {
+  lang: Lang;
+  start: DuelStart;
+  onDone: (r: DuelResult) => void;
+}) {
   const [i, setI] = useState(0);
   const [feedback, setFeedback] = useState<boolean | null>(null);
   const [score, setScore] = useState(0);
@@ -985,7 +1107,7 @@ function DuelPlay({ start, onDone }: { start: DuelStart; onDone: (r: DuelResult)
   if (!q) {
     return (
       <div style={page}>
-        <p style={{ opacity: 0.6 }}>Duelda savol yo'q</p>
+        <p style={{ opacity: 0.6 }}>{t(lang, "no_question")}</p>
       </div>
     );
   }
@@ -994,9 +1116,9 @@ function DuelPlay({ start, onDone }: { start: DuelStart; onDone: (r: DuelResult)
     <div style={page}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <p style={{ opacity: 0.6, margin: 0 }}>
-          ⚔️ {i + 1} / {start.questions.length} {start.vsBot ? "· 🤖 bot bilan" : ""}
+          ⚔️ {i + 1} / {start.questions.length} {start.vsBot ? "· 🤖" : ""}
         </p>
-        <b style={{ color: "#8b5cf6" }}>{score}</b>
+        <b style={{ color: colors.purple }}>{score}</b>
       </div>
       <h3 style={{ marginTop: 8 }}>{q.content}</h3>
       {q.options.map((o) => (
@@ -1006,9 +1128,9 @@ function DuelPlay({ start, onDone }: { start: DuelStart; onDone: (r: DuelResult)
       ))}
       {feedback !== null && (
         <div style={{ marginTop: 14 }}>
-          <p style={{ fontWeight: 600 }}>{feedback ? "✅ To'g'ri" : "❌ Xato"}</p>
-          <button onClick={next} style={{ ...primary, background: "#8b5cf6" }}>
-            {i + 1 < start.questions.length ? "Keyingi" : "Yakunlash"}
+          <p style={{ fontWeight: 600 }}>{feedback ? `✅ ${t(lang, "correct")}` : `❌ ${t(lang, "wrong")}`}</p>
+          <button onClick={next} style={btn(colors.purple)}>
+            {i + 1 < start.questions.length ? t(lang, "next") : t(lang, "finish")}
           </button>
         </div>
       )}
@@ -1016,15 +1138,23 @@ function DuelPlay({ start, onDone }: { start: DuelStart; onDone: (r: DuelResult)
   );
 }
 
-function DuelResultView({ result, onBack }: { result: DuelResult; onBack: () => void }) {
+function DuelResultView({
+  lang,
+  result,
+  onBack,
+}: {
+  lang: Lang;
+  result: DuelResult;
+  onBack: () => void;
+}) {
   const youWon = result.winner === "user1";
   const draw = result.winner === "draw";
   return (
     <Center>
-      <h2 style={{ margin: 0 }}>⚔️ Duel natijasi</h2>
+      <h2 style={{ margin: 0 }}>⚔️ {t(lang, "duel_result")}</h2>
       <div style={{ fontSize: 56 }}>{draw ? "🤝" : youWon ? "🏆" : "😔"}</div>
       <div style={{ fontSize: 22, fontWeight: 700 }}>
-        {draw ? "Durrang" : youWon ? "G'alaba!" : "Mag'lubiyat"}
+        {draw ? t(lang, "duel_draw") : youWon ? t(lang, "duel_win") : t(lang, "duel_lose")}
       </div>
       <div style={{ display: "flex", gap: 24, marginTop: 12 }}>
         <div>
@@ -1037,20 +1167,20 @@ function DuelResultView({ result, onBack }: { result: DuelResult; onBack: () => 
           <div style={{ fontSize: 28, fontWeight: 700 }}>{result.score2}</div>
         </div>
       </div>
-      <button onClick={onBack} style={{ ...primary, marginTop: 16 }}>
-        ← Ortga
+      <button onClick={onBack} style={btn(colors.primary, { marginTop: 16 })}>
+        ← {t(lang, "back")}
       </button>
     </Center>
   );
 }
 
 // ─────────────── Premium / To'lov / Sertifikat / Profil (M6) ───────────────
-function fmtSum(amount: number): string {
+function fmtSum(lang: string, amount: number): string {
   if (!amount) return "—";
-  return `${amount.toLocaleString("ru-RU")} so'm`;
+  return `${amount.toLocaleString("ru-RU")} ${t(lang, "sum_currency")}`;
 }
 
-function PremiumScreen({ user, onBack }: { user: UserDto | null; onBack: () => void }) {
+function PremiumScreen({ lang, user, onBack }: { lang: Lang; user: UserDto | null; onBack: () => void }) {
   const [tiers, setTiers] = useState<TierInfo[]>([]);
   const [status, setStatus] = useState<SubscriptionStatus | null>(null);
   const [requests, setRequests] = useState<PaymentRequestItem[]>([]);
@@ -1097,7 +1227,7 @@ function PremiumScreen({ user, onBack }: { user: UserDto | null; onBack: () => v
     setMsg("");
     try {
       await submitPaymentRequest({ tier: selected, ...(receipt ?? {}) });
-      setMsg("✅ So'rovingiz yuborildi. Admin tasdiqlagach premium faollashadi.");
+      setMsg(`✅ ${t(lang, "request_sent")}`);
       setSelected(null);
       setInstr(null);
       setReceipt(null);
@@ -1111,11 +1241,13 @@ function PremiumScreen({ user, onBack }: { user: UserDto | null; onBack: () => v
 
   return (
     <div style={page}>
-      <h2 style={{ margin: 0 }}>💎 Premium</h2>
+      <h2 style={{ margin: 0 }}>💎 {t(lang, "premium_title")}</h2>
       {status && (
         <p style={{ opacity: 0.7, fontSize: 13, margin: "6px 0" }}>
-          Joriy: <b>{status.tier}</b>
-          {status.expiresAt ? ` · ${new Date(status.expiresAt).toISOString().slice(0, 10)} gacha` : ""}
+          {t(lang, "current_plan")}: <b>{status.tier}</b>
+          {status.expiresAt
+            ? ` · ${new Date(status.expiresAt).toISOString().slice(0, 10)} ${t(lang, "until_date")}`
+            : ""}
           {user?.isPremium ? " 💎" : ""}
         </p>
       )}
@@ -1124,7 +1256,7 @@ function PremiumScreen({ user, onBack }: { user: UserDto | null; onBack: () => v
         <div key={t2.tier} style={{ ...card, cursor: "default" }}>
           <b>
             {t2.tier === "pro" ? "🏆 " : t2.tier === "standart" ? "⭐ " : ""}
-            {t2.name} — {t2.price ? fmtSum(t2.price) : "Bepul"}
+            {t2.name} — {t2.price ? fmtSum(lang, t2.price) : t(lang, "free")}
           </b>
           <ul style={{ margin: "6px 0", paddingLeft: 18, opacity: 0.75, fontSize: 13 }}>
             {t2.features.map((f, i) => (
@@ -1132,44 +1264,39 @@ function PremiumScreen({ user, onBack }: { user: UserDto | null; onBack: () => v
             ))}
           </ul>
           {t2.tier !== "free" && (
-            <button
-              onClick={() => void choose(t2.tier)}
-              style={{ ...primary, marginTop: 4, background: "#8b5cf6" }}
-            >
-              To'lash
+            <button onClick={() => void choose(t2.tier)} style={btn(colors.purple, { marginTop: 4 })}>
+              {t(lang, "pay")}
             </button>
           )}
         </div>
       ))}
 
       {instr && selected && (
-        <div style={{ ...card, cursor: "default", background: "#f8fafc" }}>
-          <b>To'lov ko'rsatmalari ({selected})</b>
+        <div style={{ ...card, cursor: "default", background: colors.surfaceSoft }}>
+          <b>
+            {t(lang, "pay_instructions")} ({selected})
+          </b>
           <p style={{ margin: "6px 0", fontSize: 14 }}>
-            Summa: <b>{fmtSum(instr.instructions.amount)}</b>
+            {t(lang, "amount")}: <b>{fmtSum(lang, instr.instructions.amount)}</b>
           </p>
           {instr.instructions.cardNumber && (
             <p style={{ margin: "2px 0", fontSize: 14 }}>
-              Karta: <b>{instr.instructions.cardNumber}</b>
+              {t(lang, "card")}: <b>{instr.instructions.cardNumber}</b>
             </p>
           )}
           {instr.instructions.cardHolder && (
-            <p style={{ margin: "2px 0", fontSize: 14 }}>Egasi: {instr.instructions.cardHolder}</p>
-          )}
-          {instr.instructions.instructions && (
-            <p style={{ margin: "6px 0", fontSize: 13, opacity: 0.75 }}>
-              {instr.instructions.instructions}
+            <p style={{ margin: "2px 0", fontSize: 14 }}>
+              {t(lang, "card_holder")}: {instr.instructions.cardHolder}
             </p>
           )}
-          <label style={{ fontSize: 13, opacity: 0.75, marginTop: 6 }}>Chek rasmini yuklang:</label>
+          {instr.instructions.instructions && (
+            <p style={{ margin: "6px 0", fontSize: 13, opacity: 0.75 }}>{instr.instructions.instructions}</p>
+          )}
+          <label style={{ fontSize: 13, opacity: 0.75, marginTop: 6 }}>{t(lang, "upload_receipt")}</label>
           <input type="file" accept="image/*" onChange={onFile} style={{ margin: "6px 0" }} />
-          {receipt && <p style={{ fontSize: 12, color: "#16a34a" }}>✅ Chek tanlandi</p>}
-          <button
-            onClick={submit}
-            disabled={busy}
-            style={{ ...primary, marginTop: 6, width: "100%", background: "#22c55e" }}
-          >
-            So'rov yuborish
+          {receipt && <p style={{ fontSize: 12, color: colors.greenDark }}>✅ {t(lang, "receipt_selected")}</p>}
+          <button onClick={submit} disabled={busy} style={btn(colors.green, { marginTop: 6, width: "100%" })}>
+            {t(lang, "send_request")}
           </button>
         </div>
       )}
@@ -1178,18 +1305,18 @@ function PremiumScreen({ user, onBack }: { user: UserDto | null; onBack: () => v
 
       {requests.length > 0 && (
         <>
-          <h3 style={{ margin: "16px 0 8px" }}>Mening so'rovlarim</h3>
+          <h3 style={{ margin: "16px 0 8px" }}>{t(lang, "my_requests")}</h3>
           {requests.map((r) => (
             <div key={r.id} style={{ ...card, cursor: "default" }}>
               <b>
-                {r.tier} · {fmtSum(r.amount)}
+                {r.tier} · {fmtSum(lang, r.amount)}
               </b>
               <span style={{ fontSize: 13, opacity: 0.7 }}>
                 {r.status === "approved"
-                  ? "✅ tasdiqlangan"
+                  ? `✅ ${t(lang, "req_approved")}`
                   : r.status === "rejected"
-                    ? "❌ rad etilgan"
-                    : "⏳ ko'rib chiqilmoqda"}
+                    ? `❌ ${t(lang, "req_rejected")}`
+                    : `⏳ ${t(lang, "req_pending")}`}
                 {r.note ? ` · ${r.note}` : ""}
               </span>
             </div>
@@ -1197,14 +1324,12 @@ function PremiumScreen({ user, onBack }: { user: UserDto | null; onBack: () => v
         </>
       )}
 
-      <button onClick={onBack} style={{ ...primary, marginTop: 16, background: "#64748b" }}>
-        ← Ortga
-      </button>
+      <BackButton lang={lang} onClick={onBack} />
     </div>
   );
 }
 
-function LeaderboardScreen({ onBack }: { onBack: () => void }) {
+function LeaderboardScreen({ lang, onBack }: { lang: Lang; onBack: () => void }) {
   const [period, setPeriod] = useState<"week" | "all">("all");
   const [board, setBoard] = useState<UserLeaderboard | null>(null);
 
@@ -1214,23 +1339,23 @@ function LeaderboardScreen({ onBack }: { onBack: () => void }) {
 
   return (
     <div style={page}>
-      <h2 style={{ margin: 0 }}>🏆 Reyting</h2>
+      <h2 style={{ margin: 0 }}>🏆 {t(lang, "nav_leaderboard")}</h2>
       <div style={{ display: "flex", gap: 8, margin: "12px 0" }}>
         <button
           onClick={() => setPeriod("week")}
-          style={{ ...primary, flex: 1, background: period === "week" ? "#f59e0b" : "#94a3b8" }}
+          style={btn(period === "week" ? colors.gold : colors.muted, { flex: 1 })}
         >
-          Hafta
+          {t(lang, "period_week")}
         </button>
         <button
           onClick={() => setPeriod("all")}
-          style={{ ...primary, flex: 1, background: period === "all" ? "#f59e0b" : "#94a3b8" }}
+          style={btn(period === "all" ? colors.gold : colors.muted, { flex: 1 })}
         >
-          Umumiy
+          {t(lang, "period_all")}
         </button>
       </div>
       {!board || board.leaderboard.length === 0 ? (
-        <p style={{ opacity: 0.6 }}>Reyting hali bo'sh</p>
+        <p style={{ opacity: 0.6 }}>{t(lang, "leaderboard_empty")}</p>
       ) : (
         board.leaderboard.map((r) => (
           <div
@@ -1240,7 +1365,7 @@ function LeaderboardScreen({ onBack }: { onBack: () => void }) {
               justifyContent: "space-between",
               padding: "8px 12px",
               borderRadius: 8,
-              background: r.rank === 1 ? "#fef3c7" : r.rank <= 3 ? "#fef9c3" : "#f1f5f9",
+              background: r.rank === 1 ? "#fef3c7" : r.rank <= 3 ? "#fef9c3" : colors.surfaceAlt,
               marginBottom: 4,
               fontSize: 14,
             }}
@@ -1253,14 +1378,12 @@ function LeaderboardScreen({ onBack }: { onBack: () => void }) {
           </div>
         ))
       )}
-      <button onClick={onBack} style={{ ...primary, marginTop: 16, background: "#64748b" }}>
-        ← Ortga
-      </button>
+      <BackButton lang={lang} onClick={onBack} />
     </div>
   );
 }
 
-function CertificatesScreen({ onBack }: { onBack: () => void }) {
+function CertificatesScreen({ lang, onBack }: { lang: Lang; onBack: () => void }) {
   const [certs, setCerts] = useState<CertificateItem[]>([]);
 
   useEffect(() => {
@@ -1269,12 +1392,8 @@ function CertificatesScreen({ onBack }: { onBack: () => void }) {
 
   return (
     <div style={page}>
-      <h2 style={{ margin: 0 }}>🎓 Sertifikatlar</h2>
-      {certs.length === 0 && (
-        <p style={{ opacity: 0.6, marginTop: 12 }}>
-          Hozircha sertifikat yo'q. Testni yuqori ball bilan yakunlang.
-        </p>
-      )}
+      <h2 style={{ margin: 0 }}>🎓 {t(lang, "certificates_title")}</h2>
+      {certs.length === 0 && <p style={{ opacity: 0.6, marginTop: 12 }}>{t(lang, "no_certificates")}</p>}
       {certs.map((c) => (
         <div key={c.id} style={{ ...card, cursor: "default" }}>
           <b>{c.title}</b>
@@ -1283,24 +1402,32 @@ function CertificatesScreen({ onBack }: { onBack: () => void }) {
           </span>
           <div style={{ display: "flex", gap: 12, marginTop: 6 }}>
             {c.pdfUrl && (
-              <a href={apiUrl(c.pdfUrl)} target="_blank" rel="noreferrer" style={{ color: "#2563eb", fontSize: 14 }}>
-                PDF ↗
+              <a href={apiUrl(c.pdfUrl)} target="_blank" rel="noreferrer" style={{ color: colors.link, fontSize: 14 }}>
+                {t(lang, "cert_pdf")} ↗
               </a>
             )}
-            <a href={c.verifyPath} target="_blank" rel="noreferrer" style={{ color: "#10b981", fontSize: 14 }}>
-              Tekshirish ↗
+            <a href={c.verifyPath} target="_blank" rel="noreferrer" style={{ color: colors.success, fontSize: 14 }}>
+              {t(lang, "cert_verify")} ↗
             </a>
           </div>
         </div>
       ))}
-      <button onClick={onBack} style={{ ...primary, marginTop: 16, background: "#64748b" }}>
-        ← Ortga
-      </button>
+      <BackButton lang={lang} onClick={onBack} />
     </div>
   );
 }
 
-function ProfileScreen({ user, onBack }: { user: UserDto | null; onBack: () => void }) {
+function ProfileScreen({
+  lang,
+  user,
+  onChangeLang,
+  onBack,
+}: {
+  lang: Lang;
+  user: UserDto | null;
+  onChangeLang: (l: Lang) => void;
+  onBack: () => void;
+}) {
   const [stats, setStats] = useState<ProfileStats | null>(null);
   const [ref, setRef] = useState<ReferralInfo | null>(null);
   const [copied, setCopied] = useState(false);
@@ -1323,27 +1450,32 @@ function ProfileScreen({ user, onBack }: { user: UserDto | null; onBack: () => v
 
   return (
     <div style={page}>
-      <h2 style={{ margin: 0 }}>👤 Profil</h2>
+      <h2 style={{ margin: 0 }}>👤 {t(lang, "profile_title")}</h2>
       <p style={{ opacity: 0.6, fontSize: 13, margin: "4px 0 12px" }}>
-        {user?.fullName} {user?.isPremium ? "· 💎 Premium" : ""}
+        {user?.fullName} {user?.isPremium ? `· 💎 ${t(lang, "premium")}` : ""}
       </p>
 
+      <div style={{ ...card, cursor: "default", flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+        <b>🌐 {t(lang, "language")}</b>
+        <LangSwitcher lang={lang} onChange={onChangeLang} />
+      </div>
+
       {stats && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 16 }}>
-          <StatBox label="Testlar" value={stats.testsCompleted} />
-          <StatBox label="O'rtacha" value={`${stats.avgPercent}%`} />
-          <StatBox label="Eng yaxshi" value={`${stats.bestPercent}%`} />
-          <StatBox label="Simulyator" value={stats.simulatorsCompleted} />
-          <StatBox label="Darslar" value={stats.lessonsCompleted} />
-          <StatBox label="Sertifikat" value={stats.certificates} />
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "12px 0 16px" }}>
+          <StatBox label={t(lang, "stat_tests")} value={stats.testsCompleted} />
+          <StatBox label={t(lang, "stat_avg")} value={`${stats.avgPercent}%`} />
+          <StatBox label={t(lang, "stat_best")} value={`${stats.bestPercent}%`} />
+          <StatBox label={t(lang, "stat_simulators")} value={stats.simulatorsCompleted} />
+          <StatBox label={t(lang, "stat_lessons")} value={stats.lessonsCompleted} />
+          <StatBox label={t(lang, "stat_certificates")} value={stats.certificates} />
         </div>
       )}
 
       {ref && (
         <div style={{ ...card, cursor: "default" }}>
-          <b>🎁 Referral</b>
+          <b>🎁 {t(lang, "referral_title")}</b>
           <span style={{ fontSize: 13, opacity: 0.7 }}>
-            {ref.count} do'st taklif qilingan · {ref.rewardDays} premium-kun
+            {ref.count} {t(lang, "referral_invited")} · {ref.rewardDays} {t(lang, "referral_days")}
           </span>
           <div
             style={{
@@ -1351,21 +1483,19 @@ function ProfileScreen({ user, onBack }: { user: UserDto | null; onBack: () => v
               fontSize: 12,
               wordBreak: "break-all",
               padding: "6px 8px",
-              background: "#f1f5f9",
+              background: colors.surfaceAlt,
               borderRadius: 8,
             }}
           >
             {ref.link}
           </div>
-          <button onClick={copyLink} style={{ ...primary, marginTop: 8, background: "#8b5cf6" }}>
-            {copied ? "✅ Nusxalandi" : "Havolani nusxalash"}
+          <button onClick={copyLink} style={btn(colors.purple, { marginTop: 8 })}>
+            {copied ? `✅ ${t(lang, "copied")}` : t(lang, "copy_link")}
           </button>
         </div>
       )}
 
-      <button onClick={onBack} style={{ ...primary, marginTop: 16, background: "#64748b" }}>
-        ← Ortga
-      </button>
+      <BackButton lang={lang} onClick={onBack} />
     </div>
   );
 }
@@ -1378,7 +1508,7 @@ function StatBox({ label, value }: { label: string; value: number | string }) {
         minWidth: 90,
         padding: "10px 8px",
         borderRadius: 12,
-        background: "#f1f5f9",
+        background: colors.surfaceAlt,
         textAlign: "center",
       }}
     >
@@ -1399,7 +1529,7 @@ function StatsBar({ stats, labels }: { stats: StatMap; labels: Record<string, st
           style={{
             padding: "4px 10px",
             borderRadius: 999,
-            background: "#f1f5f9",
+            background: colors.surfaceAlt,
             fontSize: 13,
             fontWeight: 600,
           }}
@@ -1464,15 +1594,17 @@ function SimulatorRunner({
 }
 
 function SimulatorResult({
+  lang,
   result,
   onBack,
 }: {
+  lang: Lang;
   result: SimulatorFinishResult;
   onBack: () => void;
 }) {
   return (
     <Center>
-      <h2 style={{ margin: 0 }}>Natija</h2>
+      <h2 style={{ margin: 0 }}>{t(lang, "result")}</h2>
       {result.rank ? (
         <>
           <div style={{ fontSize: 56 }}>{result.rank.emoji}</div>
@@ -1486,24 +1618,28 @@ function SimulatorResult({
         {Object.entries(result.stats).map(([key, val]) => (
           <div
             key={key}
-            style={{ padding: "4px 10px", borderRadius: 999, background: "#f1f5f9", fontSize: 13, fontWeight: 600 }}
+            style={{ padding: "4px 10px", borderRadius: 999, background: colors.surfaceAlt, fontSize: 13, fontWeight: 600 }}
           >
             {key}: {val}
           </div>
         ))}
       </div>
-      <p style={{ margin: "8px 0 0", opacity: 0.6 }}>Umumiy ball: {result.score}</p>
-      <button onClick={onBack} style={{ ...primary, marginTop: 16 }}>
-        Simulyatorlarga qaytish
+      <p style={{ margin: "8px 0 0", opacity: 0.6 }}>
+        {t(lang, "total_score")}: {result.score}
+      </p>
+      <button onClick={onBack} style={btn(colors.primary, { marginTop: 16 })}>
+        {t(lang, "back_to_simulators")}
       </button>
     </Center>
   );
 }
 
 function TestRunner({
+  lang,
   attempt,
   onDone,
 }: {
+  lang: Lang;
   attempt: AttemptStart;
   onDone: (r: FinishResult) => void;
 }) {
@@ -1545,9 +1681,9 @@ function TestRunner({
       ))}
       {feedback !== null && (
         <div style={{ marginTop: 14 }}>
-          <p style={{ fontWeight: 600 }}>{feedback ? "✅ To'g'ri" : "❌ Xato"}</p>
+          <p style={{ fontWeight: 600 }}>{feedback ? `✅ ${t(lang, "correct")}` : `❌ ${t(lang, "wrong")}`}</p>
           <button onClick={next} style={primary}>
-            {i + 1 < attempt.questions.length ? "Keyingi" : "Yakunlash"}
+            {i + 1 < attempt.questions.length ? t(lang, "next") : t(lang, "finish")}
           </button>
         </div>
       )}
@@ -1555,16 +1691,16 @@ function TestRunner({
   );
 }
 
-function Result({ result, onBack }: { result: FinishResult; onBack: () => void }) {
+function Result({ lang, result, onBack }: { lang: Lang; result: FinishResult; onBack: () => void }) {
   return (
     <Center>
-      <h2 style={{ margin: 0 }}>Natija</h2>
+      <h2 style={{ margin: 0 }}>{t(lang, "result")}</h2>
       <div style={{ fontSize: 48, fontWeight: 700 }}>{result.percentage}%</div>
       <p style={{ margin: 0 }}>
-        {result.score} / {result.total} to'g'ri
+        {result.score} / {result.total} {t(lang, "correct_of")}
       </p>
-      <button onClick={onBack} style={{ ...primary, marginTop: 16 }}>
-        Testlarga qaytish
+      <button onClick={onBack} style={btn(colors.primary, { marginTop: 16 })}>
+        {t(lang, "back_to_tests")}
       </button>
     </Center>
   );
@@ -1583,53 +1719,10 @@ function Center({ children }: { children: ReactNode }) {
         gap: 6,
         padding: 24,
         textAlign: "center",
+        color: colors.text,
       }}
     >
       {children}
     </div>
   );
 }
-
-const page: CSSProperties = {
-  fontFamily: "system-ui, -apple-system, sans-serif",
-  padding: 20,
-  maxWidth: 520,
-  margin: "0 auto",
-};
-
-const card: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  alignItems: "flex-start",
-  gap: 2,
-  width: "100%",
-  textAlign: "left",
-  padding: "12px 14px",
-  margin: "6px 0",
-  border: "1px solid #e2e8f0",
-  borderRadius: 12,
-  background: "#fff",
-  cursor: "pointer",
-  fontSize: 15,
-};
-
-const primary: CSSProperties = {
-  padding: "12px 20px",
-  border: "none",
-  borderRadius: 12,
-  background: "#2AABEE",
-  color: "#fff",
-  fontWeight: 600,
-  fontSize: 15,
-  cursor: "pointer",
-};
-
-const iconBtn: CSSProperties = {
-  border: "1px solid #e2e8f0",
-  borderRadius: 999,
-  background: "#fff",
-  width: 40,
-  height: 40,
-  fontSize: 18,
-  cursor: "pointer",
-};

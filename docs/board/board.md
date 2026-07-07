@@ -1,6 +1,6 @@
 # 🗂 Malaka Pro — Kanban Board
 
-**Yangilangan:** 2026-07-07 (M6 Premium/To'lov/Sertifikat/Referral) · Qo'llanma: [README.md](README.md) · Reja: [09-development-plan](../09-development-plan/development-plan.md)
+**Yangilangan:** 2026-07-07 (M7 Polish/i18n ru+en/Admin-analytics/Monitoring/Hardening) · Qo'llanma: [README.md](README.md) · Reja: [09-development-plan](../09-development-plan/development-plan.md)
 
 **Status:** 📋 Backlog · 🔜 To Do · 🏗 In Progress · 👀 In Review · ✅ Done · 🚫 Blocked
 **Pri:** 🔴 P0 · 🟠 P1 · 🟡 P2 · ⚪ P3
@@ -21,9 +21,9 @@
 | **E4** | Live + Duel | M4 · Release #4 | MP-050…058 | 6/9 | 🏗 In Progress |
 | **E5** | Materiallar | M5 · Release #5 | MP-060…065 | 5/6 | 🏗 In Progress |
 | **E6** | Premium/To'lov/Sertifikat/Referral | M6 · Release #6 | MP-070…079 | 9/10 | 🏗 In Progress |
-| **E7** | Polish/i18n/Admin/Monitoring | M7 · Launch | MP-080…087 | 0/8 | 📋 |
+| **E7** | Polish/i18n/Admin/Monitoring | M7 · Launch | MP-080…087 | 7/8 | 🏗 In Progress |
 | **E8** | Kontent (parallel track) | doimiy | MP-090…094 | 0/5 | 📋 |
-| **E9** | Xavfsizlik & QA (cross-cutting) | doimiy | MP-095…099 | 0/5 | 📋 |
+| **E9** | Xavfsizlik & QA (cross-cutting) | doimiy | MP-095…099 | 2/5 | 🏗 In Progress |
 
 ---
 
@@ -144,17 +144,18 @@
 | MP-078 | `PaymentProvider` abstraksiya (kelajak gateway) | Task | 🟡 | 2 | ✅ | MP-072 |
 | MP-079 | **E2E + Release #6** | Story | 🟠 | 2 | 📋 | MP-077 |
 
-## E7 — Polish / i18n / Admin / Monitoring (M7 · Launch)  ·  📋
+## E7 — Polish / i18n / Admin / Monitoring (M7 · Launch)  ·  🏗 In Progress (7/8)
+> ✅ MP-080 **i18n ru+en to'liq rollout** (`webapp/src/i18n.ts` ~90 kalit × uz/ru/en — barcha ekranlar: testlar/simulyator/kurs/live/duel/materiallar/premium/sertifikat/profil/reyting/nav; `App.tsx` barcha hardcoded o'zbekcha matnlar `t(lang,key)`ga o'tkazildi; **til almashtirgich** (uz/ru/en) header + Profil → `localStorage` (`malakapro_lang`) + til almashganda kontent `?lang=` bilan qayta yuklanadi; backend content endpoint'lar allaqachon `?lang=` bilan resolve qiladi — M1–M6da) · MP-082 **Analitika KPI** (`GET /admin/analytics` RolesGuard admin/superadmin → users/premium/free/conversion%, attempts total/completed/completion%, payments pending/approved/rejected + **revenue=faqat approved**, certificates, per-modul usage; `admin/analytics.ts` **sof `buildAnalytics` funksiya + 9 unit test**, `AnalyticsService` read-only Prisma count/select) · MP-083 **Monitoring** [ADR-0024] (`common/logger.ts` JSON structured log; `common/notify.ts` `notifyAdmin()` → ROOT_TELEGRAM_IDS Telegram alert best-effort; `common/exception.filter.ts` global `AllExceptionsFilter` — barcha xatoni log + **500'da Telegram alert (non-blocking)**, javob konverti `{status_code,data,message}`, WS kontekst chetlab o'tiladi) · MP-085 **Hardening** [ADR-0030] (`@nestjs/throttler` 6.5 global 60/min + auth/login 10/min + refresh 20/min + payment 5/min `@Throttle`; `helmet` 8.2 xavfsizlik header'lari main.ts; CORS to'g'ri; **server-side scoring audit ✅** `is_correct`/`statEffects`/`score2` sizmasligi 6 servisda tasdiqlandi) · MP-086 **UX polish** (`webapp/src/theme.ts` umumiy dizayn tokenlari — ranglar/`card`/`primary`/`btn()`/`iconBtn`, `App.tsx` barcha inline uslublar shu yerdan; loading/error holatlari; til-tugma). build 4/4 + test yashil (shared 4 + **api 80**; webapp tsc clean). **Runtime smoke ✅** (helmet header'lar `X-Content-Type-Options`/`X-Frame-Options`/`HSTS`/`Cross-Origin-Resource-Policy`/`X-Powered-By` strip; analytics no-auth 401 / user 403 / admin 200+payload; throttle /auth/login 11-14-so'rov → **429** standart konvert bilan; structured log `api_started`/`http_exception`; throwaway :8899 + DB nusxa, prod :8010/:8011 tegilmadi). 📋 MP-081 admin panel yakuniy UI (backend tayyor) · 🏗 MP-084 performance (indekslar/p95 keyin) · 🔜 MP-087 to'liq LAUNCH (Releases MP-028/036/046/058/065/079 + kontent E8'ga bog'liq).
 
 | Key | Summary | Type | Pri | SP | Status | Depends |
 |---|---|---|---|---|---|---|
-| MP-080 | i18n: ru + en to'liq rollout (UI + kontent tarjima) | Story | 🟠 | 5 | 📋 | MP-011 |
+| MP-080 | i18n: ru + en to'liq rollout (UI + kontent tarjima) | Story | 🟠 | 5 | ✅ | MP-011 |
 | MP-081 | Admin panel: yakuniy (barcha modul, i18n, dashboard) | Story | 🟠 | 5 | 📋 | — |
-| MP-082 | Analitika: KPI dashboard (activation/retention/conversion) | Story | 🟡 | 3 | 📋 | — |
-| MP-083 | Monitoring: log + Telegram alert bot | Task | 🟠 | 3 | 📋 | MP-014 |
-| MP-084 | Performance: p95<300ms, webapp bundle, indekslar | Task | 🟡 | 3 | 📋 | — |
-| MP-085 | Hardening: rate-limit, RBAC audit, CSP | Task | 🟠 | 3 | 📋 | — |
-| MP-086 | UX polish: dizayn, animatsiya, xato holatlari | Story | 🟡 | 5 | 📋 | — |
+| MP-082 | Analitika: KPI dashboard (activation/retention/conversion) | Story | 🟡 | 3 | ✅ | — |
+| MP-083 | Monitoring: log + Telegram alert bot | Task | 🟠 | 3 | ✅ | MP-014 |
+| MP-084 | Performance: p95<300ms, webapp bundle, indekslar | Task | 🟡 | 3 | 🏗 | — |
+| MP-085 | Hardening: rate-limit, RBAC audit, CSP | Task | 🟠 | 3 | ✅ | — |
+| MP-086 | UX polish: dizayn, animatsiya, xato holatlari | Story | 🟡 | 5 | ✅ | — |
 | MP-087 | **To'liq super-app LAUNCH** | Story | 🔴 | 2 | 📋 | barcha E |
 
 ## E8 — Kontent (parallel track)  ·  📋
@@ -167,13 +168,14 @@
 | MP-093 | Kurs/dars materiallari | Task | 🟡 | 5 | 📋 | MP-090 |
 | MP-094 | i18n tarjima (uz→ru/en) | Task | 🟡 | 5 | 📋 | MP-090 |
 
-## E9 — Xavfsizlik & QA (cross-cutting)  ·  📋
+## E9 — Xavfsizlik & QA (cross-cutting)  ·  🏗 In Progress (2/5)
+> ✅ MP-096 **Server-side scoring audit** (M7da tekshirildi — `is_correct`/`statEffects`/`score2` mos ravishda tests/simulator/live/duel servislarida client javob payload'iga **KIRMAYDI**; korreklik faqat submit'DAN keyin (`/answer`), duel raqib bali faqat finish'da oshkor; 6 servis GET/list/play mapping'lari `{id,text,order}` bilan cheklangan — LEAK YO'Q) · MP-097 **Rate-limit + anti-abuse** [ADR-0030] (`@nestjs/throttler` global `ThrottlerGuard` 60/min; auth/login 10/min, auth/refresh 20/min, payment/requests 5/min `@Throttle`; runtime 429 tasdiqlandi). 🔜 MP-095 auth review (initData HMAC + replay guard mavjud, formal review qoladi) · MP-098 load test · MP-099 test steki kengaytma (🏗 `node:test` shared 4 + api 80).
 
 | Key | Summary | Type | Pri | SP | Status | Depends |
 |---|---|---|---|---|---|---|
 | MP-095 | Auth/initData/JWT xavfsizlik review | Task | 🔴 | 3 | 📋 | MP-007 |
-| MP-096 | Server-side scoring audit (`is_correct` sizmasligi) | Task | 🔴 | 2 | 📋 | MP-022 |
-| MP-097 | Rate-limit + anti-abuse | Task | 🟠 | 3 | 📋 | MP-006 |
+| MP-096 | Server-side scoring audit (`is_correct` sizmasligi) | Task | 🔴 | 2 | ✅ | MP-022 |
+| MP-097 | Rate-limit + anti-abuse | Task | 🟠 | 3 | ✅ | MP-006 |
 | MP-098 | Load test (live/duel real-time) | Task | 🟡 | 3 | 📋 | MP-052 |
 | MP-099 | Test coverage + E2E harness | Chore | 🟠 | 5 | 📋 | MP-006 |
 
@@ -186,10 +188,10 @@
 - **MP-017** `StorageProvider` interfeysi (lokal → R2-ready) [ADR-0027] · ✅ (M5da `LocalStorageProvider` + `STORAGE_PROVIDER` DI token; R2 keyin almashadi)
 - **MP-013+** CI **test-gate** (bloklovchi) + deploy **healthcheck rollback** [ADR-0028]
 - **MP-099** test steki: 🏗 boshlandi — `node:test` real testlar (shared 4 + api 48, `pnpm -r test` **exit 0**); Jest/Supertest/Playwright kengaytma keyin [ADR-0029]
-- **MP-097+** `@nestjs/throttler` + Cloudflare WAF/Zero Trust [ADR-0030]
-- **MP-088** refresh token rotation (E7/M7) [ADR-0030] · 📋
+- **MP-097** `@nestjs/throttler` [ADR-0030] · ✅ (M7da global 60/min + auth 10/min + payment 5/min; Cloudflare WAF/Zero Trust tarmoq tarafida qoladi)
+- **MP-088** refresh token rotation (E7/M7) [ADR-0030] · 📋 (kechiktirildi — past xavf/past trafik)
 - Staging — kechiktirildi (prod-only hozir) [ADR-0028]
 
 ## 📈 Umumiy progress
-**~54 / ~82 task** · M0+M1 ✅ · M2 simulyator kodi ✅ (5/7) · M3 kurs/dars kodi ✅ (5/7) · M4 Live+Duel kodi ✅ (6/9) · M5 Materiallar kodi ✅ (5/6) · **M6 Premium/To'lov/Sertifikat/Referral kodi ✅ (9/10)** · **`pnpm -r build && pnpm -r test` = 0** (shared 4 + api 71; 4/4 build; webapp tsc clean).
-**🟢 JONLI DEPLOY:** `malakapro.bugvector.uz` (webapp+API cloudflared named tunnel) + **@MalakaProBot** polling + **doimiy** (PHP-FPM watchdog → uid1047 :8010/:8011 sessiyadan tashqarida). **Prod E2E ✅** (login 201 / profile 200 / tests 200, 2 test bazada). **M2 runtime smoke ✅** (start→choice→finish: server stat qo'llash + rank; `statEffects` client'ga sizmaydi). **M4 runtime smoke ✅** (Socket.IO join_session/answer/leaderboard_update/complete + duel vs bot→winner; `is_correct`/`score2` sizmaydi; RBAC 403). **M5 runtime smoke ✅** (30/30: create modul+topic→base64 upload→list hasAccess→signed URL→**stream 200 %PDF**→buzilgan token 403→tier gate (free-user premium fayl 403 / premium 200)→RBAC 403 / no-auth 401→soft-delete; throwaway :8765 + DB nusxa, prod :8010 tegilmadi). **M6 runtime smoke ✅** (24/24: payment tiers/settings/instructions(karta+summa)→P2P request+chek→status free→admin approve→**subscription+isPremium**→status pro→RBAC 403 / no-auth 401→cert **PDF %PDF**→verify PUBLIC valid/invalid→pass-gate 400→mine→referral link/claim/dedup/self-403→leaderboard week/all→stats; throwaway :8842 + DB nusxa, prod :8010/:8011 tegilmadi). Qolgan: MP-035 simulyator kontenti + M4 MP-056/M5 MP-065/M6 MP-079 Release + Releases (deploy), E7 modullar + webhook/Redis. Keyingi: kontent + deploy.
+**~63 / ~82 task** · M0+M1 ✅ · M2 simulyator kodi ✅ (5/7) · M3 kurs/dars kodi ✅ (5/7) · M4 Live+Duel kodi ✅ (6/9) · M5 Materiallar kodi ✅ (5/6) · M6 Premium/To'lov/Sertifikat/Referral kodi ✅ (9/10) · **M7 Polish/i18n(ru+en)/Analytics/Monitoring/Hardening kodi ✅ (7/8)** + E9 xavfsizlik (scoring audit + rate-limit ✅) · **`pnpm -r build && pnpm -r test` = 0** (shared 4 + **api 80**; 4/4 build; webapp tsc clean).
+**🟢 JONLI DEPLOY:** `malakapro.bugvector.uz` (webapp+API cloudflared named tunnel) + **@MalakaProBot** polling + **doimiy** (PHP-FPM watchdog → uid1047 :8010/:8011 sessiyadan tashqarida). **Prod E2E ✅** (login 201 / profile 200 / tests 200, 2 test bazada). **M2 runtime smoke ✅** (start→choice→finish: server stat qo'llash + rank; `statEffects` client'ga sizmaydi). **M4 runtime smoke ✅** (Socket.IO join_session/answer/leaderboard_update/complete + duel vs bot→winner; `is_correct`/`score2` sizmaydi; RBAC 403). **M5 runtime smoke ✅** (30/30: create modul+topic→base64 upload→list hasAccess→signed URL→**stream 200 %PDF**→buzilgan token 403→tier gate (free-user premium fayl 403 / premium 200)→RBAC 403 / no-auth 401→soft-delete; throwaway :8765 + DB nusxa, prod :8010 tegilmadi). **M6 runtime smoke ✅** (24/24: payment tiers/settings/instructions(karta+summa)→P2P request+chek→status free→admin approve→**subscription+isPremium**→status pro→RBAC 403 / no-auth 401→cert **PDF %PDF**→verify PUBLIC valid/invalid→pass-gate 400→mine→referral link/claim/dedup/self-403→leaderboard week/all→stats; throwaway :8842 + DB nusxa, prod :8010/:8011 tegilmadi). **M7 runtime smoke ✅** (helmet header'lar `X-Content-Type-Options`/`X-Frame-Options`/`HSTS`/`Cross-Origin-Resource-Policy`, `X-Powered-By` strip; `GET /admin/analytics` no-auth 401 / user-role 403 / admin 200+KPI payload; `POST /auth/login` 11+so'rov → **429** standart konvert; structured log `api_started`/`http_exception`/`429`; throwaway :8899 + DB nusxa, prod :8010/:8011 tegilmadi). Qolgan: MP-035 simulyator kontenti + M4 MP-056/M5 MP-065/M6 MP-079 Release + Releases (deploy), MP-081 admin UI/MP-084 perf/MP-087 LAUNCH + webhook/Redis. Keyingi: kontent + deploy.

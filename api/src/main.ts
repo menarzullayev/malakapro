@@ -4,13 +4,24 @@ import { resolve } from "path";
 config({ path: resolve(__dirname, "../../.env") });
 
 import "reflect-metadata";
+import helmet from "helmet";
 import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { AppModule } from "./app.module";
 import { ResponseInterceptor } from "./common/response.interceptor";
+import { AllExceptionsFilter } from "./common/exception.filter";
+import { logger } from "./common/logger";
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // Xavfsizlik header'lari [ADR-0030]. Mini App resurslari uchun cross-origin
+  // resource policy'ni yumshatamiz (Telegram WebView pdf/audio/video stream).
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: "cross-origin" },
+      contentSecurityPolicy: false, // webapp alohida origin; CSP Cloudflare/webapp tarafida.
+    }),
+  );
   // Material yuklash (base64 JSON body) uchun limitni oshiramiz [M5].
   const bodyLimit = process.env.BODY_LIMIT ?? "16mb";
   app.useBodyParser("json", { limit: bodyLimit });
@@ -22,9 +33,10 @@ async function bootstrap() {
   app.enableCors({ origin: origins.length ? origins : true, credentials: true });
   app.setGlobalPrefix("api/v1", { exclude: ["health"] });
   app.useGlobalInterceptors(new ResponseInterceptor());
+  // Global xato filtri [ADR-0024]: log + 500'da Telegram alert.
+  app.useGlobalFilters(new AllExceptionsFilter());
   const port = Number(process.env.PORT ?? 8010);
   await app.listen(port, "0.0.0.0");
-  // eslint-disable-next-line no-console
-  console.log(`[malakapro-api] listening on :${port}`);
+  logger.info("api_started", { port });
 }
 bootstrap();

@@ -1,4 +1,6 @@
 import { Module } from "@nestjs/common";
+import { APP_GUARD } from "@nestjs/core";
+import { ThrottlerGuard, ThrottlerModule, seconds } from "@nestjs/throttler";
 import { PrismaModule } from "./prisma/prisma.module";
 import { AuthModule } from "./auth/auth.module";
 import { TestsModule } from "./tests/tests.module";
@@ -14,6 +16,11 @@ import { HealthController } from "./health/health.controller";
 
 @Module({
   imports: [
+    // Global rate-limit [ADR-0030]: default 60 so'rov/daqiqa har IP.
+    // Nozik endpoint'lar (auth/login, payment) o'z `@Throttle` bilan qattiqroq.
+    ThrottlerModule.forRoot([
+      { name: "default", ttl: seconds(60), limit: 60 },
+    ]),
     PrismaModule,
     AuthModule,
     TestsModule,
@@ -27,5 +34,9 @@ import { HealthController } from "./health/health.controller";
     AdminModule,
   ],
   controllers: [HealthController],
+  providers: [
+    // Rate-limit'ni global qo'llaymiz [ADR-0030].
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+  ],
 })
 export class AppModule {}
