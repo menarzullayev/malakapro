@@ -53,7 +53,8 @@
 
 ---
 
-## E1 — Test moduli (M1 · Release #1)  ·  🏗 In Progress (1/9)
+## E1 — Test moduli (M1 · Release #1)  ·  🏗 In Progress (7/9)
+> ✅ MP-020 sxema · MP-021/022 API+server-side scoring · MP-023/024/025 webapp UI (list→test→natija) · MP-026 admin CRUD+RBAC · build+test yashil (8/8). 🔜 MP-027 kontent · MP-028 E2E+Release (deploy'ga bog'liq)
 > ✅ MP-020–025 — backend (server-side scoring, `is_correct` YOQ, E2E ✅) + **webapp UI** (testlar→ishlash→natija; build+typecheck yashil) · 🔜 MP-026 (admin CRUD), MP-027 (kontent), MP-028 (Release #1)
 
 | Key | Summary | Type | Pri | SP | Status | Depends |
@@ -179,4 +180,4 @@
 - Staging — kechiktirildi (prod-only hozir) [ADR-0028]
 
 ## 📈 Umumiy progress
-**~14 / ~82 task** · **0 / 8 milestone** — M0 yadro ishlaydi: `pnpm -r build` yashil, **auth initData→JWT→RBAC E2E ✅** (login 201 / profile 200 / no-auth 401), CI + deploy skript + supervisord config tayyor. Qolgan M0: webhook (MP-009), Redis (MP-012). Keyingi: M1 test moduli.
+**~22 / ~82 task** · **0 / 8 milestone** — M0 yadro ✅ + M1 test moduli ✅ (schema+API+scoring+UI+admin+testlar). **`pnpm -r build && pnpm -r test` = 0** (4 build + 8 test yashil). Qolgan: deploy (Cloudflare auth kerak) + E2–E7 modullar. Keyingi: jonli deploy → M2 simulyator.
