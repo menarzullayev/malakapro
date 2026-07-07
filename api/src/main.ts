@@ -5,11 +5,16 @@ config({ path: resolve(__dirname, "../../.env") });
 
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { AppModule } from "./app.module";
 import { ResponseInterceptor } from "./common/response.interceptor";
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // Material yuklash (base64 JSON body) uchun limitni oshiramiz [M5].
+  const bodyLimit = process.env.BODY_LIMIT ?? "16mb";
+  app.useBodyParser("json", { limit: bodyLimit });
+  app.useBodyParser("urlencoded", { limit: bodyLimit, extended: true });
   const origins = (process.env.CORS_ORIGINS ?? "")
     .split(",")
     .map((s) => s.trim())

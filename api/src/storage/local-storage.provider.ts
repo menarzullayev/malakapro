@@ -1,0 +1,72 @@
+import { Injectable } from "@nestjs/common";
+import { createReadStream, existsSync } from "fs";
+import { mkdir, stat, unlink, writeFile } from "fs/promises";
+import { dirname, join, resolve } from "path";
+import { Readable } from "stream";
+import { StorageProvider } from "./storage.provider";
+import { makeToken } from "./signing";
+
+/**
+ * Lokal disk StorageProvider — fayllar `api/storage/` ostida saqlanadi.
+ * `signedUrl` HMAC token qaytaradi (JWT_SECRET bilan), server tomonda tekshiriladi.
+ * `.gitignore`da (yuklangan fayllar commit qilinmaydi).
+ */
+@Injectable()
+export class LocalStorageProvider implements StorageProvider {
+  // api/dist/... yoki api/src/... dan -> api/storage
+  private readonly root =
+    process.env.STORAGE_ROOT || resolve(__dirname, "../../storage");
+  private readonly secret =
+    process.env.JWT_SECRET || "dev-insecure-secret-change-me";
+
+  private full(key: string): string {
+    // Path traversal himoyasi: normalizatsiya qilingan yo'l root ichida qolishi shart.
+    const target = resolve(this.root, key);
+    if (target !== this.root && !target.startsWith(this.root + "/")) {
+      throw new Error("Storage key noto'g'ri (traversal)");
+    }
+    return target;
+  }
+
+  async put(key: string, buffer: Buffer, _mime?: string): Promise<void> {
+    const target = this.full(key);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, buffer);
+  }
+
+  async getStream(key: string): Promise<Readable> {
+    const target = this.full(key);
+    if (!existsSync(target)) throw new Error("Fayl topilmadi");
+    return createReadStream(target);
+  }
+
+  async size(key: string): Promise<number | null> {
+    const target = this.full(key);
+    try {
+      const s = await stat(target);
+      return s.size;
+    } catch {
+      return null;
+    }
+  }
+
+  signedUrl(id: string, ttlSec: number): string {
+    const token = makeToken(id, this.secret, ttlSec);
+    return `/api/v1/files/${id}/download?token=${encodeURIComponent(token)}`;
+  }
+
+  async delete(key: string): Promise<void> {
+    const target = this.full(key);
+    try {
+      await unlink(target);
+    } catch {
+      // Fayl yo'q bo'lsa jim o'tamiz.
+    }
+  }
+
+  /** Topic + fayl id asosida barqaror storage kalitini yasaydi. */
+  static buildKey(topicId: string, fileId: string, ext: string): string {
+    const safeExt = ext.replace(/[^a-zA-Z0-9]/g, "").slice(0, 8);
+    return join(topicId, `${fileId}${safeExt ? "." + safeExt : ""}`);
+  }
+}

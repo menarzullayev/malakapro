@@ -6,6 +6,7 @@ import type {
   CourseListItem,
   DuelResult,
   DuelStart,
+  FileDownload,
   FinishResult,
   Leaderboard,
   LessonAttemptComplete,
@@ -14,6 +15,9 @@ import type {
   LiveJoinResult,
   LiveTestDetail,
   LiveTestListItem,
+  MaterialModuleDetail,
+  MaterialModuleListItem,
+  MaterialTopicDetail,
   SimulatorChoiceResult,
   SimulatorFinishResult,
   SimulatorListItem,
@@ -201,4 +205,37 @@ export async function finishDuel(duelId: string): Promise<DuelResult> {
   return unwrap<DuelResult>(
     await fetch(`${API_BASE}/duels/${duelId}/finish`, { method: "POST", headers: authHeader() }),
   );
+}
+
+// ─────────────── Materiallar (M5) ───────────────
+export async function getMaterials(lang: string): Promise<MaterialModuleListItem[]> {
+  return unwrap<MaterialModuleListItem[]>(
+    await fetch(`${API_BASE}/material-modules?lang=${lang}`, { headers: authHeader() }),
+  );
+}
+
+export async function getMaterialModule(id: string, lang: string): Promise<MaterialModuleDetail> {
+  return unwrap<MaterialModuleDetail>(
+    await fetch(`${API_BASE}/material-modules/${id}?lang=${lang}`, { headers: authHeader() }),
+  );
+}
+
+export async function getMaterialTopic(id: string, lang: string): Promise<MaterialTopicDetail> {
+  return unwrap<MaterialTopicDetail>(
+    await fetch(`${API_BASE}/material-topics/${id}?lang=${lang}`, { headers: authHeader() }),
+  );
+}
+
+/** Fayl uchun signed URL (JSON) oladi — viewer/link uchun. */
+export async function getFileDownload(fileId: string): Promise<FileDownload> {
+  return unwrap<FileDownload>(
+    await fetch(`${API_BASE}/files/${fileId}/download`, { headers: authHeader() }),
+  );
+}
+
+/** Signed (nisbiy) URL'ni to'liq stream URL'ga aylantiradi (iframe/audio/video uchun). */
+export function fileStreamUrl(signedUrl: string): string {
+  // Signed URL `/api/v1/...` bilan boshlanadi; API_BASE bilan bir xil origin.
+  if (signedUrl.startsWith("/api/v1")) return signedUrl.replace("/api/v1", API_BASE);
+  return signedUrl;
 }

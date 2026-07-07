@@ -5,6 +5,7 @@ import { TestsModule } from "./tests/tests.module";
 import { SimulatorModule } from "./simulator/simulator.module";
 import { CoursesModule } from "./courses/courses.module";
 import { LiveModule } from "./live/live.module";
+import { MaterialsModule } from "./materials/materials.module";
 import { AdminModule } from "./admin/admin.module";
 import { HealthController } from "./health/health.controller";
 
@@ -16,6 +17,7 @@ import { HealthController } from "./health/health.controller";
     SimulatorModule,
     CoursesModule,
     LiveModule,
+    MaterialsModule,
     AdminModule,
   ],
   controllers: [HealthController],

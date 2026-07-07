@@ -1,6 +1,6 @@
 # 🗂 Malaka Pro — Kanban Board
 
-**Yangilangan:** 2026-07-07 (M4 Live+Duel) · Qo'llanma: [README.md](README.md) · Reja: [09-development-plan](../09-development-plan/development-plan.md)
+**Yangilangan:** 2026-07-07 (M5 Materiallar) · Qo'llanma: [README.md](README.md) · Reja: [09-development-plan](../09-development-plan/development-plan.md)
 
 **Status:** 📋 Backlog · 🔜 To Do · 🏗 In Progress · 👀 In Review · ✅ Done · 🚫 Blocked
 **Pri:** 🔴 P0 · 🟠 P1 · 🟡 P2 · ⚪ P3
@@ -19,7 +19,7 @@
 | **E2** | Simulyator | M2 · Release #2 | MP-030…036 | 5/7 | 🏗 In Progress |
 | **E3** | Kurs/Dars | M3 · Release #3 | MP-040…046 | 5/7 | 🏗 In Progress |
 | **E4** | Live + Duel | M4 · Release #4 | MP-050…058 | 6/9 | 🏗 In Progress |
-| **E5** | Materiallar | M5 · Release #5 | MP-060…065 | 0/6 | 📋 |
+| **E5** | Materiallar | M5 · Release #5 | MP-060…065 | 5/6 | 🏗 In Progress |
 | **E6** | Premium/To'lov/Sertifikat/Referral | M6 · Release #6 | MP-070…079 | 0/10 | 📋 |
 | **E7** | Polish/i18n/Admin/Monitoring | M7 · Launch | MP-080…087 | 0/8 | 📋 |
 | **E8** | Kontent (parallel track) | doimiy | MP-090…094 | 0/5 | 📋 |
@@ -112,15 +112,18 @@
 | MP-057 | Admin: live test CRUD + jadval | Story | 🟡 | 3 | ✅ | MP-050 |
 | MP-058 | **E2E + Release #4** | Story | 🟠 | 2 | 📋 | MP-054, MP-055 |
 
-## E5 — Materiallar (M5 · Release #5)  ·  📋
+## E5 — Materiallar (M5 · Release #5)  ·  🏗 In Progress (5/6)
+> ✅ MP-060 sxema (MaterialModule/MaterialTopic/MaterialFile + translations, category/order/tier/isPremium/isDemo + type(pdf|audio|video)/storageKey/sizeBytes/mimeType + soft-delete, migratsiya `m5_materials`; MaterialModule 1—N Topic 1—N File) · MP-061 API (`GET /material-modules` list i18n + tier/demo + topicsCount/filesCount + hasAccess, `/material-modules/:id`, `/material-topics/:id` fayllar + signed URL, `GET /files/:id/download` — `?token=` bilan **signed token tekshiruvi + STREAM**, aks holda signed URL JSON; **tier/demo gate serverда** `access.ts`) · MP-062 webapp UI (📁 Materiallar nav → modul ro'yxati (🔒 belgisi) → mavzular → fayllar; viewer: pdf `<iframe>`+link, audio `<audio>`, video `<video>` signed URL bilan; access-gated) · MP-063 **`StorageProvider` abstraksiya** (`storage/`: interface `put/getStream/signedUrl/delete` + `LocalStorageProvider` disk `api/storage/`, `STORAGE_PROVIDER` DI token — R2 keyin almashadi [ADR-0027]; signed URL = HMAC(id+expiry, JWT_SECRET), path-traversal himoya) · MP-064 admin CRUD (create modul+nested topics/list/update/soft-delete + nested topic create/delete + **base64 upload** `POST /admin/materials/:topicId/upload` (max 10MB, `useBodyParser` 16MB) + fayl soft-delete + RBAC). **Signed URL**: HMAC token sof funksiyalar (`storage/signing.ts`, **12 unit test** — imzo/expiry/tamper/format). build 4/4 + test yashil (shared 4 + api 48). **Runtime smoke ✅** (create modul+topic→upload pdf→list hasAccess (free=true, premium modul free-user=false / premium-user=true)→topic signed URL→**stream 200 %PDF**→buzilgan token 403→free-user premium-fayl 403 / premium-user 200→RBAC 403→no-auth 401→soft-delete; throwaway :8765 + DB nusxa, prod :8010 tegilmadi). `api/storage/` gitignored. 🔜 MP-065 E2E+Release (deploy'ga bog'liq).
+>
+> **StorageProvider eslatma:** hozir `LocalStorageProvider` (disk `api/storage/`); `R2StorageProvider` keyin **bir xil `STORAGE_PROVIDER` token** ostida almashadi — materials/service kodi o'zgarmaydi [ADR-0027]. Signed URL nisbiy (`/api/v1/files/:id/download?token=`) — webapp `fileStreamUrl()` bilan to'liq origin'ga aylantiradi (iframe/audio/video).
 
 | Key | Summary | Type | Pri | SP | Status | Depends |
 |---|---|---|---|---|---|---|
-| MP-060 | Prisma: MaterialModule/Topic/File + translations | Task | 🟠 | 2 | 📋 | MP-005 |
-| MP-061 | API: material tree + **signed URL** download (tier/demo) | Story | 🟠 | 3 | 📋 | MP-060 |
-| MP-062 | Webapp: material UI + pdf/audio/video viewer | Story | 🟠 | 5 | 📋 | MP-061 |
-| MP-063 | Fayl saqlash (storage) + upload (admin) | Task | 🟠 | 3 | 📋 | MP-060 |
-| MP-064 | Admin: material CRUD + upload | Story | 🟡 | 3 | 📋 | MP-063 |
+| MP-060 | Prisma: MaterialModule/Topic/File + translations | Task | 🟠 | 2 | ✅ | MP-005 |
+| MP-061 | API: material tree + **signed URL** download (tier/demo) | Story | 🟠 | 3 | ✅ | MP-060 |
+| MP-062 | Webapp: material UI + pdf/audio/video viewer | Story | 🟠 | 5 | ✅ | MP-061 |
+| MP-063 | Fayl saqlash (storage) + upload (admin) | Task | 🟠 | 3 | ✅ | MP-060 |
+| MP-064 | Admin: material CRUD + upload | Story | 🟡 | 3 | ✅ | MP-063 |
 | MP-065 | **E2E + Release #5** | Story | 🟡 | 2 | 📋 | MP-062 |
 
 ## E6 — Premium / To'lov / Sertifikat / Referral (M6 · Release #6)  ·  📋
@@ -177,13 +180,13 @@
 - (yo'q)
 
 ## 🆕 Qo'shimcha qarorlar (ADR 0027–0030) → backlog
-- **MP-017** `StorageProvider` interfeysi (lokal → R2-ready) [ADR-0027] · 📋
+- **MP-017** `StorageProvider` interfeysi (lokal → R2-ready) [ADR-0027] · ✅ (M5da `LocalStorageProvider` + `STORAGE_PROVIDER` DI token; R2 keyin almashadi)
 - **MP-013+** CI **test-gate** (bloklovchi) + deploy **healthcheck rollback** [ADR-0028]
-- **MP-099** test steki: 🏗 boshlandi — `node:test` real testlar (shared 4 + api 4, `pnpm -r test` **exit 0**); Jest/Supertest/Playwright kengaytma keyin [ADR-0029]
+- **MP-099** test steki: 🏗 boshlandi — `node:test` real testlar (shared 4 + api 48, `pnpm -r test` **exit 0**); Jest/Supertest/Playwright kengaytma keyin [ADR-0029]
 - **MP-097+** `@nestjs/throttler` + Cloudflare WAF/Zero Trust [ADR-0030]
 - **MP-088** refresh token rotation (E7/M7) [ADR-0030] · 📋
 - Staging — kechiktirildi (prod-only hozir) [ADR-0028]
 
 ## 📈 Umumiy progress
-**~40 / ~82 task** · M0+M1 ✅ · M2 simulyator kodi ✅ (5/7) · M3 kurs/dars kodi ✅ (5/7) · **M4 Live+Duel kodi ✅ (6/9)** · **`pnpm -r build && pnpm -r test` = 0** (shared 4 + api 36; 4/4 build; webapp tsc clean).
-**🟢 JONLI DEPLOY:** `malakapro.bugvector.uz` (webapp+API cloudflared named tunnel) + **@MalakaProBot** polling + **doimiy** (PHP-FPM watchdog → uid1047 :8010/:8011 sessiyadan tashqarida). **Prod E2E ✅** (login 201 / profile 200 / tests 200, 2 test bazada). **M2 runtime smoke ✅** (start→choice→finish: server stat qo'llash + rank; `statEffects` client'ga sizmaydi). **M4 runtime smoke ✅** (Socket.IO join_session/answer/leaderboard_update/complete + duel vs bot→winner; `is_correct`/`score2` sizmaydi; RBAC 403; throwaway :8765 + DB nusxa, prod :8010 tegilmadi). Qolgan: MP-035 simulyator kontenti + M4 MP-056 scheduler cron/MP-058 Release #4 + Releases (deploy), E5–E7 modullar + webhook/Redis. Keyingi: kontent + deploy.
+**~45 / ~82 task** · M0+M1 ✅ · M2 simulyator kodi ✅ (5/7) · M3 kurs/dars kodi ✅ (5/7) · M4 Live+Duel kodi ✅ (6/9) · **M5 Materiallar kodi ✅ (5/6)** · **`pnpm -r build && pnpm -r test` = 0** (shared 4 + api 48; 4/4 build; webapp tsc clean).
+**🟢 JONLI DEPLOY:** `malakapro.bugvector.uz` (webapp+API cloudflared named tunnel) + **@MalakaProBot** polling + **doimiy** (PHP-FPM watchdog → uid1047 :8010/:8011 sessiyadan tashqarida). **Prod E2E ✅** (login 201 / profile 200 / tests 200, 2 test bazada). **M2 runtime smoke ✅** (start→choice→finish: server stat qo'llash + rank; `statEffects` client'ga sizmaydi). **M4 runtime smoke ✅** (Socket.IO join_session/answer/leaderboard_update/complete + duel vs bot→winner; `is_correct`/`score2` sizmaydi; RBAC 403). **M5 runtime smoke ✅** (30/30: create modul+topic→base64 upload→list hasAccess→signed URL→**stream 200 %PDF**→buzilgan token 403→tier gate (free-user premium fayl 403 / premium 200)→RBAC 403 / no-auth 401→soft-delete; throwaway :8765 + DB nusxa, prod :8010 tegilmadi). Qolgan: MP-035 simulyator kontenti + M4 MP-056/M5 MP-065 Release + Releases (deploy), E6–E7 modullar + webhook/Redis. Keyingi: kontent + deploy.

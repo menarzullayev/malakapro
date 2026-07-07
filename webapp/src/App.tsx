@@ -12,6 +12,11 @@ import {
   getLiveTest,
   getLiveTests,
   joinLiveTest,
+  getMaterials,
+  getMaterialModule,
+  getMaterialTopic,
+  getFileDownload,
+  fileStreamUrl,
   getProfile,
   getSimulators,
   getTests,
@@ -36,6 +41,10 @@ import type {
   LiveJoinResult,
   LiveTestDetail,
   LiveTestListItem,
+  MaterialFileRef,
+  MaterialModuleDetail,
+  MaterialModuleListItem,
+  MaterialTopicDetail,
   SimulatorFinishResult,
   SimulatorListItem,
   SimulatorStart,
@@ -56,6 +65,9 @@ type Screen =
   | { name: "course-list" }
   | { name: "course-detail"; course: CourseDetail }
   | { name: "lesson"; lesson: LessonDetail }
+  | { name: "material-list" }
+  | { name: "material-detail"; module: MaterialModuleDetail }
+  | { name: "material-topic"; topic: MaterialTopicDetail }
   | { name: "live-list" }
   | { name: "live-play"; test: LiveTestDetail; join: LiveJoinResult }
   | { name: "duel-play"; start: DuelStart }
@@ -73,6 +85,7 @@ export default function App() {
   const [tests, setTests] = useState<TestListItem[]>([]);
   const [simulators, setSimulators] = useState<SimulatorListItem[]>([]);
   const [courses, setCourses] = useState<CourseListItem[]>([]);
+  const [materials, setMaterials] = useState<MaterialModuleListItem[]>([]);
   const [liveTests, setLiveTests] = useState<LiveTestListItem[]>([]);
   const [screen, setScreen] = useState<Screen>({ name: "list" });
 
@@ -94,15 +107,17 @@ export default function App() {
         const u = await getProfile(auth.accessToken);
         setUser(u);
         setLang(u.language);
-        const [ts, sims, crs, lts] = await Promise.all([
+        const [ts, sims, crs, mats, lts] = await Promise.all([
           getTests(u.language),
           getSimulators(u.language),
           getCourses(u.language),
+          getMaterials(u.language),
           getLiveTests(u.language),
         ]);
         setTests(ts);
         setSimulators(sims);
         setCourses(crs);
+        setMaterials(mats);
         setLiveTests(lts);
         setPhase("ready");
       } catch (e) {
@@ -186,6 +201,42 @@ export default function App() {
       />
     );
   }
+  if (screen.name === "material-list") {
+    return (
+      <MaterialList
+        user={user}
+        materials={materials}
+        onBack={() => setScreen({ name: "list" })}
+        onOpen={async (id) => {
+          const m = await getMaterialModule(id, lang);
+          setScreen({ name: "material-detail", module: m });
+        }}
+      />
+    );
+  }
+  if (screen.name === "material-detail") {
+    return (
+      <MaterialDetailView
+        module={screen.module}
+        onBack={() => setScreen({ name: "material-list" })}
+        onOpenTopic={async (id) => {
+          const tp = await getMaterialTopic(id, lang);
+          setScreen({ name: "material-topic", topic: tp });
+        }}
+      />
+    );
+  }
+  if (screen.name === "material-topic") {
+    return (
+      <MaterialTopicView
+        topic={screen.topic}
+        onBack={async (moduleId) => {
+          const m = await getMaterialModule(moduleId, lang);
+          setScreen({ name: "material-detail", module: m });
+        }}
+      />
+    );
+  }
   if (screen.name === "live-list") {
     return (
       <LiveList
@@ -229,6 +280,7 @@ export default function App() {
       tests={tests}
       onGoSimulator={() => setScreen({ name: "sim-list" })}
       onGoCourses={() => setScreen({ name: "course-list" })}
+      onGoMaterials={() => setScreen({ name: "material-list" })}
       onGoLive={() => setScreen({ name: "live-list" })}
       onStart={async (id) => {
         const a = await startAttempt(id, lang);
@@ -244,6 +296,7 @@ function TestList({
   onStart,
   onGoSimulator,
   onGoCourses,
+  onGoMaterials,
   onGoLive,
 }: {
   user: UserDto | null;
@@ -251,6 +304,7 @@ function TestList({
   onStart: (id: string) => void;
   onGoSimulator: () => void;
   onGoCourses: () => void;
+  onGoMaterials: () => void;
   onGoLive: () => void;
 }) {
   return (
@@ -264,6 +318,9 @@ function TestList({
       </button>
       <button onClick={onGoCourses} style={{ ...primary, width: "100%", marginBottom: 8 }}>
         📚 Kurslar
+      </button>
+      <button onClick={onGoMaterials} style={{ ...primary, width: "100%", marginBottom: 8 }}>
+        📁 Materiallar
       </button>
       <button onClick={onGoLive} style={{ ...primary, width: "100%", marginBottom: 12, background: "#ef4444" }}>
         ⚡ Live + Duel
@@ -452,6 +509,179 @@ function LessonView({
         style={{ ...primary, width: "100%", marginTop: 8, background: "#64748b" }}
       >
         ← Kursga qaytish
+      </button>
+    </div>
+  );
+}
+
+// ─────────────── Materiallar (M5) ───────────────
+function fmtSize(bytes: number): string {
+  if (bytes <= 0) return "";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function fileIcon(type: string): string {
+  return type === "pdf" ? "📄" : type === "audio" ? "🎧" : type === "video" ? "🎬" : "📎";
+}
+
+function MaterialList({
+  user,
+  materials,
+  onOpen,
+  onBack,
+}: {
+  user: UserDto | null;
+  materials: MaterialModuleListItem[];
+  onOpen: (id: string) => void;
+  onBack: () => void;
+}) {
+  return (
+    <div style={page}>
+      <div style={{ marginBottom: 16 }}>
+        <h2 style={{ margin: 0 }}>📁 Materiallar</h2>
+        <p style={{ margin: 0, opacity: 0.6, fontSize: 13 }}>{user?.fullName}</p>
+      </div>
+      {materials.length === 0 && <p style={{ opacity: 0.6 }}>Hozircha material yo'q</p>}
+      {materials.map((m) => (
+        <button key={m.id} onClick={() => onOpen(m.id)} style={card}>
+          <b>
+            {m.hasAccess ? "" : "🔒 "}
+            {m.name}
+          </b>
+          {m.description && <span style={{ opacity: 0.7, fontSize: 13 }}>{m.description}</span>}
+          <span style={{ opacity: 0.6, fontSize: 12 }}>
+            {m.topicsCount} mavzu · {m.filesCount} fayl · {m.isDemo ? "demo" : m.tier}
+          </span>
+        </button>
+      ))}
+      <button onClick={onBack} style={{ ...primary, marginTop: 16, background: "#64748b" }}>
+        ← Ortga
+      </button>
+    </div>
+  );
+}
+
+function MaterialDetailView({
+  module,
+  onOpenTopic,
+  onBack,
+}: {
+  module: MaterialModuleDetail;
+  onOpenTopic: (id: string) => void;
+  onBack: () => void;
+}) {
+  return (
+    <div style={page}>
+      <h2 style={{ margin: 0 }}>{module.name}</h2>
+      {module.description && <p style={{ opacity: 0.7, margin: "6px 0" }}>{module.description}</p>}
+      {!module.hasAccess && (
+        <p style={{ color: "#b45309", fontSize: 13, margin: "6px 0 0" }}>
+          🔒 Bu material premium — kirish uchun obuna kerak.
+        </p>
+      )}
+      <h3 style={{ margin: "16px 0 8px" }}>Mavzular</h3>
+      {module.topics.length === 0 && <p style={{ opacity: 0.6 }}>Hozircha mavzu yo'q</p>}
+      {module.topics.map((tp) => (
+        <button key={tp.id} onClick={() => onOpenTopic(tp.id)} style={card}>
+          <b>
+            {tp.order}. {tp.name}
+          </b>
+          <span style={{ opacity: 0.6, fontSize: 12 }}>{tp.filesCount} fayl</span>
+        </button>
+      ))}
+      <button onClick={onBack} style={{ ...primary, marginTop: 16, background: "#64748b" }}>
+        ← Materiallar
+      </button>
+    </div>
+  );
+}
+
+function MaterialTopicView({
+  topic,
+  onBack,
+}: {
+  topic: MaterialTopicDetail;
+  onBack: (moduleId: string) => void;
+}) {
+  const [active, setActive] = useState<MaterialFileRef | null>(null);
+
+  async function openFile(f: MaterialFileRef) {
+    // downloadUrl signed (nisbiy) URL — viewer uchun to'liq URL'ga aylantiramiz.
+    // Agar mavjud bo'lmasa (server bermagan), yangi signed URL so'raymiz.
+    let signed = f.downloadUrl;
+    if (!signed) {
+      const dl = await getFileDownload(f.id);
+      signed = dl.url;
+    }
+    setActive({ ...f, downloadUrl: fileStreamUrl(signed) });
+  }
+
+  return (
+    <div style={page}>
+      <h2 style={{ margin: 0 }}>{topic.name}</h2>
+      {!topic.hasAccess && (
+        <p style={{ color: "#b45309", fontSize: 13, margin: "6px 0 0" }}>
+          🔒 Bu material premium — kirish uchun obuna kerak.
+        </p>
+      )}
+      <h3 style={{ margin: "16px 0 8px" }}>Fayllar</h3>
+      {topic.files.length === 0 && <p style={{ opacity: 0.6 }}>Hozircha fayl yo'q</p>}
+      {topic.files.map((f) => (
+        <button
+          key={f.id}
+          onClick={() => topic.hasAccess && void openFile(f)}
+          disabled={!topic.hasAccess}
+          style={{ ...card, opacity: topic.hasAccess ? 1 : 0.5 }}
+        >
+          <b>
+            {fileIcon(f.type)} {f.name}
+          </b>
+          <span style={{ opacity: 0.6, fontSize: 12 }}>
+            {f.type}
+            {fmtSize(f.sizeBytes) ? ` · ${fmtSize(f.sizeBytes)}` : ""}
+          </span>
+        </button>
+      ))}
+
+      {active && active.downloadUrl && (
+        <div style={{ marginTop: 16 }}>
+          <h3 style={{ margin: "0 0 8px" }}>{active.name}</h3>
+          {active.type === "audio" && <audio controls src={active.downloadUrl} style={{ width: "100%" }} />}
+          {active.type === "video" && (
+            <video controls src={active.downloadUrl} style={{ width: "100%", borderRadius: 8 }} />
+          )}
+          {active.type === "pdf" && (
+            <>
+              <iframe
+                title={active.name}
+                src={active.downloadUrl}
+                style={{ width: "100%", height: 420, border: "1px solid #e2e8f0", borderRadius: 8 }}
+              />
+              <a
+                href={active.downloadUrl}
+                target="_blank"
+                rel="noreferrer"
+                style={{ display: "inline-block", marginTop: 8, color: "#2563eb" }}
+              >
+                Yangi oynada ochish ↗
+              </a>
+            </>
+          )}
+          {active.type !== "audio" && active.type !== "video" && active.type !== "pdf" && (
+            <a href={active.downloadUrl} target="_blank" rel="noreferrer" style={{ color: "#2563eb" }}>
+              Yuklab olish ↗
+            </a>
+          )}
+        </div>
+      )}
+
+      <button
+        onClick={() => onBack(topic.moduleId)}
+        style={{ ...primary, width: "100%", marginTop: 16, background: "#64748b" }}
+      >
+        ← Mavzular
       </button>
     </div>
   );

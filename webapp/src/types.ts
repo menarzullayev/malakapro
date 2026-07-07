@@ -264,3 +264,63 @@ export interface DuelResult {
   user2: { id: string | null; fullName: string };
   winner: "user1" | "user2" | "draw";
 }
+
+// ─────────────── Materiallar (M5) ───────────────
+export interface MaterialModuleListItem {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  tier: string;
+  isPremium: boolean;
+  isDemo: boolean;
+  topicsCount: number;
+  filesCount: number;
+  hasAccess: boolean;
+}
+
+export interface MaterialTopicRef {
+  id: string;
+  name: string;
+  order: number;
+  filesCount: number;
+}
+
+export interface MaterialModuleDetail {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  tier: string;
+  isPremium: boolean;
+  isDemo: boolean;
+  hasAccess: boolean;
+  topicsCount: number;
+  topics: MaterialTopicRef[];
+}
+
+export interface MaterialFileRef {
+  id: string;
+  name: string;
+  type: string; // pdf | audio | video
+  sizeBytes: number;
+  order: number;
+  downloadUrl: string | null;
+}
+
+export interface MaterialTopicDetail {
+  id: string;
+  moduleId: string;
+  name: string;
+  order: number;
+  hasAccess: boolean;
+  files: MaterialFileRef[];
+}
+
+export interface FileDownload {
+  fileId: string;
+  type: string;
+  sizeBytes: number;
+  url: string;
+  expiresIn: number;
+}

@@ -29,6 +29,9 @@ build/
 *.log
 tmp/
 
+# Uploaded materials (M5 StorageProvider — never commit) [ADR-0027]
+api/storage/
+
 # OS / IDE
 .DS_Store
 .idea/

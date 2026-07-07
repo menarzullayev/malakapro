@@ -500,3 +500,92 @@ model Duel {
 
   @@map("duels")
 }
+
+// ─────────────── Materiallar (M5) ───────────────
+// Modul → Mavzu → Fayl (pdf/audio/video). Fayllar StorageProvider orqali saqlanadi;
+// yuklab olish signed URL (tier/demo gate serverда) [docs/05-domain-model, ADR-0027].
+model MaterialModule {
+  id           String                       @id @default(uuid())
+  category     String                       // kindergarten | school
+  order        Int                          @default(0)
+  tier         String                       @default("free")
+  isPremium    Boolean                      @default(false) @map("is_premium")
+  isDemo       Boolean                      @default(false) @map("is_demo")
+  isActive     Boolean                      @default(true) @map("is_active")
+  isDeleted    Boolean                      @default(false) @map("is_deleted")
+  createdAt    DateTime                     @default(now()) @map("created_at")
+  updatedAt    DateTime                     @updatedAt @map("updated_at")
+  deletedAt    DateTime?                    @map("deleted_at")
+  translations MaterialModuleTranslation[]
+  topics       MaterialTopic[]
+
+  @@map("material_modules")
+}
+
+model MaterialModuleTranslation {
+  id          String         @id @default(uuid())
+  moduleId    String         @map("module_id")
+  lang        String
+  name        String
+  description String?
+  module      MaterialModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@unique([moduleId, lang])
+  @@map("material_module_translations")
+}
+
+model MaterialTopic {
+  id           String                     @id @default(uuid())
+  moduleId     String                     @map("module_id")
+  order        Int                        @default(0)
+  isActive     Boolean                    @default(true) @map("is_active")
+  isDeleted    Boolean                    @default(false) @map("is_deleted")
+  createdAt    DateTime                   @default(now()) @map("created_at")
+  updatedAt    DateTime                   @updatedAt @map("updated_at")
+  deletedAt    DateTime?                  @map("deleted_at")
+  module       MaterialModule             @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  translations MaterialTopicTranslation[]
+  files        MaterialFile[]
+
+  @@map("material_topics")
+}
+
+model MaterialTopicTranslation {
+  id      String        @id @default(uuid())
+  topicId String        @map("topic_id")
+  lang    String
+  name    String
+  topic   MaterialTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@unique([topicId, lang])
+  @@map("material_topic_translations")
+}
+
+model MaterialFile {
+  id           String                    @id @default(uuid())
+  topicId      String                    @map("topic_id")
+  type         String                    // pdf | audio | video
+  storageKey   String                    @map("storage_key")
+  sizeBytes    Int                       @default(0) @map("size_bytes")
+  mimeType     String?                   @map("mime_type")
+  order        Int                       @default(0)
+  isDeleted    Boolean                   @default(false) @map("is_deleted")
+  createdAt    DateTime                  @default(now()) @map("created_at")
+  updatedAt    DateTime                  @updatedAt @map("updated_at")
+  deletedAt    DateTime?                 @map("deleted_at")
+  topic        MaterialTopic             @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  translations MaterialFileTranslation[]
+
+  @@map("material_files")
+}
+
+model MaterialFileTranslation {
+  id     String       @id @default(uuid())
+  fileId String       @map("file_id")
+  lang   String
+  name   String
+  file   MaterialFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@unique([fileId, lang])
+  @@map("material_file_translations")
+}
