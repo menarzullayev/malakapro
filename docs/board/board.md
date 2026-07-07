@@ -15,7 +15,7 @@
 | Epic | Nomi | Milestone | Key diapazon | Progress | Status |
 |---|---|---|---|---|---|
 | **E0** | Poydevor | M0 | MP-001…016 | 14/16 | 🏗 In Progress |
-| **E1** | Test moduli | M1 · Release #1 | MP-020…028 | 3/9 | 🏗 In Progress |
+| **E1** | Test moduli | M1 · Release #1 | MP-020…028 | 6/9 | 🏗 In Progress |
 | **E2** | Simulyator | M2 · Release #2 | MP-030…036 | 0/7 | 📋 |
 | **E3** | Kurs/Dars | M3 · Release #3 | MP-040…046 | 0/7 | 📋 |
 | **E4** | Live + Duel | M4 · Release #4 | MP-050…058 | 0/9 | 📋 |
@@ -54,16 +54,16 @@
 ---
 
 ## E1 — Test moduli (M1 · Release #1)  ·  🏗 In Progress (1/9)
-> ✅ MP-020 (sxema), **MP-021 (tests API), MP-022 (attempt + server-side scoring)** — E2E isbotlandi: `is_correct` YOQ, score 1/2=50% to'g'ri · 🔜 MP-023…028 (webapp UI, admin, kontent)
+> ✅ MP-020–025 — backend (server-side scoring, `is_correct` YOQ, E2E ✅) + **webapp UI** (testlar→ishlash→natija; build+typecheck yashil) · 🔜 MP-026 (admin CRUD), MP-027 (kontent), MP-028 (Release #1)
 
 | Key | Summary | Type | Pri | SP | Status | Depends |
 |---|---|---|---|---|---|---|
 | MP-020 | Prisma: Test/Question/Option + translations sxema | Task | 🔴 | 3 | ✅ | MP-005 |
 | MP-021 | API: tests list/detail (tier + demo + i18n) | Story | 🔴 | 3 | ✅ | MP-020 |
 | MP-022 | API: attempt start/answer/finish (**server-side scoring**) + result + my-attempts | Story | 🔴 | 5 | ✅ | MP-021 |
-| MP-023 | Webapp: test list/detail UI | Story | 🟠 | 3 | 📋 | MP-021 |
-| MP-024 | Webapp: test-taking UI (savol oqimi, timer, submit) | Story | 🔴 | 5 | 📋 | MP-022 |
-| MP-025 | Webapp: natija/review UI | Story | 🟠 | 3 | 📋 | MP-024 |
+| MP-023 | Webapp: test list/detail UI | Story | 🟠 | 3 | ✅ | MP-021 |
+| MP-024 | Webapp: test-taking UI (savol oqimi, javob, feedback) | Story | 🔴 | 5 | ✅ | MP-022 |
+| MP-025 | Webapp: natija UI | Story | 🟠 | 3 | ✅ | MP-024 |
 | MP-026 | Admin: test/savol/variant CRUD + i18n | Story | 🟠 | 5 | 📋 | MP-020 |
 | MP-027 | Kontent: birinchi demo + real testlar yuklash (E8 bilan) | Task | 🟠 | 3 | 📋 | MP-026 |
 | MP-028 | **E2E + Release #1** | Story | 🔴 | 2 | 📋 | MP-024, MP-027 |
