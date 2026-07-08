@@ -152,7 +152,14 @@ export function AdminForm({
           if (x && alive) setF((p) => ({ ...p, name: x.name, desc: x.description, cat: x.category, tier: x.isDemo ? "demo" : x.tier }));
         } else if (entity === "live") {
           const x = (await getLiveTests(lang)).find((r) => r.id === id);
-          if (x && alive) setF((p) => ({ ...p, name: x.name, tier: x.isPremium ? "premium" : "free", ball: String(x.basePoints || "") }));
+          if (x && alive)
+            setF((p) => ({
+              ...p,
+              name: x.name,
+              tier: x.isPremium ? "premium" : "free",
+              ball: String(x.basePoints || ""),
+              livetime: x.perQuestionSeconds ? String(x.perQuestionSeconds) : "",
+            }));
         } else if (entity === "collections") {
           const [rows, detail] = await Promise.all([
             adminListCollections(),
@@ -267,11 +274,13 @@ export function AdminForm({
           });
         }
       } else if (entity === "live") {
+        const perQ = f.livetime?.trim() ? Number(f.livetime) : null;
         if (editing) {
           await adminUpdateLiveTest(id!, {
             tier: f.tier,
             isPremium: f.tier === "premium",
             basePoints: Number(f.ball) || undefined,
+            perQuestionSeconds: perQ,
             isActive: f.pub,
           });
         } else {
@@ -279,6 +288,7 @@ export function AdminForm({
             tier: f.tier || "free",
             isPremium: f.tier === "premium",
             basePoints: Number(f.ball) || 100,
+            perQuestionSeconds: perQ ?? undefined,
             translations: [{ lang: "uz", name: f.name!.trim() }],
             questionIds: [],
           });
@@ -492,6 +502,10 @@ export function AdminForm({
               <div style={{ marginBottom: 13 }}>
                 <div style={label}>{t(lang, "admin_f_ball")}</div>
                 <input value={f.ball || ""} onChange={(e) => num("ball", e.target.value)} inputMode="numeric" style={field} />
+              </div>
+              <div style={{ marginBottom: 13 }}>
+                <div style={label}>{t(lang, "admin_f_perq")}</div>
+                <input value={f.livetime || ""} onChange={(e) => num("livetime", e.target.value)} inputMode="numeric" style={field} />
               </div>
             </>
           )}

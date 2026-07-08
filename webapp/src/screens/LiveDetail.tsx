@@ -40,7 +40,7 @@ export function LiveDetail({
   const [busy, setBusy] = useState(false);
   const [board, setBoard] = useState<Leaderboard | null>(null);
 
-  const st = liveStatus(test.scheduledTime, test.timeLimitMinutes, now);
+  const st = liveStatus(test.scheduledTime, test.timeLimitMinutes, now, test.sessionStatus);
   const isDone = st === "done";
   const isLive = st === "live";
   const isSoon = st === "soon";

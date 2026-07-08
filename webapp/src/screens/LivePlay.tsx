@@ -47,7 +47,7 @@ export function LivePlay({
   const [feedback, setFeedback] = useState<boolean | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [score, setScore] = useState(join.score);
-  const [gain, setGain] = useState<{ delta: number; correct: boolean } | null>(null);
+  const [gain, setGain] = useState<{ delta: number; correct: boolean; timedOut: boolean } | null>(null);
   const [board, setBoard] = useState<Leaderboard | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -72,7 +72,7 @@ export function LivePlay({
       const delta = +(r.score - scoreRef.current).toFixed(1);
       scoreRef.current = r.score;
       setScore(r.score);
-      setGain({ delta, correct: r.isCorrect });
+      setGain({ delta, correct: r.isCorrect, timedOut: !!r.timedOut });
       haptic(r.isCorrect ? "success" : "error");
     };
     socket.on("leaderboard_update", onLeaderboard);
@@ -85,14 +85,17 @@ export function LivePlay({
   }, [test.id]);
 
   // Vizual taymer — har savolда qayta boshlanadi, javobдан keyin muzlaydi (behavior'ga ta'sir yo'q).
+  // [FIX-3b] question_view — server perQuestionSeconds bo'lsa shu yerdan deadline hisoblaydi (additive).
   useEffect(() => {
     qStartRef.current = Date.now();
     setElapsed(0);
+    if (q) socketRef.current.emit("question_view", { sessionId: join.sessionId });
     const id = setInterval(() => {
       if (feedbackRef.current !== null) return;
       setElapsed(Math.min(WINDOW, Date.now() - qStartRef.current));
     }, 100);
     return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i]);
 
   function pick(optId: string) {
@@ -388,6 +391,11 @@ export function LivePlay({
                   {gain.correct ? "✅ " : "❌ "}
                   {gain.delta > 0 ? "+" : ""}
                   {gain.delta} {t(lang, "points_word")}
+                  {gain.timedOut && (
+                    <div style={{ fontSize: 12, fontWeight: 700, color: "var(--muted)", marginTop: 4 }}>
+                      {t(lang, "live_timed_out")}
+                    </div>
+                  )}
                 </div>
               )}
               <button

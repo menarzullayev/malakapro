@@ -99,6 +99,24 @@ export class LiveGateway implements OnGatewayConnection {
     }
   }
 
+  /**
+   * Client savolni ko'rsata boshlaganda chaqiradi — server shu paytdan
+   * `perQuestionSeconds` deadline'ini hisoblaydi (ixtiyoriy, additive —
+   * chaqirilmasa eski xatti-harakat: deadline yo'q).
+   */
+  @SubscribeMessage("question_view")
+  async onQuestionView(
+    @ConnectedSocket() client: AuthedSocket,
+    @MessageBody() body: { sessionId: string },
+  ) {
+    try {
+      const userId = this.userId(client);
+      await this.live.markQuestionView(userId, body.sessionId);
+    } catch {
+      /* jimgina o'tkazib yuboriladi — deadline ixtiyoriy funksiya */
+    }
+  }
+
   @SubscribeMessage("answer")
   async onAnswer(
     @ConnectedSocket() client: AuthedSocket,

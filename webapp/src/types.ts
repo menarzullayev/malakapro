@@ -216,6 +216,9 @@ export interface LiveTestListItem {
   tier: string;
   isPremium: boolean;
   questionCount: number;
+  perQuestionSeconds: number | null;
+  sessionStatus: string | null; // real server holati: scheduled|active|finished|null
+  participantCount: number; // real (LiveParticipant sonidan)
 }
 
 export interface LiveQuestionOption {
@@ -237,9 +240,12 @@ export interface LiveTestDetail {
   description: string;
   scheduledTime: string | null;
   timeLimitMinutes: number;
+  perQuestionSeconds: number | null;
   basePoints: number;
   tier: string;
   isPremium: boolean;
+  sessionStatus: string | null;
+  participantCount: number;
   questions: LiveQuestion[];
 }
 
@@ -257,6 +263,7 @@ export interface LiveAnswerResult {
   score: number;
   questionId?: string; // [FIX-6] javob korrelatsiyasi — eskirgan natijani rad etish
   duplicate?: boolean; // [FIX-6] takroriy javob (server idempotent)
+  timedOut?: boolean; // per-savol deadline o'tgan (to'g'ri bo'lsa ham ball berilmagan)
 }
 
 export interface LeaderboardRow {
@@ -578,6 +585,7 @@ export interface AdminCreateLiveTestDto {
   scheduledTime?: string;
   questionIds?: string[];
   timeLimitMinutes?: number;
+  perQuestionSeconds?: number;
   basePoints?: number;
   tier?: string;
   isPremium?: boolean;
@@ -587,6 +595,7 @@ export interface AdminUpdateLiveTestDto {
   scheduledTime?: string | null;
   questionIds?: string[];
   timeLimitMinutes?: number;
+  perQuestionSeconds?: number | null;
   basePoints?: number;
   tier?: string;
   isPremium?: boolean;

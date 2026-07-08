@@ -25,24 +25,43 @@ function parseIds(raw: string | null | undefined): string[] {
 export class LiveService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Faol/rejalashtirilgan jonli testlar ro'yxati (i18n). */
+  /** Eng dolzarb sessiya (active > scheduled > finished, eng yangisi) + ishtirokchilar soni. */
+  private async sessionInfo(liveTestId: string): Promise<{ status: string | null; participantCount: number }> {
+    const session = await this.prisma.liveSession.findFirst({
+      where: { liveTestId, status: { in: ["scheduled", "active", "finished"] } },
+      orderBy: { createdAt: "desc" },
+    });
+    if (!session) return { status: null, participantCount: 0 };
+    const participantCount = await this.prisma.liveParticipant.count({ where: { sessionId: session.id } });
+    return { status: session.status, participantCount };
+  }
+
+  /** Faol/rejalashtirilgan jonli testlar ro'yxati (i18n) — real sessiya holati + ishtirokchi soni. */
   async list(lang: string) {
     const tests = await this.prisma.liveTest.findMany({
       where: { isDeleted: false, isActive: true },
       include: { translations: true },
       orderBy: [{ scheduledTime: "asc" }, { createdAt: "desc" }],
     });
-    return tests.map((t) => ({
-      id: t.id,
-      name: tr(t.translations, lang)?.name ?? "",
-      description: tr(t.translations, lang)?.description ?? "",
-      scheduledTime: t.scheduledTime,
-      timeLimitMinutes: t.timeLimitMinutes,
-      basePoints: t.basePoints,
-      tier: t.tier,
-      isPremium: t.isPremium,
-      questionCount: parseIds(t.questionIds).length,
-    }));
+    return Promise.all(
+      tests.map(async (t) => {
+        const info = await this.sessionInfo(t.id);
+        return {
+          id: t.id,
+          name: tr(t.translations, lang)?.name ?? "",
+          description: tr(t.translations, lang)?.description ?? "",
+          scheduledTime: t.scheduledTime,
+          timeLimitMinutes: t.timeLimitMinutes,
+          basePoints: t.basePoints,
+          tier: t.tier,
+          isPremium: t.isPremium,
+          questionCount: parseIds(t.questionIds).length,
+          perQuestionSeconds: t.perQuestionSeconds,
+          sessionStatus: info.status,
+          participantCount: info.participantCount,
+        };
+      }),
+    );
   }
 
   /** Jonli test detali — SAVOL VARIANTLARIDA is_correct YO'Q (server-only). */
@@ -54,6 +73,7 @@ export class LiveService {
     if (!test) throw new NotFoundException("Jonli test topilmadi");
     const questionIds = parseIds(test.questionIds);
     const questions = await this.loadQuestions(questionIds, lang);
+    const info = await this.sessionInfo(test.id);
     return {
       id: test.id,
       name: tr(test.translations, lang)?.name ?? "",
@@ -63,6 +83,9 @@ export class LiveService {
       basePoints: test.basePoints,
       tier: test.tier,
       isPremium: test.isPremium,
+      perQuestionSeconds: test.perQuestionSeconds,
+      sessionStatus: info.status,
+      participantCount: info.participantCount,
       questions,
     };
   }
@@ -133,8 +156,26 @@ export class LiveService {
   }
 
   /**
+   * Savolni ko'rsatishни server-tomonda belgilaydi — `perQuestionSeconds`
+   * bo'lsa shu vaqtdan boshlab deadline hisoblanadi (answer()да tekshiriladi).
+   * Ixtiyoriy (client chaqirmasa ham eski xatti-harakat saqlanadi).
+   */
+  async markQuestionView(userId: string, sessionId: string): Promise<void> {
+    const participant = await this.prisma.liveParticipant.findUnique({
+      where: { sessionId_userId: { sessionId, userId } },
+    });
+    if (!participant) return;
+    await this.prisma.liveParticipant.update({
+      where: { id: participant.id },
+      data: { questionStartedAt: new Date() },
+    });
+  }
+
+  /**
    * Javobni server-side baholaydi (M1 Option.isCorrect asosida) va ishtirokchi
    * ballini yangilaydi. is_correct javob YUBORILGANDAN KEYIN oshkor — adolatli.
+   * `perQuestionSeconds` sozlangan bo'lsa — muddat o'tган javobga ball berilmaydi
+   * (to'g'ri/xato haqiqati saqlanadi, faqat ball nolga teng — halol timeout).
    */
   async answer(userId: string, sessionId: string, questionId: string, optionId: string) {
     const session = await this.prisma.liveSession.findUnique({
@@ -158,13 +199,23 @@ export class LiveService {
     });
     if (!option) throw new BadRequestException("Variant topilmadi");
 
-    const nextScore = addScore(participant.score, option.isCorrect, session.liveTest.basePoints);
+    const perQ = session.liveTest.perQuestionSeconds;
+    const timedOut =
+      !!perQ &&
+      !!participant.questionStartedAt &&
+      Date.now() - participant.questionStartedAt.getTime() > perQ * 1000;
+
+    const nextScore = timedOut
+      ? participant.score
+      : addScore(participant.score, option.isCorrect, session.liveTest.basePoints);
     await this.prisma.liveParticipant.update({
       where: { id: participant.id },
-      data: { score: nextScore },
+      data: { score: nextScore, questionStartedAt: null },
     });
 
-    return { isCorrect: option.isCorrect, score: nextScore }; // submit'DAN KEYIN oshkor
+    // isCorrect — HAQIQIY fakt (to'g'ri/xato tanlov); timedOut — ball berilmagani
+    // (muddat o'tgani) alohida bayroq — foydalanuvchini chalg'itmaslik uchun ikkalasi ham oshkor.
+    return { isCorrect: option.isCorrect, score: nextScore, timedOut };
   }
 
   /** Ishtirokchini tugatilgan deb belgilaydi. */

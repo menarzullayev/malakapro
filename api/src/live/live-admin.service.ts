@@ -5,6 +5,7 @@ interface CreateLiveTestDto {
   scheduledTime?: string;
   questionIds?: string[];
   timeLimitMinutes?: number;
+  perQuestionSeconds?: number;
   basePoints?: number;
   tier?: string;
   isPremium?: boolean;
@@ -15,6 +16,7 @@ interface UpdateLiveTestDto {
   scheduledTime?: string | null;
   questionIds?: string[];
   timeLimitMinutes?: number;
+  perQuestionSeconds?: number | null;
   basePoints?: number;
   tier?: string;
   isPremium?: boolean;
@@ -31,6 +33,7 @@ export class LiveAdminService {
         scheduledTime: dto.scheduledTime ? new Date(dto.scheduledTime) : null,
         questionIds: JSON.stringify(dto.questionIds ?? []),
         timeLimitMinutes: dto.timeLimitMinutes ?? 0,
+        perQuestionSeconds: dto.perQuestionSeconds ?? null,
         basePoints: dto.basePoints ?? 100,
         tier: dto.tier ?? "free",
         isPremium: dto.isPremium ?? false,
@@ -81,6 +84,7 @@ export class LiveAdminService {
               : new Date(dto.scheduledTime),
         questionIds: dto.questionIds === undefined ? undefined : JSON.stringify(dto.questionIds),
         timeLimitMinutes: dto.timeLimitMinutes ?? undefined,
+        perQuestionSeconds: dto.perQuestionSeconds === undefined ? undefined : dto.perQuestionSeconds,
         basePoints: dto.basePoints ?? undefined,
         tier: dto.tier ?? undefined,
         isPremium: dto.isPremium ?? undefined,

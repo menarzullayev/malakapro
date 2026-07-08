@@ -22,7 +22,19 @@ type LiveStatus = "soon" | "live" | "done";
 
 const MEDALS = ["#f59e0b", "#94a3b8", "#d97706"];
 
-export function liveStatus(scheduledTime: string | null, timeLimitMinutes: number, nowMs: number): LiveStatus {
+/**
+ * Status — REAL server `sessionStatus` bo'lsa shu ustuvor (active→live,
+ * finished→done); sessiya hali yo'q (null) bo'lsa vaqtga asoslanib taxmin
+ * qilinadi (soon/live/done) — faqat "hali sessiya ochilmagan" holat uchun.
+ */
+export function liveStatus(
+  scheduledTime: string | null,
+  timeLimitMinutes: number,
+  nowMs: number,
+  sessionStatus?: string | null,
+): LiveStatus {
+  if (sessionStatus === "active") return "live";
+  if (sessionStatus === "finished") return "done";
   if (!scheduledTime) return "live";
   const start = new Date(scheduledTime).getTime();
   if (Number.isNaN(start)) return "live";
@@ -72,11 +84,11 @@ export function LiveList({
     return () => clearInterval(id);
   }, []);
 
-  // Yakunlangan testlar uchun reyting lazy yuklanadi (top-3 + ishtirokchi soni).
+  // Yakunlangan testlar uchun reyting lazy yuklanadi (top-3; ishtirokchi soni real lt.participantCount'дан).
   useEffect(() => {
     let alive = true;
     const done = liveTests.filter(
-      (lt) => liveStatus(lt.scheduledTime, lt.timeLimitMinutes, Date.now()) === "done" && !boards[lt.id],
+      (lt) => liveStatus(lt.scheduledTime, lt.timeLimitMinutes, Date.now(), lt.sessionStatus) === "done" && !boards[lt.id],
     );
     done.forEach((lt) => {
       getLiveLeaderboard(lt.id)
@@ -167,11 +179,11 @@ export function LiveList({
       )}
 
       {liveTests.map((lt) => {
-        const st = liveStatus(lt.scheduledTime, lt.timeLimitMinutes, now);
+        const st = liveStatus(lt.scheduledTime, lt.timeLimitMinutes, now, lt.sessionStatus);
         const meta = statusMeta[st];
         const board = boards[lt.id];
         const top3 = st === "done" && board ? board.leaderboard.slice(0, 3) : [];
-        const participants = board ? board.leaderboard.length : null;
+        const participants = lt.participantCount; // REAL — LiveParticipant sonidan (server)
         const clock = fmtClock(lt.scheduledTime);
         const start = lt.scheduledTime ? new Date(lt.scheduledTime).getTime() : 0;
         const cta =
