@@ -20,9 +20,6 @@ import {
   startDuel,
   startSimulator,
   submitAnswer,
-  getReferral,
-  getLeaderboard,
-  getUserStats,
   getAdminAnalytics,
   getAdminPaymentRequests,
   reviewAdminPaymentRequest,
@@ -49,9 +46,6 @@ import type {
   SimulatorStart,
   TestListItem,
   CertificateItem,
-  ReferralInfo,
-  ProfileStats,
-  UserLeaderboard,
   AdminAnalytics,
   AdminPaymentRequest,
 } from "./types";
@@ -88,6 +82,9 @@ import { Payment } from "./screens/Payment";
 import { Certificates } from "./screens/Certificates";
 import { CertificateView } from "./screens/CertificateView";
 import { Verify } from "./screens/Verify";
+import { Natijalar } from "./screens/Natijalar";
+import { Reyting } from "./screens/Reyting";
+import { Profile } from "./screens/Profile";
 
 const LANG_KEY = "malakapro_lang";
 
@@ -119,7 +116,8 @@ type Screen =
   | { name: "duel-result"; result: DuelResult }
   | { name: "premium" }
   | { name: "payment"; tier: string }
-  | { name: "leaderboard" }
+  | { name: "natijalar" }
+  | { name: "reyting" }
   | { name: "certificates" }
   | { name: "certificate-view"; cert: CertificateItem }
   | { name: "verify"; code?: string }
@@ -229,22 +227,27 @@ function AppInner() {
   const [liveTests, setLiveTests] = useState<LiveTestListItem[]>([]);
   const [screen, setScreen] = useState<Screen>({ name: "list" });
   const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [density, setDensity] = useState<"comfortable" | "compact">("comfortable");
   const [fullscreen, setFullscreen] = useState(false);
 
   // [Spec] Tema/zichlikni root data-atributiga o'rnatamiz (styles.css CSS var'lari shu orqali).
   useEffect(() => {
     const root = document.documentElement;
-    let initial: "light" | "dark" = "light";
+    let initTheme: "light" | "dark" = "light";
+    let initDensity: "comfortable" | "compact" = "comfortable";
     try {
-      const saved = localStorage.getItem("mp_theme");
-      if (saved === "dark" || saved === "light") initial = saved;
-      else if (root.dataset.theme === "dark") initial = "dark";
+      const savedT = localStorage.getItem("mp_theme");
+      if (savedT === "dark" || savedT === "light") initTheme = savedT;
+      else if (root.dataset.theme === "dark") initTheme = "dark";
+      const savedD = localStorage.getItem("mp_density");
+      if (savedD === "compact" || savedD === "comfortable") initDensity = savedD;
     } catch {
       /* localStorage yo'q */
     }
-    setTheme(initial);
-    root.dataset.theme = initial;
-    root.dataset.density = "comfortable";
+    setTheme(initTheme);
+    setDensity(initDensity);
+    root.dataset.theme = initTheme;
+    root.dataset.density = initDensity;
   }, []);
 
   function toggleTheme() {
@@ -257,6 +260,19 @@ function AppInner() {
         /* localStorage yo'q */
       }
       return nextTheme;
+    });
+  }
+
+  function toggleDensity() {
+    setDensity((prev) => {
+      const next = prev === "compact" ? "comfortable" : "compact";
+      document.documentElement.dataset.density = next;
+      try {
+        localStorage.setItem("mp_density", next);
+      } catch {
+        /* localStorage yo'q */
+      }
+      return next;
     });
   }
 
@@ -394,6 +410,9 @@ function AppInner() {
       case "verify":
         setScreen({ name: "certificates" });
         break;
+      case "reyting":
+        setScreen({ name: "natijalar" });
+        break;
       default:
         setScreen({ name: "list" });
     }
@@ -452,8 +471,10 @@ function AppInner() {
         return { immersive: false, brand: true, back: false, tab: "materials", title: t(lang, "materials_title") };
       case "live-list":
         return { immersive: false, brand: true, back: false, tab: "live", title: t(lang, "live_title") };
-      case "leaderboard":
-        return { immersive: false, brand: true, back: false, tab: "natijalar", title: t(lang, "nav_leaderboard") };
+      case "natijalar":
+        return { immersive: false, brand: true, back: false, tab: "natijalar", title: t(lang, "results_title") };
+      case "reyting":
+        return { immersive: false, brand: false, back: true, tab: "natijalar", title: t(lang, "nav_leaderboard") };
       case "certificates":
         return { immersive: false, brand: false, back: true, tab: "profile", title: t(lang, "certificates_title") };
       case "certificate-view":
@@ -490,7 +511,7 @@ function AppInner() {
         setScreen({ name: "live-list" });
         break;
       case "natijalar":
-        setScreen({ name: "leaderboard" });
+        setScreen({ name: "natijalar" });
         break;
       case "profile":
         setScreen({ name: "profile" });
@@ -752,8 +773,11 @@ function AppInner() {
   if (screen.name === "payment") {
     return <Payment lang={lang} tier={screen.tier} />;
   }
-  if (screen.name === "leaderboard") {
-    return <LeaderboardScreen lang={lang} onBack={() => setScreen({ name: "list" })} />;
+  if (screen.name === "natijalar") {
+    return <Natijalar lang={lang} user={user} />;
+  }
+  if (screen.name === "reyting") {
+    return <Reyting lang={lang} user={user} />;
   }
   if (screen.name === "certificates") {
     return (
@@ -779,11 +803,17 @@ function AppInner() {
   }
   if (screen.name === "profile") {
     return (
-      <ProfileScreen
+      <Profile
         lang={lang}
         user={user}
         onChangeLang={changeLang}
-        onBack={() => setScreen({ name: "list" })}
+        onGoCertificates={() => setScreen({ name: "certificates" })}
+        onGoPremium={() => setScreen({ name: "premium" })}
+        onGoAdmin={() => isAdmin(user) && setScreen({ name: "admin" })}
+        theme={theme}
+        density={density}
+        onToggleTheme={toggleTheme}
+        onToggleDensity={toggleDensity}
       />
     );
   }
@@ -812,7 +842,7 @@ function AppInner() {
       onGoMaterials={() => setScreen({ name: "material-list" })}
       onGoLive={() => setScreen({ name: "live-list" })}
       onGoDuel={() => setScreen({ name: "duel-intro" })}
-      onGoReyting={() => setScreen({ name: "leaderboard" })}
+      onGoReyting={() => setScreen({ name: "reyting" })}
       onGoPremium={() => setScreen({ name: "premium" })}
     />
   );
@@ -1184,161 +1214,6 @@ function AdminScreen({ lang, onBack }: { lang: Lang; onBack: () => void }) {
       )}
 
       <BackButton lang={lang} onClick={onBack} />
-    </div>
-  );
-}
-
-function LeaderboardScreen({ lang, onBack }: { lang: Lang; onBack: () => void }) {
-  const [period, setPeriod] = useState<"week" | "all">("all");
-  const [board, setBoard] = useState<UserLeaderboard | null>(null);
-
-  useEffect(() => {
-    void (async () => setBoard(await getLeaderboard(period)))();
-  }, [period]);
-
-  return (
-    <div style={page}>
-      <h2 style={{ margin: 0 }}>🏆 {t(lang, "nav_leaderboard")}</h2>
-      <div style={{ display: "flex", gap: 8, margin: "12px 0" }}>
-        <button
-          onClick={() => setPeriod("week")}
-          style={btn(period === "week" ? colors.gold : colors.muted, { flex: 1 })}
-        >
-          {t(lang, "period_week")}
-        </button>
-        <button
-          onClick={() => setPeriod("all")}
-          style={btn(period === "all" ? colors.gold : colors.muted, { flex: 1 })}
-        >
-          {t(lang, "period_all")}
-        </button>
-      </div>
-      {!board || board.leaderboard.length === 0 ? (
-        <p style={{ opacity: 0.6 }}>{t(lang, "leaderboard_empty")}</p>
-      ) : (
-        board.leaderboard.map((r) => (
-          <div
-            key={r.userId}
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              padding: "8px 12px",
-              borderRadius: 8,
-              background: r.rank === 1 ? "#fef3c7" : r.rank <= 3 ? "#fef9c3" : colors.surfaceAlt,
-              marginBottom: 4,
-              fontSize: 14,
-            }}
-          >
-            <span>
-              {r.rank === 1 ? "🥇" : r.rank === 2 ? "🥈" : r.rank === 3 ? "🥉" : `${r.rank}.`}{" "}
-              {r.fullName ?? r.userId.slice(0, 6)}
-            </span>
-            <b>{r.totalScore}</b>
-          </div>
-        ))
-      )}
-      <BackButton lang={lang} onClick={onBack} />
-    </div>
-  );
-}
-
-function ProfileScreen({
-  lang,
-  user,
-  onChangeLang,
-  onBack,
-}: {
-  lang: Lang;
-  user: UserDto | null;
-  onChangeLang: (l: Lang) => void;
-  onBack: () => void;
-}) {
-  const [stats, setStats] = useState<ProfileStats | null>(null);
-  const [ref, setRef] = useState<ReferralInfo | null>(null);
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    void (async () => {
-      const [s, r] = await Promise.all([getUserStats(), getReferral()]);
-      setStats(s);
-      setRef(r);
-    })();
-  }, []);
-
-  function copyLink() {
-    if (!ref) return;
-    void navigator.clipboard?.writeText(ref.link).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    });
-  }
-
-  return (
-    <div style={page}>
-      <h2 style={{ margin: 0 }}>👤 {t(lang, "profile_title")}</h2>
-      <p style={{ opacity: 0.6, fontSize: 13, margin: "4px 0 12px" }}>
-        {user?.fullName} {user?.isPremium ? `· 💎 ${t(lang, "premium")}` : ""}
-      </p>
-
-      <div style={{ ...card, cursor: "default", flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-        <b>🌐 {t(lang, "language")}</b>
-        <LangSwitcher lang={lang} onChange={onChangeLang} />
-      </div>
-
-      {stats && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "12px 0 16px" }}>
-          <StatBox label={t(lang, "stat_tests")} value={stats.testsCompleted} />
-          <StatBox label={t(lang, "stat_avg")} value={`${stats.avgPercent}%`} />
-          <StatBox label={t(lang, "stat_best")} value={`${stats.bestPercent}%`} />
-          <StatBox label={t(lang, "stat_simulators")} value={stats.simulatorsCompleted} />
-          <StatBox label={t(lang, "stat_lessons")} value={stats.lessonsCompleted} />
-          <StatBox label={t(lang, "stat_certificates")} value={stats.certificates} />
-        </div>
-      )}
-
-      {ref && (
-        <div style={{ ...card, cursor: "default" }}>
-          <b>🎁 {t(lang, "referral_title")}</b>
-          <span style={{ fontSize: 13, opacity: 0.7 }}>
-            {ref.count} {t(lang, "referral_invited")} · {ref.rewardDays} {t(lang, "referral_days")}
-          </span>
-          <div
-            style={{
-              marginTop: 6,
-              fontSize: 12,
-              wordBreak: "break-all",
-              padding: "6px 8px",
-              background: colors.surfaceAlt,
-              borderRadius: 8,
-            }}
-          >
-            {ref.link}
-          </div>
-          <button onClick={copyLink} style={btn(colors.purple, { marginTop: 8 })}>
-            {copied ? `✅ ${t(lang, "copied")}` : t(lang, "copy_link")}
-          </button>
-        </div>
-      )}
-
-      <BackButton lang={lang} onClick={onBack} />
-    </div>
-  );
-}
-
-function StatBox({ label, value }: { label: string; value: number | string }) {
-  return (
-    <div
-      style={{
-        flex: "1 1 30%",
-        minWidth: 90,
-        padding: "10px 8px",
-        borderRadius: 12,
-        background: colors.surfaceAlt,
-        textAlign: "center",
-      }}
-    >
-      <div style={{ fontSize: 22, fontWeight: 700 }}>{value}</div>
-      <div style={{ fontSize: 12, opacity: 0.6 }}>{label}</div>
     </div>
   );
 }
