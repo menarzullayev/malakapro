@@ -88,6 +88,9 @@ import { Lesson } from "./screens/Lesson";
 import { Materials } from "./screens/Materials";
 import { MaterialTopic } from "./screens/MaterialTopic";
 import { FileViewer } from "./screens/FileViewer";
+import { LiveList } from "./screens/LiveList";
+import { LiveDetail } from "./screens/LiveDetail";
+import { LivePlay } from "./screens/LivePlay";
 
 const LANG_KEY = "malakapro_lang";
 
@@ -110,6 +113,7 @@ type Screen =
   | { name: "material-topic"; topic: MaterialTopicDetail }
   | { name: "file-viewer"; file: MaterialFileRef; topic: MaterialTopicDetail }
   | { name: "live-list" }
+  | { name: "live-detail"; test: LiveTestDetail }
   | { name: "live-play"; test: LiveTestDetail; join: LiveJoinResult }
   | { name: "duel-play"; start: DuelStart }
   | { name: "duel-result"; result: DuelResult }
@@ -363,6 +367,7 @@ function AppInner() {
       case "file-viewer":
         setScreen({ name: "material-topic", topic: screen.topic });
         break;
+      case "live-detail":
       case "live-play":
       case "duel-play":
       case "duel-result":
@@ -634,14 +639,27 @@ function AppInner() {
         lang={lang}
         user={user}
         liveTests={liveTests}
-        onBack={() => setScreen({ name: "list" })}
         onJoin={async (id) => {
-          const [test, join] = await Promise.all([getLiveTest(id, lang), joinLiveTest(id)]);
-          setScreen({ name: "live-play", test, join });
+          // Yangi oqim: straight-join emas — avval live-detail (oraliq qadam).
+          const test = await getLiveTest(id, lang);
+          setScreen({ name: "live-detail", test });
         }}
         onDuel={async () => {
           const start = await startDuel(lang);
           setScreen({ name: "duel-play", start });
+        }}
+      />
+    );
+  }
+  if (screen.name === "live-detail") {
+    return (
+      <LiveDetail
+        lang={lang}
+        test={screen.test}
+        onBack={() => setScreen({ name: "live-list" })}
+        onJoin={async () => {
+          const join = await joinLiveTest(screen.test.id);
+          setScreen({ name: "live-play", test: screen.test, join });
         }}
       />
     );
@@ -934,203 +952,6 @@ function MaterialDetailView({
 }
 
 // ─────────────── Live + Duel (M4) ───────────────
-function LiveList({
-  lang,
-  user,
-  liveTests,
-  onJoin,
-  onDuel,
-  onBack,
-}: {
-  lang: Lang;
-  user: UserDto | null;
-  liveTests: LiveTestListItem[];
-  onJoin: (id: string) => void;
-  onDuel: () => void;
-  onBack: () => void;
-}) {
-  const [busy, setBusy] = useState(false);
-  return (
-    <div style={page}>
-      <div style={{ marginBottom: 16 }}>
-        <h2 style={{ margin: 0 }}>⚡ {t(lang, "live_title")}</h2>
-        <p style={{ margin: 0, opacity: 0.6, fontSize: 13 }}>{user?.fullName}</p>
-      </div>
-      <button
-        onClick={async () => {
-          if (busy) return;
-          setBusy(true);
-          try {
-            await onDuel();
-          } finally {
-            setBusy(false);
-          }
-        }}
-        disabled={busy}
-        style={btn(colors.purple, { width: "100%", marginBottom: 16 })}
-      >
-        ⚔️ {t(lang, "duel_with_bot")}
-      </button>
-      <h3 style={{ margin: "0 0 8px" }}>{t(lang, "live_tests_title")}</h3>
-      {liveTests.length === 0 && <p style={{ opacity: 0.6 }}>{t(lang, "no_live_tests")}</p>}
-      {liveTests.map((lt) => (
-        <button key={lt.id} onClick={() => onJoin(lt.id)} style={{ ...card, borderLeft: `4px solid ${colors.live}` }}>
-          <b>{lt.name}</b>
-          {lt.description && <span style={{ opacity: 0.7, fontSize: 13 }}>{lt.description}</span>}
-          <span style={{ opacity: 0.6, fontSize: 12 }}>
-            {lt.questionCount} {t(lang, "questions_count")} · {lt.basePoints} {t(lang, "points_word")} ·{" "}
-            {lt.isPremium ? t(lang, "premium").toLowerCase() : lt.tier}
-          </span>
-        </button>
-      ))}
-      <BackButton lang={lang} onClick={onBack} />
-    </div>
-  );
-}
-
-function LeaderboardInline({ lang, board }: { lang: Lang; board: Leaderboard | null }) {
-  if (!board || board.leaderboard.length === 0) {
-    return <p style={{ opacity: 0.6, fontSize: 13 }}>{t(lang, "leaderboard_empty")}</p>;
-  }
-  return (
-    <div style={{ margin: "8px 0 16px" }}>
-      {board.leaderboard.slice(0, 10).map((r) => (
-        <div
-          key={r.userId}
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            padding: "6px 10px",
-            borderRadius: 8,
-            background: r.rank === 1 ? "#fef3c7" : colors.surfaceAlt,
-            marginBottom: 4,
-            fontSize: 14,
-          }}
-        >
-          <span>
-            {r.rank}. {r.fullName ?? r.userId.slice(0, 6)} {r.isCompleted ? "✅" : ""}
-          </span>
-          <b>{r.score}</b>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function LivePlay({
-  lang,
-  test,
-  join,
-  onBack,
-}: {
-  lang: Lang;
-  test: LiveTestDetail;
-  join: LiveJoinResult;
-  onBack: () => void;
-}) {
-  const [i, setI] = useState(0);
-  const [feedback, setFeedback] = useState<boolean | null>(null);
-  const [score, setScore] = useState(join.score);
-  const [board, setBoard] = useState<Leaderboard | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
-  const q = test.questions[i];
-  const socketRef = useRef(getSocket());
-  const qIdRef = useRef<string | undefined>(q?.id);
-  qIdRef.current = q?.id; // [FIX-6] joriy savol id — natija korrelatsiyasi uchun
-
-  useEffect(() => {
-    const socket = socketRef.current;
-    const onLeaderboard = (b: Leaderboard) => setBoard(b);
-    const onAnswerResult = (r: LiveAnswerResult) => {
-      // [FIX-6] boshqa (eskirgan) savolning natijasini rad etamiz
-      if (r.questionId && qIdRef.current && r.questionId !== qIdRef.current) return;
-      setBusy(false);
-      setFeedback(r.isCorrect);
-      setScore(r.score);
-      haptic(r.isCorrect ? "success" : "error");
-    };
-    socket.on("leaderboard_update", onLeaderboard);
-    socket.on("answer_result", onAnswerResult);
-    socket.emit("join_session", { liveTestId: test.id });
-    return () => {
-      socket.off("leaderboard_update", onLeaderboard);
-      socket.off("answer_result", onAnswerResult);
-    };
-  }, [test.id]);
-
-  function pick(optId: string) {
-    if (busy || feedback !== null || !q) return;
-    setBusy(true); // [FIX-6] natija kelguncha bloklangan (300ms timer emas)
-    socketRef.current.emit("answer", {
-      sessionId: join.sessionId,
-      questionId: q.id,
-      optionId: optId,
-    });
-    // Xavfsizlik: natija yo'qolsa 6s dan keyin qayta urinishga ruxsat.
-    setTimeout(() => setBusy(false), 6000);
-  }
-
-  function next() {
-    setFeedback(null);
-    if (i + 1 < test.questions.length) {
-      setI(i + 1);
-    } else {
-      socketRef.current.emit("complete", { sessionId: join.sessionId });
-      setDone(true);
-    }
-  }
-
-  if (done) {
-    return (
-      <div style={page}>
-        <h2 style={{ margin: 0 }}>⚡ {test.name}</h2>
-        <p style={{ fontSize: 32, fontWeight: 700, margin: "12px 0" }}>
-          {score} {t(lang, "points_word")}
-        </p>
-        <h3 style={{ margin: "8px 0" }}>{t(lang, "leaderboard_word")}</h3>
-        <LeaderboardInline lang={lang} board={board} />
-        <BackButton lang={lang} onClick={onBack} />
-      </div>
-    );
-  }
-
-  if (!q) {
-    return (
-      <div style={page}>
-        <p style={{ opacity: 0.6 }}>{t(lang, "no_question")}</p>
-        <BackButton lang={lang} onClick={onBack} />
-      </div>
-    );
-  }
-
-  return (
-    <div style={page}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <p style={{ opacity: 0.6, margin: 0 }}>
-          {i + 1} / {test.questions.length}
-        </p>
-        <b style={{ color: colors.live }}>⚡ {score}</b>
-      </div>
-      <LeaderboardInline lang={lang} board={board} />
-      <h3 style={{ marginTop: 4 }}>{q.content}</h3>
-      {q.options.map((o) => (
-        <button key={o.id} onClick={() => pick(o.id)} disabled={busy || feedback !== null} style={card}>
-          {o.text}
-        </button>
-      ))}
-      {feedback !== null && (
-        <div style={{ marginTop: 14 }}>
-          <p style={{ fontWeight: 600 }}>{feedback ? `✅ ${t(lang, "correct")}` : `❌ ${t(lang, "wrong")}`}</p>
-          <button onClick={next} style={primary}>
-            {i + 1 < test.questions.length ? t(lang, "next") : t(lang, "finish")}
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
-
 function DuelPlay({
   lang,
   start,
