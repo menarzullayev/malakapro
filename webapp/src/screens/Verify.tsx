@@ -2,19 +2,30 @@ import { useEffect, useState } from "react";
 import { Icon } from "../icons";
 import { t } from "../i18n";
 import type { Lang } from "../i18n";
-import { qrStyle, seedFrom } from "../theme";
 import { verifyCertificate } from "../api";
 
 /**
  * Sertifikat tekshiruvi (public) — .dc.html spec `vals_verify` + `isVerify`
- * template (1787-1816) 1:1. QR (qrStyle) + kod → spinner (mpSpin) → yashil
+ * template (1787-1816) 1:1. QR + kod → spinner (mpSpin) → yashil
  * "haqiqiy" karta (egasi/nom/sana) yoki qizil "topilmadi" holati.
  *
  * verifyCertificate auth talab qilmaydi. Kod router'дан (start_param yoki
  * sertifikat kartasi) keladi; kod bo'lmasa qidiruv maydoni ko'rsatiladi.
+ *
+ * INTEGRITY: QR faqat serverdan REAL kelganda (res.qrDataUrl, real
+ * skanerlanadigan — certificates.service.ts qrDataUrl()) ko'rsatiladi;
+ * aks holda halol neytral joy-egasi (soxta QR-ko'rinishli naqsh EMAS).
  */
 
-type Res = { valid: boolean; code: string; title?: string; holder?: string; score?: number | null; issuedAt?: string };
+type Res = {
+  valid: boolean;
+  code: string;
+  title?: string;
+  holder?: string;
+  score?: number | null;
+  issuedAt?: string;
+  qrDataUrl?: string | null;
+};
 
 function fmtDate(iso?: string): string {
   if (!iso) return "—";
@@ -56,7 +67,29 @@ export function Verify({ lang, code }: { lang: Lang; code?: string }) {
     <div style={{ maxWidth: 640, margin: "0 auto", padding: "18px 16px 88px" }}>
       {/* QR + KOD */}
       <div style={{ textAlign: "center" }}>
-        <div style={{ ...qrStyle(132, seedFrom(active || "malakapro")), margin: "0 auto" }} />
+        {res?.valid && res.qrDataUrl ? (
+          <img
+            src={res.qrDataUrl}
+            alt="QR"
+            width={132}
+            height={132}
+            style={{ display: "block", margin: "0 auto", borderRadius: 10 }}
+          />
+        ) : (
+          <div
+            style={{
+              width: 132,
+              height: 132,
+              margin: "0 auto",
+              borderRadius: 10,
+              background: "var(--surface-2)",
+              display: "grid",
+              placeItems: "center",
+            }}
+          >
+            <Icon name="shield" color="var(--faint)" size={40} />
+          </div>
+        )}
         <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 12 }}>{t(lang, "cert_no")}</div>
         <div style={{ fontSize: 15, fontWeight: 800, letterSpacing: 1, color: "var(--cert)" }}>{active || "—"}</div>
       </div>

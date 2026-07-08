@@ -173,6 +173,7 @@ export class CertificatesService {
       holder: cert.user.fullName,
       score: attempt?.percentage ?? null,
       issuedAt: cert.issuedAt,
+      qrDataUrl: await this.qrDataUrl(cert.code),
     };
   }
 
