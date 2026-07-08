@@ -2,15 +2,28 @@ import { useEffect, useState } from "react";
 import { Icon } from "../icons";
 import { t, type Lang } from "../i18n";
 import { softColor } from "../theme";
-import { getTests, getSimulators, getCourses, getMaterials, getLiveTests } from "../api";
+import {
+  getTests,
+  getSimulators,
+  getCourses,
+  getMaterials,
+  getLiveTests,
+  adminDeleteTest,
+  adminDeleteSimulator,
+  adminDeleteCourse,
+  adminDeleteMaterialModule,
+  adminDeleteLiveTest,
+} from "../api";
 import { ADMIN_META, tierLabel, tierCol, type AdminEntity } from "./Admin";
 
 /**
- * Admin — kontent ro'yxati. Spec `vals_admin_list` + template (2181-2216) 1:1.
- * REAL kontent ko'rsatiladi (getTests/getSimulators/getCourses/getMaterials/getLiveTests)
- * spec qatorlar uslubida. `users` uchun backend ro'yxat endpoint'i yo'q — halol
- * "not-yet-wired" holati. Publish/o'chirish amallari backend endpoint bo'lmagani
- * uchun "backend kerak" toast bilan gate qilingan. Edit → admin-form; Yangi → admin-form.
+ * Admin — kontent ro'yxati.
+ * REAL kontent ko'rsatiladi (getTests/getSimulators/getCourses/getMaterials/getLiveTests).
+ * O'chirish REAL backend DELETE endpoint'lariga ulangan (admin/*, materials/live-admin).
+ * Publish/active holati list endpoint'larida qaytmaydi — shu bois soxta "E'lon"
+ * belgisi OLIB TASHLANDI (holatni bilib bo'lmaydi → yolg'on ko'rsatilmaydi).
+ * `users` uchun backend ro'yxat endpoint'i yo'q — halol "hali ulanmagan" holati.
+ * Edit → admin-form; Yangi → admin-form.
  */
 
 interface Row {
@@ -70,9 +83,27 @@ export function AdminList({
     };
   }, [entity, lang]);
 
-  function gated() {
-    setToast(t(lang, "admin_gate_notice"));
-    setTimeout(() => setToast(""), 2200);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  async function deleteRow(rowId: string) {
+    if (busyId) return;
+    if (typeof window !== "undefined" && !window.confirm(t(lang, "admin_delete_confirm"))) return;
+    setBusyId(rowId);
+    try {
+      if (entity === "tests") await adminDeleteTest(rowId);
+      else if (entity === "sims") await adminDeleteSimulator(rowId);
+      else if (entity === "courses") await adminDeleteCourse(rowId);
+      else if (entity === "materials") await adminDeleteMaterialModule(rowId);
+      else if (entity === "live") await adminDeleteLiveTest(rowId);
+      else return; // users — DELETE endpoint yo'q
+      setRows((rs) => (rs || []).filter((r) => r.id !== rowId));
+      setToast(t(lang, "admin_deleted"));
+      setTimeout(() => setToast(""), 2000);
+    } catch {
+      /* xato toast api.ts orqali chiqadi */
+    } finally {
+      setBusyId(null);
+    }
   }
 
   const q = query.trim().toLowerCase();
@@ -141,18 +172,15 @@ export function AdminList({
               <span style={{ flex: "none", fontSize: 10, fontWeight: 800, padding: "3px 8px", borderRadius: 999, background: softColor(tierCol(r.tier), 0.14), color: tierCol(r.tier) }}>{tierLabel(r.tier)}</span>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 7, marginTop: 11 }}>
-              <button
-                onClick={gated}
-                style={{ display: "inline-flex", alignItems: "center", gap: 5, border: "none", borderRadius: 9, padding: "7px 10px", cursor: "pointer", fontFamily: "inherit", fontSize: 11, fontWeight: 750, background: softColor("#22c55e", 0.13), color: "#16a34a" }}
-              >
-                <Icon name="eye" color="#16a34a" size={13} />
-                {t(lang, "admin_published")}
-              </button>
               <div style={{ flex: 1 }} />
               <button onClick={() => onEdit(r.id)} style={{ width: 34, height: 34, border: "1px solid var(--border)", borderRadius: 9, background: "var(--surface-2)", display: "grid", placeItems: "center", cursor: "pointer" }}>
                 <Icon name="pencil" color="var(--muted)" size={16} />
               </button>
-              <button onClick={gated} style={{ width: 34, height: 34, border: `1px solid ${softColor(m.color, 0.12)}`, borderRadius: 9, background: "var(--surface-2)", display: "grid", placeItems: "center", cursor: "pointer" }}>
+              <button
+                onClick={() => void deleteRow(r.id)}
+                disabled={busyId === r.id}
+                style={{ width: 34, height: 34, border: `1px solid ${softColor(m.color, 0.12)}`, borderRadius: 9, background: "var(--surface-2)", display: "grid", placeItems: "center", cursor: busyId === r.id ? "default" : "pointer", opacity: busyId === r.id ? 0.5 : 1 }}
+              >
                 <Icon name="trash" color="#ef4444" size={16} />
               </button>
             </div>

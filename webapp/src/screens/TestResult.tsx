@@ -38,7 +38,6 @@ export function TestResult({
   const color = pass ? "#10b981" : "#ef4444";
   const wrong = Math.max(0, result.total - result.score);
   const canCert = pass && pct >= 80;
-  const xp = result.score * 10; // derivativ — backend XP qaytarmaydi
 
   const confetti = useMemo(
     () =>
@@ -182,35 +181,9 @@ export function TestResult({
           ))}
         </div>
 
-        {/* Mukofot */}
-        <div
-          style={{
-            textAlign: "left",
-            fontSize: 11,
-            fontWeight: 800,
-            letterSpacing: ".04em",
-            color: "var(--faint)",
-            margin: "16px 2px 7px",
-          }}
-        >
-          {t(lang, "reward_hdr")}
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 9, margin: "0 0 4px" }}>
-          <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 15, padding: "12px 6px", boxShadow: "var(--shadow)" }}>
-            <div style={{ fontSize: 18, fontWeight: 800, color: "var(--sim)" }}>+{xp}</div>
-            <div style={{ fontSize: 10.5, color: "var(--muted)" }}>{t(lang, "xp_word")}</div>
-          </div>
-          <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 15, padding: "12px 6px", boxShadow: "var(--shadow)" }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 5, fontSize: 18, fontWeight: 800, color: "#b45309" }}>
-              <Icon name="flame" color="#b45309" size={16} />+1
-            </div>
-            <div style={{ fontSize: 10.5, color: "var(--muted)" }}>{t(lang, "streak_word")}</div>
-          </div>
-          <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 15, padding: "12px 6px", boxShadow: "var(--shadow)" }}>
-            <div style={{ fontSize: 18, fontWeight: 800, color: "var(--gold)" }}>▲1</div>
-            <div style={{ fontSize: 10.5, color: "var(--muted)" }}>{t(lang, "rank_up")}</div>
-          </div>
-        </div>
+        {/* Mukofot bloki (XP/seriya/rank) olib tashlandi — server FinishResult'да
+            bu qiymatlar YO'Q (faqat score/total/percentage/status). Soxta mukofot
+            ko'rsatmaymiz (INTEGRITY). */}
 
         {/* Sertifikat CTA */}
         {canCert && (

@@ -2,26 +2,29 @@ import { useState } from "react";
 import { Icon } from "../icons";
 import { t, type Lang } from "../i18n";
 import { softColor } from "../theme";
+import { getDraftQuestions, setDraftQuestions, type DraftQuestion } from "./adminDraft";
 
 /**
- * Admin — savol quruvchi. Spec `vals_admin_questions` + template (2295-2335) 1:1.
- * Vizual builder: savol matni, variantlar (2..6), to'g'ri javobni belgilash,
- * qo'shish/o'chirish, izoh. Holat lokal (UI) — backend content-CRUD endpoint'i
- * yo'q, shu bois "Tayyor" faqat formaga qaytaradi, saqlash form darajasida gate.
+ * Admin — savol quruvchi. Vizual builder: savol matni, variantlar (2..6),
+ * to'g'ri javobni belgilash, qo'shish/o'chirish, izoh.
+ * Savollar adminDraft store orqali AdminForm bilan bo'lishiladi va TEST bilan birga
+ * REAL saqlanadi (POST /admin/tests `questions`). "Tayyor" → qoralamani saqlab formaga
+ * qaytaradi (ma'lumot yo'qolmaydi). Alohida savol CRUD endpoint'i yo'q — shu bois
+ * savollar faqat test yaratish paytida saqlanadi (halol cheklov).
  */
 
-interface Q {
-  text: string;
-  opts: string[];
-  correct: number;
-  exp: string;
-}
+type Q = DraftQuestion;
 
 const LETTERS = "ABCDEF";
 
 export function AdminQuestions({ lang, onDone }: { lang: Lang; onDone: () => void }) {
-  const [qs, setQs] = useState<Q[]>([]);
+  const [qs, setQs] = useState<Q[]>(() => getDraftQuestions().map((q) => ({ ...q, opts: [...q.opts] })));
   const [open, setOpen] = useState<number | null>(null);
+
+  function done() {
+    setDraftQuestions(qs);
+    onDone();
+  }
 
   const mut = (fn: (list: Q[]) => Q[]) => setQs((p) => fn(p.map((q) => ({ ...q, opts: [...q.opts] }))));
 
@@ -55,10 +58,10 @@ export function AdminQuestions({ lang, onDone }: { lang: Lang; onDone: () => voi
         </div>
       </div>
 
-      {/* not-yet-wired notice */}
-      <div style={{ display: "flex", alignItems: "flex-start", gap: 9, background: softColor("#f59e0b", 0.12), border: `1px solid ${softColor("#f59e0b", 0.3)}`, borderRadius: 13, padding: "12px 13px", marginBottom: 14 }}>
-        <Icon name="alert" color="#f59e0b" size={17} />
-        <span style={{ fontSize: 12, color: "var(--text)", lineHeight: 1.4 }}>{t(lang, "admin_q_gap")}</span>
+      {/* info: savollar test bilan birga saqlanadi (alohida endpoint yo'q) */}
+      <div style={{ display: "flex", alignItems: "flex-start", gap: 9, background: softColor("#2AABEE", 0.1), border: `1px solid ${softColor("#2AABEE", 0.28)}`, borderRadius: 13, padding: "12px 13px", marginBottom: 14 }}>
+        <Icon name="checkCircle" color="#2AABEE" size={17} />
+        <span style={{ fontSize: 12, color: "var(--text)", lineHeight: 1.4 }}>{t(lang, "admin_q_saved_with_test")}</span>
       </div>
 
       {qs.length === 0 && (
@@ -134,7 +137,7 @@ export function AdminQuestions({ lang, onDone }: { lang: Lang; onDone: () => voi
         <Icon name="plus" color="var(--brand)" size={18} />
         {t(lang, "admin_q_add")}
       </button>
-      <button onClick={onDone} style={{ width: "100%", border: "none", borderRadius: 14, background: "var(--brand)", color: "#fff", fontWeight: 800, fontSize: 15, padding: 14, cursor: "pointer", boxShadow: "0 8px 22px rgba(42,171,238,.28)", fontFamily: "inherit" }}>
+      <button onClick={done} style={{ width: "100%", border: "none", borderRadius: 14, background: "var(--brand)", color: "#fff", fontWeight: 800, fontSize: 15, padding: 14, cursor: "pointer", boxShadow: "0 8px 22px rgba(42,171,238,.28)", fontFamily: "inherit" }}>
         {t(lang, "admin_q_done")}
       </button>
     </div>

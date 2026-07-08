@@ -230,27 +230,41 @@ export function Admin({
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 9 }}>
         {ADMIN_ENTITIES.map((e) => {
           const m = ADMIN_META[e];
-          return (
-            <button
-              key={e}
-              onClick={() => onOpenList(e)}
-              style={{
-                textAlign: "left",
-                border: "1px solid var(--border)",
-                borderRadius: 16,
-                background: "var(--surface)",
-                padding: 13,
-                cursor: "pointer",
-                boxShadow: "var(--shadow)",
-                position: "relative",
-                fontFamily: "inherit",
-              }}
-            >
+          // Foydalanuvchilar: boshqaruv ro'yxati endpoint'i YO'Q — real sonni ko'rsatamiz,
+          // lekin ishlaydigan boshqaruv havolasidek taqdim etmaymiz (bosilmaydigan plitka).
+          const isUsers = e === "users";
+          const common = {
+            textAlign: "left" as const,
+            border: "1px solid var(--border)",
+            borderRadius: 16,
+            background: "var(--surface)",
+            padding: 13,
+            boxShadow: "var(--shadow)",
+            position: "relative" as const,
+            fontFamily: "inherit",
+          };
+          const inner = (
+            <>
               <span style={{ width: 38, height: 38, borderRadius: 11, background: m.color, display: "grid", placeItems: "center", boxShadow: `0 6px 14px ${softColor(m.color, 0.3)}` }}>
                 <Icon name={m.icon} color="#fff" size={20} />
               </span>
               <div style={{ fontSize: 22, fontWeight: 850, color: "var(--text)", marginTop: 11, lineHeight: 1 }}>{fmt(counts[e] ?? 0)}</div>
               <div style={{ fontSize: 12.5, color: "var(--muted)", fontWeight: 650, marginTop: 3 }}>{t(lang, m.labelKey)}</div>
+              {isUsers && (
+                <div style={{ fontSize: 10, color: "var(--faint)", fontWeight: 600, marginTop: 3 }}>{t(lang, "admin_users_nolist")}</div>
+              )}
+            </>
+          );
+          if (isUsers) {
+            return (
+              <div key={e} style={{ ...common, cursor: "default" }}>
+                {inner}
+              </div>
+            );
+          }
+          return (
+            <button key={e} onClick={() => onOpenList(e)} style={{ ...common, cursor: "pointer" }}>
+              {inner}
             </button>
           );
         })}

@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { t } from "../i18n";
 import type { Lang } from "../i18n";
 import type { DuelResult as DuelResultData } from "../types";
-import { pickFoe } from "./DuelSearch";
+import { botOpponent, type DuelOpponent } from "./DuelSearch";
 
 /**
  * Duel natijasi — .dc.html spec `vals_duel_result` / `isDuelResult` (1575-1601, 4101-4113)
@@ -10,8 +10,8 @@ import { pickFoe } from "./DuelSearch";
  * mpPop), ikki tomon ball (siz — server score1, raqib — server score2), g'alabada
  * konfetti (mpConf) + kat'iy CTA.
  *
- * Ball va natija (winner) SERVER'дан (finishDuel → DuelResult). Raqib shaxsi
- * pickFoe(duelId) bilan search/play bilan bir xil ko'rinadi.
+ * Ball, natija (winner) VA raqib shaxsi SERVER'дан (finishDuel → DuelResult):
+ * vsBot bo'lsa halol "bot" raqib, aks holda server user2.fullName — soxta shaxs YO'Q.
  */
 
 const fill: CSSProperties = {
@@ -37,7 +37,14 @@ export function DuelResult({
 }) {
   const won = result.winner === "user1";
   const draw = result.winner === "draw";
-  const foe = pickFoe(result.duelId);
+  // Raqib SERVER'дан: vsBot → halol bot; aks holda user2.fullName (soxta shaxs yo'q).
+  const foe: DuelOpponent = result.vsBot
+    ? botOpponent(lang)
+    : {
+        name: result.user2?.fullName || t(lang, "duel_bot_name"),
+        ini: (result.user2?.fullName?.trim()?.[0] ?? "?").toUpperCase(),
+        av: "#6366f1",
+      };
 
   const verdict = draw ? "🤝" : won ? "🏆" : "😔";
   const title = draw ? t(lang, "duel_draw") : won ? t(lang, "duel_win") : t(lang, "duel_lose");

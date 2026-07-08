@@ -85,6 +85,7 @@ import { Admin, type AdminEntity } from "./screens/Admin";
 import { AdminList } from "./screens/AdminList";
 import { AdminForm } from "./screens/AdminForm";
 import { AdminQuestions } from "./screens/AdminQuestions";
+import { resetDraftQuestions } from "./screens/adminDraft";
 import { AdminPayments } from "./screens/AdminPayments";
 
 const LANG_KEY = "malakapro_lang";
@@ -886,7 +887,10 @@ function AppInner() {
       <AdminList
         lang={lang}
         entity={screen.entity}
-        onNew={() => setScreen({ name: "admin-form", entity: screen.entity })}
+        onNew={() => {
+          resetDraftQuestions(); // yangi test uchun savol qoralamasini tozalash
+          setScreen({ name: "admin-form", entity: screen.entity });
+        }}
         onEdit={(id) => setScreen({ name: "admin-form", entity: screen.entity, id })}
       />
     );

@@ -4,7 +4,6 @@ import { getUserStats, getReferral, claimReferral, getLeaderboard } from "../api
 import type { ProfileStats, ReferralInfo } from "../types";
 import { t, LANGS, type Lang } from "../i18n";
 import { Icon } from "../icons";
-import { ProgressRing } from "../ui";
 
 /**
  * Profile — spec `vals_profile` (1986-2110) 1:1: identity (avatar/initials + name/role + ID),
@@ -23,11 +22,6 @@ function roleLabel(lang: Lang, role?: string): string {
   if (role === "admin") return t(lang, "role_admin");
   if (role === "superadmin") return t(lang, "role_superadmin");
   return t(lang, "role_user");
-}
-/** Real stats → gamifikatsiya darajasi (deterministik XP). */
-function levelFrom(st: ProfileStats): { level: number; pct: number } {
-  const xp = st.testsCompleted * 10 + st.simulatorsCompleted * 15 + st.lessonsCompleted * 8 + st.certificates * 50 + st.bestPercent;
-  return { level: Math.floor(xp / 200) + 1, pct: Math.round(((xp % 200) / 200) * 100) };
 }
 
 const cardBase: CSSProperties = {
@@ -161,10 +155,6 @@ export function Profile({
   }
 
   const isAdmin = user?.role === "admin" || user?.role === "superadmin";
-  const lvl = stats ? levelFrom(stats) : { level: 1, pct: 0 };
-  const daysWon = ref ? Math.floor(ref.count / 2) : 0;
-  const toNext = ref ? (ref.count % 2 === 0 ? 2 : 1) : 2;
-  const nextPct = ref ? (ref.count % 2 === 0 ? 4 : 52) : 4;
 
   const rowLink: CSSProperties = {
     width: "100%", display: "flex", alignItems: "center", gap: 12, padding: 14, border: "none",
@@ -213,24 +203,19 @@ export function Profile({
         )}
       </div>
 
-      {/* level / gamification */}
-      {stats && (
-        <div style={{ ...cardBase, marginTop: 12, display: "flex", alignItems: "center", gap: 16 }}>
-          <ProgressRing percent={lvl.pct} size={78} stroke={8} accent="#f59e0b" label={`${t(lang, "level_word")} ${lvl.level}`} />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 14, fontWeight: 800 }}>{t(lang, "level_word")} {lvl.level}</div>
-            <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 2 }}>{100 - lvl.pct}% {t(lang, "to_next_level")}</div>
-            <div style={{ display: "flex", gap: 7, marginTop: 10, flexWrap: "wrap" }}>
-              {rank != null && (
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "var(--surface-2)", borderRadius: 999, padding: "5px 11px", fontSize: 12, fontWeight: 700 }}>
-                  <Icon name="trophy" color="var(--gold)" size={13} />#{rank}
-                </span>
-              )}
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "var(--surface-2)", borderRadius: 999, padding: "5px 11px", fontSize: 12, fontWeight: 700 }}>
-                <Icon name="cap" color="var(--brand)" size={13} />{stats.certificates}
-              </span>
-            </div>
-          </div>
+      {/* yutuqlar — REAL: reyting o'rni + sertifikatlar soni (soxta daraja/XP formula YO'Q) */}
+      {stats && (rank != null || stats.certificates > 0) && (
+        <div style={{ ...cardBase, marginTop: 12, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          {rank != null && (
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 5, background: "var(--surface-2)", borderRadius: 999, padding: "7px 13px", fontSize: 12.5, fontWeight: 700 }}>
+              <Icon name="trophy" color="var(--gold)" size={14} />
+              {t(lang, "record_rank")}: #{rank}
+            </span>
+          )}
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 5, background: "var(--surface-2)", borderRadius: 999, padding: "7px 13px", fontSize: 12.5, fontWeight: 700 }}>
+            <Icon name="cap" color="var(--brand)" size={14} />
+            {t(lang, "stat_certificates")}: {stats.certificates}
+          </span>
         </div>
       )}
 
@@ -252,13 +237,11 @@ export function Profile({
               {copied ? t(lang, "copied") : t(lang, "copy_link")}
             </button>
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginTop: 12 }}>
+          {/* REAL referral maydonlari: taklif qilinganlar (count) + ishlab topilgan
+              kunlar (rewardDays). Soxta "keyingigacha"/progress formula YO'Q. */}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 12 }}>
             <div style={{ background: "rgba(255,255,255,.12)", borderRadius: 11, padding: "11px 6px", textAlign: "center" }}><div style={{ fontSize: 18, fontWeight: 800 }}>{ref.count}</div><div style={{ fontSize: 9, opacity: 0.85, letterSpacing: 0.4 }}>{t(lang, "referral_invited")}</div></div>
-            <div style={{ background: "rgba(255,255,255,.12)", borderRadius: 11, padding: "11px 6px", textAlign: "center" }}><div style={{ fontSize: 18, fontWeight: 800 }}>{daysWon}</div><div style={{ fontSize: 9, opacity: 0.85, letterSpacing: 0.4 }}>{t(lang, "referral_days")}</div></div>
-            <div style={{ background: "rgba(255,255,255,.12)", borderRadius: 11, padding: "11px 6px", textAlign: "center" }}><div style={{ fontSize: 18, fontWeight: 800 }}>{toNext}</div><div style={{ fontSize: 9, opacity: 0.85, letterSpacing: 0.4 }}>{t(lang, "referral_to_next")}</div></div>
-          </div>
-          <div style={{ height: 7, borderRadius: 999, background: "rgba(255,255,255,.22)", overflow: "hidden", marginTop: 12 }}>
-            <div style={{ height: "100%", width: `${nextPct}%`, background: "#fff", borderRadius: 999 }} />
+            <div style={{ background: "rgba(255,255,255,.12)", borderRadius: 11, padding: "11px 6px", textAlign: "center" }}><div style={{ fontSize: 18, fontWeight: 800 }}>{ref.rewardDays}</div><div style={{ fontSize: 9, opacity: 0.85, letterSpacing: 0.4 }}>{t(lang, "referral_days")}</div></div>
           </div>
           {/* claim */}
           <div style={{ display: "flex", gap: 8, marginTop: 14 }}>

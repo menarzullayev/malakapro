@@ -6,7 +6,7 @@ import { haptic } from "../telegram";
 import { getSocket } from "../socket";
 import { finishDuel } from "../api";
 import type { DuelStart, DuelResult } from "../types";
-import { pickFoe, type DuelFoe } from "./DuelSearch";
+import { botOpponent } from "./DuelSearch";
 
 /**
  * Duel play — .dc.html spec `vals_duel_play` / `isDuelPlay` (1529-1573, 4070-4100)
@@ -22,8 +22,8 @@ import { pickFoe, type DuelFoe } from "./DuelSearch";
  *   • haptic to'g'ri/xato
  * MENING ballim server tomonда hisoblanadi (r.score); yakuniy natija
  * finishDuel(duelId) → DuelResult (winner server tomonда). Raqibning jonli
- * ball/javobi faqat dekorativ simulyatsiya (spec animatsiyasi uchun) —
- * raqib shaxsi pickFoe(duelId) bilan search/result bilan bir xil.
+ * ball/javobi faqat dekorativ simulyatsiya (bot) — raqib halol umumiy
+ * "bot" sifatida ko'rsatiladi (soxta shaxs/shahar YO'Q).
  */
 
 const TOTAL = 5;
@@ -67,7 +67,7 @@ export function DuelPlay({
   const [rounds, setRounds] = useState<{ you: boolean; foe: boolean }[]>([]);
   const [elapsed, setElapsed] = useState(0);
 
-  const foe = useRef<DuelFoe>(pickFoe(start.duelId)).current;
+  const foe = botOpponent(lang); // halol umumiy raqib (bot) — soxta shaxs emas
   const q = start.questions[i];
 
   const socketRef = useRef(getSocket());

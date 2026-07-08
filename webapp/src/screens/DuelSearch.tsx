@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Icon } from "../icons";
 import { t } from "../i18n";
 import type { Lang } from "../i18n";
@@ -6,41 +6,25 @@ import { haptic } from "../telegram";
 import type { DuelStart } from "../types";
 
 /**
- * Duel — raqib qidirish ekrani — .dc.html spec `vals_duel_search` / `isDuelSearch`
- * (1497-1527) 1:1 restyle. Immersive full-screen.
+ * Duel — raqib qidirish ekrani. Immersive full-screen.
  *
- * Oqim: `searching` (mpPulse pulsatsiya + duel ikonka) → qisqa timer'дан keyin
- * `matched` (raqib reveal: avatar, nom, region, mpRise) → yana qisqa pauza →
- * `onReady()` (App duel-play'ga o'tadi). Backend startDuel darhol qaytadi (vsBot);
- * bu bosqich faqat spec animatsiyasi uchun (1.8s qidiruv + 1.1s reveal).
+ * Oqim: `searching` (mpPulse) → qisqa timer'дан keyin `matched` (raqib reveal) →
+ * qisqa pauza → `onReady()` (App duel-play'ga o'tadi).
  *
- * Raqib `pickFoe(start.duelId)` bilan deterministik tanlanadi — shu tufayli
- * search → play → result davomida bir xil raqib ko'rinadi (server ball/natija
- * esa haqiqiy: DuelPlay socket + finishDuel).
+ * INTEGRITY: real duel BOT bilan (backend startDuel → vsBot). Shu bois raqib
+ * SOXTA ism/shahar bilan emas, halol umumiy "bot/challenger" sifatida ko'rsatiladi.
+ * Yakuniy natija (DuelResult) esa serverning user2 (bot) ma'lumotidan.
  */
 
-export interface DuelFoe {
+export interface DuelOpponent {
   name: string;
   ini: string;
   av: string;
-  region: string;
 }
 
-/** Dekorativ raqiblar ro'yxati — spec `this.duelFoes` (3088) 1:1. */
-export const DUEL_FOES: DuelFoe[] = [
-  { name: "Dilnoza Nazarova", ini: "DN", av: "#8b5cf6", region: "Toshkent" },
-  { name: "Akmal Rustamov", ini: "AR", av: "#ef4444", region: "Samarqand" },
-  { name: "Gulnora Karimova", ini: "GK", av: "#f59e0b", region: "Farg‘ona" },
-  { name: "Javlon To‘rayev", ini: "JT", av: "#14b8a6", region: "Andijon" },
-  { name: "Sardor Aliyev", ini: "SA", av: "#6366f1", region: "Buxoro" },
-  { name: "Malika Yusupova", ini: "MY", av: "#ec4899", region: "Namangan" },
-];
-
-/** duelId'дан deterministik raqib tanlash — ekranlararo bir xil raqibni kafolatlaydi. */
-export function pickFoe(seed: string): DuelFoe {
-  let h = 0;
-  for (let k = 0; k < seed.length; k++) h = (h * 31 + seed.charCodeAt(k)) >>> 0;
-  return DUEL_FOES[h % DUEL_FOES.length];
+/** Halol umumiy raqib (bot) — soxta shaxs/shahar yo'q. */
+export function botOpponent(lang: Lang): DuelOpponent {
+  return { name: t(lang, "duel_bot_name"), ini: "🤖", av: "#8b5cf6" };
 }
 
 const fill: CSSProperties = {
@@ -55,17 +39,16 @@ const fill: CSSProperties = {
 
 export function DuelSearch({
   lang,
-  start,
   onReady,
   onCancel,
 }: {
   lang: Lang;
-  start: DuelStart;
+  start?: DuelStart;
   onReady: () => void;
   onCancel: () => void;
 }) {
   const [matched, setMatched] = useState(false);
-  const foe = useRef<DuelFoe>(pickFoe(start.duelId)).current;
+  const foe = botOpponent(lang);
 
   useEffect(() => {
     const toMatched = setTimeout(() => {
@@ -170,7 +153,6 @@ export function DuelSearch({
                     {foe.ini}
                   </div>
                   <div style={{ fontSize: 12, fontWeight: 700, marginTop: 8 }}>{foe.name}</div>
-                  <div style={{ fontSize: 10.5, color: "var(--faint)" }}>{foe.region}</div>
                 </div>
               </div>
             </>

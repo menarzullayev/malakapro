@@ -1,9 +1,21 @@
 import type { ApiEnvelope, AuthResponse, UserDto } from "@malakapro/shared";
 import type {
   AdminAnalytics,
+  AdminCreateCourseDto,
+  AdminCreateLiveTestDto,
+  AdminCreateModuleDto,
+  AdminCreateSimulatorDto,
+  AdminCreateTestDto,
+  AdminMutationResult,
   AdminPaymentRequest,
+  AdminUpdateCourseDto,
+  AdminUpdateLiveTestDto,
+  AdminUpdateModuleDto,
+  AdminUpdateSimulatorDto,
   AnswerResult,
+  AttemptHistoryItem,
   AttemptStart,
+  SimulatorAttemptHistoryItem,
   CertificateItem,
   CourseDetail,
   CourseListItem,
@@ -272,6 +284,14 @@ export function getUserStats(): Promise<ProfileStats> {
   return req<ProfileStats>("/user/stats");
 }
 
+// ─────────────── Urinishlar tarixi (backend mavjud: GET /attempts, /simulator-attempts) ───────────────
+export function getMyAttempts(): Promise<AttemptHistoryItem[]> {
+  return req<AttemptHistoryItem[]>("/attempts");
+}
+export function getMySimulatorAttempts(): Promise<SimulatorAttemptHistoryItem[]> {
+  return req<SimulatorAttemptHistoryItem[]>("/simulator-attempts");
+}
+
 // ─────────────── Admin panel (M7) ───────────────
 export function getAdminAnalytics(): Promise<AdminAnalytics> {
   return req<AdminAnalytics>("/admin/analytics");
@@ -290,6 +310,64 @@ export function reviewAdminPaymentRequest(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ status, note }),
   });
+}
+
+// ─────────────── Admin content-CRUD (backend endpoint'lari MAVJUD, faqat ulanmagan edi) ───────────────
+// Mavjud: tests(create/delete), simulators(create/update/delete), courses(create/update/delete),
+// live-tests(create/update/delete), material-modules(create/update/delete).
+// MAVJUD EMAS (fabrikatsiya qilinmaydi): foydalanuvchi CRUD, test update, alohida publish-toggle.
+const jsonPatch = (body: unknown): RequestInit => ({
+  method: "PATCH",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+const del = (): RequestInit => ({ method: "DELETE" });
+
+export function adminCreateTest(dto: AdminCreateTestDto): Promise<AdminMutationResult> {
+  return req<AdminMutationResult>("/admin/tests", jsonPost(dto));
+}
+export function adminDeleteTest(id: string): Promise<AdminMutationResult> {
+  return req<AdminMutationResult>(`/admin/tests/${id}`, del());
+}
+
+export function adminCreateSimulator(dto: AdminCreateSimulatorDto): Promise<AdminMutationResult> {
+  return req<AdminMutationResult>("/admin/simulators", jsonPost(dto));
+}
+export function adminUpdateSimulator(id: string, dto: AdminUpdateSimulatorDto): Promise<AdminMutationResult> {
+  return req<AdminMutationResult>(`/admin/simulators/${id}`, jsonPatch(dto));
+}
+export function adminDeleteSimulator(id: string): Promise<AdminMutationResult> {
+  return req<AdminMutationResult>(`/admin/simulators/${id}`, del());
+}
+
+export function adminCreateCourse(dto: AdminCreateCourseDto): Promise<AdminMutationResult> {
+  return req<AdminMutationResult>("/admin/courses", jsonPost(dto));
+}
+export function adminUpdateCourse(id: string, dto: AdminUpdateCourseDto): Promise<AdminMutationResult> {
+  return req<AdminMutationResult>(`/admin/courses/${id}`, jsonPatch(dto));
+}
+export function adminDeleteCourse(id: string): Promise<AdminMutationResult> {
+  return req<AdminMutationResult>(`/admin/courses/${id}`, del());
+}
+
+export function adminCreateMaterialModule(dto: AdminCreateModuleDto): Promise<AdminMutationResult> {
+  return req<AdminMutationResult>("/admin/material-modules", jsonPost(dto));
+}
+export function adminUpdateMaterialModule(id: string, dto: AdminUpdateModuleDto): Promise<AdminMutationResult> {
+  return req<AdminMutationResult>(`/admin/material-modules/${id}`, jsonPatch(dto));
+}
+export function adminDeleteMaterialModule(id: string): Promise<AdminMutationResult> {
+  return req<AdminMutationResult>(`/admin/material-modules/${id}`, del());
+}
+
+export function adminCreateLiveTest(dto: AdminCreateLiveTestDto): Promise<AdminMutationResult> {
+  return req<AdminMutationResult>("/admin/live-tests", jsonPost(dto));
+}
+export function adminUpdateLiveTest(id: string, dto: AdminUpdateLiveTestDto): Promise<AdminMutationResult> {
+  return req<AdminMutationResult>(`/admin/live-tests/${id}`, jsonPatch(dto));
+}
+export function adminDeleteLiveTest(id: string): Promise<AdminMutationResult> {
+  return req<AdminMutationResult>(`/admin/live-tests/${id}`, del());
 }
 
 export function apiUrl(path: string): string {

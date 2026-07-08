@@ -446,3 +446,123 @@ export interface AdminPaymentRequest {
   reviewedAt: string | null;
   reviewedBy: string | null;
 }
+
+// ─────────────── Urinishlar tarixi (attempts) ───────────────
+// GET /attempts (backend: TestsService.myAttempts)
+export interface AttemptHistoryItem {
+  attemptId: string;
+  testTitle: string;
+  score: number;
+  percentage: number;
+  status: string;
+  startedAt: string;
+  finishedAt: string | null;
+}
+// GET /simulator-attempts (backend: SimulatorService.myAttempts)
+export interface SimulatorAttemptHistoryItem {
+  attemptId: string;
+  simulatorName: string;
+  score: number;
+  rank: string | null;
+  status: string;
+  startedAt: string;
+  finishedAt: string | null;
+}
+
+// ─────────────── Admin content-CRUD DTO'lari (mavjud backend endpoint'lari) ───────────────
+// Bu tiplar api/src/admin/*.service.ts + materials/live-admin.service.ts DTO'lari bilan mos.
+interface AdminTranslationTitle {
+  lang: string;
+  title: string;
+  description?: string;
+}
+interface AdminTranslationName {
+  lang: string;
+  name: string;
+  description?: string;
+}
+export interface AdminCreateTestDto {
+  moduleId?: string;
+  timeLimit?: number;
+  tier?: string;
+  isDemo?: boolean;
+  kind?: string;
+  translations: AdminTranslationTitle[];
+  questions: {
+    type?: string;
+    points?: number;
+    order?: number;
+    translations: { lang: string; content: string }[];
+    options: { order?: number; isCorrect: boolean; translations: { lang: string; text: string }[] }[];
+  }[];
+}
+export interface AdminCreateSimulatorDto {
+  moduleId?: string;
+  order?: number;
+  tier?: string;
+  isDemo?: boolean;
+  passPercent?: number;
+  translations: AdminTranslationName[];
+  situations: unknown[];
+}
+export interface AdminUpdateSimulatorDto {
+  tier?: string;
+  isDemo?: boolean;
+  isActive?: boolean;
+  passPercent?: number;
+}
+export interface AdminCreateCourseDto {
+  moduleId?: string;
+  category: string;
+  order?: number;
+  tier?: string;
+  isPremium?: boolean;
+  isDemo?: boolean;
+  translations: AdminTranslationTitle[];
+  lessons: unknown[];
+}
+export interface AdminUpdateCourseDto {
+  category?: string;
+  tier?: string;
+  isPremium?: boolean;
+  isDemo?: boolean;
+  isActive?: boolean;
+}
+export interface AdminCreateModuleDto {
+  category: string;
+  order?: number;
+  tier?: string;
+  isPremium?: boolean;
+  isDemo?: boolean;
+  translations: AdminTranslationName[];
+  topics?: unknown[];
+}
+export interface AdminUpdateModuleDto {
+  category?: string;
+  tier?: string;
+  isPremium?: boolean;
+  isDemo?: boolean;
+  isActive?: boolean;
+}
+export interface AdminCreateLiveTestDto {
+  scheduledTime?: string;
+  questionIds?: string[];
+  timeLimitMinutes?: number;
+  basePoints?: number;
+  tier?: string;
+  isPremium?: boolean;
+  translations: AdminTranslationName[];
+}
+export interface AdminUpdateLiveTestDto {
+  scheduledTime?: string | null;
+  questionIds?: string[];
+  timeLimitMinutes?: number;
+  basePoints?: number;
+  tier?: string;
+  isPremium?: boolean;
+  isActive?: boolean;
+}
+export interface AdminMutationResult {
+  id: string;
+  [k: string]: unknown;
+}

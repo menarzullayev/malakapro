@@ -9,21 +9,15 @@ import { getUserStats, getLeaderboard } from "../api";
 import type { ProfileStats, TestListItem, LiveTestListItem, UserLeaderboardRow } from "../types";
 
 /**
- * Bosh ekran dashboard — .dc.html spec (isHome, spec 237-361) 1:1.
- * Profil hero + stat strip + hero CTA + module grid + kunlik vazifa +
- * live banner + haftalik top-3 + premium banner.
- * Real ma'lumot (profil, testlar, reyting) mavjud joyda ishlatiladi;
- * yo'q joyda spec seed qiymatlari fallback sifatida.
+ * Bosh ekran dashboard.
+ * Profil hero + stat strip + hero CTA + module grid + live banner +
+ * haftalik top-3 + premium banner.
+ * INTEGRITY: barcha ko'rsatkichlar REAL server ma'lumotidan; yo'q bo'lsa halol
+ * bo'sh-holat ("—" yoki widget yashiriladi) — soxta fallback YO'Q.
  */
 
 const AVATAR_COLORS = ["#8b5cf6", "#2AABEE", "#ef4444", "#22c55e", "#f59e0b", "#6366f1"];
 
-// spec 2619 — seed fallback (reyting hali bo'sh bo'lsa)
-const SEED_WEEKLY = [
-  { ini: "DN", name: "Dilnoza Nazarova", score: 3120, av: "#8b5cf6", rank: 1 },
-  { ini: "AR", name: "Akmal Rashidov", score: 2980, av: "#2AABEE", rank: 2 },
-  { ini: "SM", name: "Sardor Mahmudov", score: 2760, av: "#ef4444", rank: 3 },
-];
 const MEDALS = ["🥇", "🥈", "🥉"];
 
 /** Ism → bosh harflar (2 tagacha). */
@@ -73,16 +67,22 @@ export function Home(props: HomeProps) {
     })();
   }, [user?.id]);
 
-  // ── profile hero ma'lumotlari ──
+  // ── profile hero ma'lumotlari (REAL yoki halol "—") ──
   const name = user?.fullName || "Malaka Pro";
   const initials = initialsOf(user?.fullName);
-  const role = user && (user.role === "admin" || user.role === "superadmin") ? "Administrator" : "Foydalanuvchi";
-  const points = me?.totalScore ?? 2480; // spec seed fallback
-  const rank = me?.rank ?? 42;
-  const avg = stats?.avgPercent ?? 78;
+  const role =
+    user?.role === "admin"
+      ? t(lang, "role_admin")
+      : user?.role === "superadmin"
+        ? t(lang, "role_superadmin")
+        : t(lang, "role_user");
+  const score = me?.totalScore ?? 0; // daraja halqasi uchun real ball (yo'q bo'lsa 0)
+  const pointsLabel = me ? fmt(me.totalScore) : "—";
+  const rankLabel = me ? `#${me.rank}` : "—";
+  const avgLabel = stats ? `${stats.avgPercent}%` : "—";
   const streak = stats?.testsCompleted ?? 0; // real seriya yo'q — bajarilgan testlar soni
-  const level = Math.max(1, Math.floor(points / 500) + 1);
-  const levelPct = Math.min(100, Math.round(((points % 500) / 500) * 100));
+  const level = Math.max(1, Math.floor(score / 500) + 1);
+  const levelPct = Math.min(100, Math.round(((score % 500) / 500) * 100));
   const levelRing = Math.round(163 * (1 - levelPct / 100));
 
   // ── hero (test yoki premium) ──
@@ -126,21 +126,17 @@ export function Home(props: HomeProps) {
     { key: "premium", label: t(lang, "m_premium"), color: "#f59e0b", onOpen: props.onGoPremium },
   ];
 
-  // ── weekly top-3 ──
-  const topRows =
-    weekly.length > 0
-      ? weekly.slice(0, 3).map((r, idx) => ({
-          rank: r.rank,
-          ini: initialsOf(r.fullName ?? r.userId),
-          name: r.fullName ?? r.userId.slice(0, 8),
-          score: r.totalScore,
-          av: AVATAR_COLORS[idx % AVATAR_COLORS.length],
-        }))
-      : SEED_WEEKLY;
+  // ── weekly top-3 (REAL reyting; bo'sh bo'lsa halol bo'sh-holat) ──
+  const topRows = weekly.slice(0, 3).map((r, idx) => ({
+    rank: r.rank,
+    ini: initialsOf(r.fullName ?? r.userId),
+    name: r.fullName ?? r.userId.slice(0, 8),
+    score: r.totalScore,
+    av: AVATAR_COLORS[idx % AVATAR_COLORS.length],
+  }));
 
-  // ── live banner ──
+  // ── live banner (faqat REAL jonli test mavjud bo'lsa ko'rsatiladi) ──
   const liveItem = liveTests[0];
-  const liveName = liveItem?.name ?? t(lang, "h_live_name");
   const liveWhen = liveItem?.scheduledTime
     ? new Date(liveItem.scheduledTime).toLocaleString(lang === "ru" ? "ru-RU" : lang === "en" ? "en-US" : "uz-UZ", {
         day: "numeric",
@@ -148,7 +144,7 @@ export function Home(props: HomeProps) {
         hour: "2-digit",
         minute: "2-digit",
       })
-    : t(lang, "h_live_when");
+    : "";
 
   const statCell: CSSProperties = {
     background: "var(--surface)",
@@ -245,15 +241,15 @@ export function Home(props: HomeProps) {
       {/* ── stat strip ── */}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 14 }}>
         <div style={statCell}>
-          <div style={{ fontSize: 19, fontWeight: 800, color: "var(--brand)" }}>{fmt(points)}</div>
+          <div style={{ fontSize: 19, fontWeight: 800, color: "var(--brand)" }}>{pointsLabel}</div>
           <div style={{ fontSize: 10.5, color: "var(--muted)", marginTop: 1 }}>{t(lang, "h_points")}</div>
         </div>
         <div style={statCell}>
-          <div style={{ fontSize: 19, fontWeight: 800, color: "var(--gold)" }}>#{rank}</div>
+          <div style={{ fontSize: 19, fontWeight: 800, color: "var(--gold)" }}>{rankLabel}</div>
           <div style={{ fontSize: 10.5, color: "var(--muted)", marginTop: 1 }}>{t(lang, "h_rank")}</div>
         </div>
         <div style={statCell}>
-          <div style={{ fontSize: 19, fontWeight: 800, color: "var(--sim)" }}>{avg}%</div>
+          <div style={{ fontSize: 19, fontWeight: 800, color: "var(--sim)" }}>{avgLabel}</div>
           <div style={{ fontSize: 10.5, color: "var(--muted)", marginTop: 1 }}>{t(lang, "h_avg")}</div>
         </div>
       </div>
@@ -334,101 +330,63 @@ export function Home(props: HomeProps) {
         ))}
       </div>
 
-      {/* ── daily challenge ── */}
-      <div
-        style={{
-          marginTop: 16,
-          background: "linear-gradient(135deg,rgba(139,92,246,.1),rgba(99,102,241,.08))",
-          border: "1px solid rgba(139,92,246,.25)",
-          borderRadius: 16,
-          padding: "13px 14px",
-          display: "flex",
-          alignItems: "center",
-          gap: 12,
-        }}
-      >
-        <div
-          style={{
-            width: 44,
-            height: 44,
-            flex: "none",
-            borderRadius: 13,
-            background: "var(--sim)",
-            display: "grid",
-            placeItems: "center",
-            boxShadow: "0 6px 14px rgba(139,92,246,.35)",
-          }}
-        >
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="12" cy="12" r="9" />
-            <circle cx="12" cy="12" r="5" />
-            <circle cx="12" cy="12" r="1.2" />
-          </svg>
-        </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 13.5, fontWeight: 750 }}>{t(lang, "h_daily")}</div>
-          <div style={{ fontSize: 11, color: "var(--muted)" }}>{t(lang, "h_daily_label")}</div>
-          <div style={{ marginTop: 6, height: 6, borderRadius: 999, background: "var(--surface-2)", overflow: "hidden" }}>
-            <div style={{ height: "100%", width: "30%", borderRadius: 999, background: "var(--sim)" }} />
-          </div>
-        </div>
-        <div style={{ flex: "none", textAlign: "center" }}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: "var(--sim)" }}>+50</div>
-          <div style={{ fontSize: 9.5, color: "var(--muted)", fontWeight: 700 }}>XP</div>
-        </div>
-      </div>
+      {/* daily-challenge kartasi olib tashlandi — backend yo'q edi, soxta 30%/+50XP
+          progress'ini real ko'rsatib bo'lmaydi (INTEGRITY). */}
 
-      {/* ── upcoming live ── */}
-      <button
-        onClick={props.onGoLive}
-        style={{
-          marginTop: 12,
-          width: "100%",
-          textAlign: "left",
-          background: "linear-gradient(120deg,#ef4444,#f97316)",
-          border: "none",
-          borderRadius: 16,
-          padding: 14,
-          display: "flex",
-          alignItems: "center",
-          gap: 12,
-          cursor: "pointer",
-          boxShadow: "0 8px 22px rgba(239,68,68,.3)",
-        }}
-      >
-        <div
+      {/* ── upcoming live (faqat REAL jonli test bo'lsa) ── */}
+      {liveItem && (
+        <button
+          onClick={props.onGoLive}
           style={{
-            width: 44,
-            height: 44,
-            flex: "none",
-            borderRadius: 13,
-            background: "rgba(255,255,255,.2)",
-            display: "grid",
-            placeItems: "center",
-            animation: "mpPulse 2s infinite",
+            marginTop: 16,
+            width: "100%",
+            textAlign: "left",
+            background: "linear-gradient(120deg,#ef4444,#f97316)",
+            border: "none",
+            borderRadius: 16,
+            padding: 14,
+            display: "flex",
+            alignItems: "center",
+            gap: 12,
+            cursor: "pointer",
+            boxShadow: "0 8px 22px rgba(239,68,68,.3)",
           }}
         >
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="#fff">
-            <path d="M13 2 4 14h7l-1 8 9-12h-7z" />
-          </svg>
-        </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <span style={{ fontSize: 9, fontWeight: 800, background: "#fff", color: "#ef4444", padding: "1px 6px", borderRadius: 999, letterSpacing: ".4px" }}>
-              LIVE
-            </span>
-            <span style={{ fontSize: 14, fontWeight: 750, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-              {liveName}
-            </span>
+          <div
+            style={{
+              width: 44,
+              height: 44,
+              flex: "none",
+              borderRadius: 13,
+              background: "rgba(255,255,255,.2)",
+              display: "grid",
+              placeItems: "center",
+              animation: "mpPulse 2s infinite",
+            }}
+          >
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="#fff">
+              <path d="M13 2 4 14h7l-1 8 9-12h-7z" />
+            </svg>
           </div>
-          <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.9)", marginTop: 2 }}>
-            {liveWhen} · 128 {t(lang, "h_participants")}
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <span style={{ fontSize: 9, fontWeight: 800, background: "#fff", color: "#ef4444", padding: "1px 6px", borderRadius: 999, letterSpacing: ".4px" }}>
+                LIVE
+              </span>
+              <span style={{ fontSize: 14, fontWeight: 750, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                {liveItem.name}
+              </span>
+            </div>
+            {/* ishtirokchilar soni server ro'yxatida yo'q — soxta son ko'rsatmaymiz */}
+            {liveWhen && (
+              <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.9)", marginTop: 2 }}>{liveWhen}</div>
+            )}
           </div>
-        </div>
-        <span style={{ flex: "none", background: "#fff", color: "#ef4444", fontWeight: 800, fontSize: 12.5, padding: "8px 13px", borderRadius: 11 }}>
-          {t(lang, "h_join")}
-        </span>
-      </button>
+          <span style={{ flex: "none", background: "#fff", color: "#ef4444", fontWeight: 800, fontSize: 12.5, padding: "8px 13px", borderRadius: 11 }}>
+            {t(lang, "h_join")}
+          </span>
+        </button>
+      )}
 
       {/* ── weekly rank ── */}
       <div style={{ marginTop: 16, display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 9, padding: "0 2px" }}>
@@ -444,6 +402,9 @@ export function Home(props: HomeProps) {
         </button>
       </div>
       <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 16, padding: 6, boxShadow: "var(--shadow)" }}>
+        {topRows.length === 0 && (
+          <div style={{ textAlign: "center", padding: "22px 12px", color: "var(--faint)", fontSize: 12.5 }}>{t(lang, "h_weekly_empty")}</div>
+        )}
         {topRows.map((r) => (
           <div
             key={r.rank}
