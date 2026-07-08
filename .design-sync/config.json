@@ -1,0 +1,8 @@
+{
+  "pkg": "@malakapro/ui",
+  "globalName": "MalakaProUI",
+  "shape": "package",
+  "projectId": "72ff6f24-1cf9-4ca2-95da-cf6c2fbea8c6",
+  "buildCmd": "pnpm -F @malakapro/ui build",
+  "tokensGlob": "src/tokens.css"
+}
