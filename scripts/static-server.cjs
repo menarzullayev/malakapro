@@ -18,6 +18,14 @@ const MIME = {
   ".map": "application/json",
 };
 
+// [Deploy] index.html hech qachon keshlanmaydi (har deploy darhol ko'rinadi);
+// hashli /assets/* — abadiy kesh (fayl nomi build'da o'zgaradi).
+function cacheHeader(p) {
+  if (p === "/index.html" || p.endsWith(".html")) return "no-cache, must-revalidate";
+  if (p.startsWith("/assets/")) return "public, max-age=31536000, immutable";
+  return "public, max-age=3600";
+}
+
 function serveIndex(res) {
   fs.readFile(path.join(ROOT, "index.html"), (e, idx) => {
     if (e) {
@@ -25,7 +33,10 @@ function serveIndex(res) {
       res.end("not found");
       return;
     }
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    res.writeHead(200, {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-cache, must-revalidate",
+    });
     res.end(idx);
   });
 }
@@ -45,7 +56,10 @@ http
         serveIndex(res); // SPA fallback
         return;
       }
-      res.writeHead(200, { "Content-Type": MIME[path.extname(fp)] || "application/octet-stream" });
+      res.writeHead(200, {
+        "Content-Type": MIME[path.extname(fp)] || "application/octet-stream",
+        "Cache-Control": cacheHeader(p),
+      });
       res.end(data);
     });
   })

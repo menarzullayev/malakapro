@@ -76,7 +76,8 @@ import type {
 } from "./types";
 import { getSocket } from "./socket";
 import { t, normLang, LANGS, LANG_LABEL, type Lang } from "./i18n";
-import { colors, page, card, primary, iconBtn, btn } from "./theme";
+import { colors, page, card, primary, iconBtn, btn, navCard, iconBadge, pill, sectionTitle, gradBtn, heroCard, radius } from "./theme";
+import { ProgressRing, StatTiles, Badge, HeroHeader } from "./ui";
 
 const LANG_KEY = "malakapro_lang";
 
@@ -627,59 +628,70 @@ function TestList({
   onChangeLang: (l: Lang) => void;
 }) {
   const hasPremium = isAdmin(user) || user?.isPremium === true;
+  const nav: { icon: string; label: string; tone: string; on: () => void }[] = [
+    { icon: "🎭", label: t(lang, "nav_simulators"), tone: "purple", on: onGoSimulator },
+    { icon: "📚", label: t(lang, "nav_courses"), tone: "brand", on: onGoCourses },
+    { icon: "📁", label: t(lang, "nav_materials"), tone: "indigo", on: onGoMaterials },
+    { icon: "⚡", label: t(lang, "nav_live"), tone: "live", on: onGoLive },
+    { icon: "🏆", label: t(lang, "nav_leaderboard"), tone: "gold", on: onGoLeaderboard },
+    { icon: "🎓", label: t(lang, "nav_certificates"), tone: "green", on: onGoCertificates },
+    { icon: "💎", label: t(lang, "nav_premium"), tone: "purple", on: onGoPremium },
+  ];
+  if (isAdmin(user)) nav.push({ icon: "⚙️", label: t(lang, "nav_admin"), tone: "slate", on: onGoAdmin });
+
   return (
     <div style={page}>
-      <div style={{ marginBottom: 16, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <div>
-          <h2 style={{ margin: 0 }}>Malaka Pro {user?.isPremium ? "💎" : ""}</h2>
-          <p style={{ margin: 0, opacity: 0.6, fontSize: 13 }}>{user?.fullName}</p>
-        </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <LangSwitcher lang={lang} onChange={onChangeLang} compact />
-          <button onClick={onGoProfile} style={iconBtn} title={t(lang, "nav_profile")}>
-            👤
+      <HeroHeader
+        title={<>Malaka Pro{user?.isPremium ? " 💎" : ""}</>}
+        subtitle={user?.fullName}
+        right={
+          <>
+            <LangSwitcher lang={lang} onChange={onChangeLang} compact />
+            <button
+              onClick={onGoProfile}
+              style={{ ...iconBtn, background: "rgba(255,255,255,.18)", border: "none", color: "#fff" }}
+              title={t(lang, "nav_profile")}
+            >
+              👤
+            </button>
+          </>
+        }
+      />
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 12 }}>
+        {nav.map((n) => (
+          <button key={n.label} onClick={n.on} style={{ ...navCard(n.tone), margin: 0 }}>
+            <span style={iconBadge(n.tone)}>{n.icon}</span>
+            <span style={{ lineHeight: 1.15 }}>{n.label}</span>
           </button>
-        </div>
+        ))}
       </div>
-      <button onClick={onGoSimulator} style={btn(colors.primary, { width: "100%", marginBottom: 8 })}>
-        🎭 {t(lang, "nav_simulators")}
-      </button>
-      <button onClick={onGoCourses} style={btn(colors.primary, { width: "100%", marginBottom: 8 })}>
-        📚 {t(lang, "nav_courses")}
-      </button>
-      <button onClick={onGoMaterials} style={btn(colors.primary, { width: "100%", marginBottom: 8 })}>
-        📁 {t(lang, "nav_materials")}
-      </button>
-      <button onClick={onGoLive} style={btn(colors.live, { width: "100%", marginBottom: 8 })}>
-        ⚡ {t(lang, "nav_live")}
-      </button>
-      <button onClick={onGoLeaderboard} style={btn(colors.gold, { width: "100%", marginBottom: 8 })}>
-        🏆 {t(lang, "nav_leaderboard")}
-      </button>
-      <button onClick={onGoCertificates} style={btn(colors.success, { width: "100%", marginBottom: 8 })}>
-        🎓 {t(lang, "nav_certificates")}
-      </button>
-      <button onClick={onGoPremium} style={btn(colors.purple, { width: "100%", marginBottom: 8 })}>
-        💎 {t(lang, "nav_premium")}
-      </button>
-      {isAdmin(user) && (
-        <button onClick={onGoAdmin} style={btn(colors.slate, { width: "100%", marginBottom: 12 })}>
-          ⚙️ {t(lang, "nav_admin")}
-        </button>
-      )}
-      <h3 style={{ margin: "0 0 8px" }}>{t(lang, "tab_tests")}</h3>
+
+      <div style={sectionTitle}>
+        📝 {t(lang, "tab_tests")}
+        {tests.length > 0 && <span style={pill(colors.surfaceAlt, colors.muted)}>{tests.length}</span>}
+      </div>
       {tests.length === 0 && <p style={{ opacity: 0.6 }}>{t(lang, "no_tests")}</p>}
       {tests.map((t2) => {
         const locked = t2.tier !== "free" && !t2.isDemo && !hasPremium;
         return (
-          <button key={t2.id} onClick={() => onStart(t2.id)} style={locked ? { ...card, opacity: 0.85 } : card}>
-            <b>
-              {locked ? "🔒 " : ""}
-              {t2.title}
-            </b>
-            <span style={{ opacity: 0.6, fontSize: 12 }}>
-              {t2.questionCount} {t(lang, "questions_count")} ·{" "}
-              {locked ? `💎 ${t(lang, "premium_locked")}` : t2.isDemo ? t(lang, "demo") : t2.tier}
+          <button key={t2.id} onClick={() => onStart(t2.id)} style={locked ? { ...card, opacity: 0.9 } : card}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", gap: 8 }}>
+              <b style={{ fontSize: 15 }}>
+                {locked ? "🔒 " : ""}
+                {t2.title}
+              </b>
+              {locked ? (
+                <Badge text={`💎 ${t(lang, "premium_locked")}`} tone="locked" />
+              ) : t2.isDemo ? (
+                <Badge text={t(lang, "demo")} tone="success" />
+              ) : (
+                <Badge text={t2.tier} tone={t2.tier} />
+              )}
+            </div>
+            <span style={{ opacity: 0.6, fontSize: 12, marginTop: 2 }}>
+              📋 {t2.questionCount} {t(lang, "questions_count")}
+              {t2.timeLimit ? ` · ⏱ ${t2.timeLimit} ${t(lang, "minutes_short")}` : ""}
             </span>
           </button>
         );
@@ -1955,35 +1967,44 @@ function SimulatorResult({
 }) {
   const statLabels: Record<string, string> = {};
   for (const d of result.statDefs ?? []) statLabels[d.key] = d.label ?? d.key;
+  const statAccents = [colors.primary, colors.purple, colors.gold, colors.green, colors.indigo, colors.orange];
+  const statItems = Object.entries(result.stats).map(([key, val], idx) => ({
+    label: statLabels[key] ?? key,
+    value: val,
+    accent: statAccents[idx % statAccents.length],
+  }));
   return (
-    <Center>
-      <h2 style={{ margin: 0 }}>{t(lang, "result")}</h2>
-      {result.rank ? (
-        <>
-          <div style={{ fontSize: 56 }}>{result.rank.emoji}</div>
-          <div style={{ fontSize: 24, fontWeight: 700 }}>{result.rank.name}</div>
-          {result.rank.desc && <p style={{ margin: 0, opacity: 0.7 }}>{result.rank.desc}</p>}
-        </>
-      ) : (
-        <div style={{ fontSize: 48, fontWeight: 700 }}>{result.score}</div>
-      )}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center", marginTop: 8 }}>
-        {Object.entries(result.stats).map(([key, val]) => (
-          <div
-            key={key}
-            style={{ padding: "4px 10px", borderRadius: 999, background: colors.surfaceAlt, fontSize: 13, fontWeight: 600 }}
-          >
-            {statLabels[key] ?? key}: {val}
-          </div>
-        ))}
+    <div style={page}>
+      <div style={{ ...heroCard("purple"), textAlign: "center" }}>
+        <div style={{ fontSize: 56, lineHeight: 1 }}>{result.rank?.emoji ?? "🏁"}</div>
+        <div style={{ fontSize: 24, fontWeight: 800, marginTop: 6 }}>
+          {result.rank?.name ?? `${result.score} ${t(lang, "total_score").toLowerCase()}`}
+        </div>
+        {result.rank?.desc && <p style={{ margin: "6px 0 0", opacity: 0.92, fontSize: 14 }}>{result.rank.desc}</p>}
+        <div
+          style={{
+            display: "inline-block",
+            marginTop: 12,
+            padding: "6px 14px",
+            borderRadius: radius.pill,
+            background: "rgba(255,255,255,.18)",
+            fontWeight: 700,
+          }}
+        >
+          {t(lang, "total_score")}: {result.score}
+        </div>
       </div>
-      <p style={{ margin: "8px 0 0", opacity: 0.6 }}>
-        {t(lang, "total_score")}: {result.score}
-      </p>
-      <button onClick={onBack} style={btn(colors.primary, { marginTop: 16 })}>
+
+      {statItems.length > 0 && (
+        <div style={{ marginTop: 16, display: "flex", flexWrap: "wrap", gap: 8 }}>
+          <StatTiles items={statItems} />
+        </div>
+      )}
+
+      <button onClick={onBack} style={gradBtn("brand", { width: "100%", marginTop: 20 })}>
         {t(lang, "back_to_simulators")}
       </button>
-    </Center>
+    </div>
   );
 }
 
@@ -2046,17 +2067,43 @@ function TestRunner({
 }
 
 function Result({ lang, result, onBack }: { lang: Lang; result: FinishResult; onBack: () => void }) {
+  const wrong = Math.max(0, result.total - result.score);
+  const pass = result.percentage >= 60;
   return (
-    <Center>
-      <h2 style={{ margin: 0 }}>{t(lang, "result")}</h2>
-      <div style={{ fontSize: 48, fontWeight: 700 }}>{result.percentage}%</div>
-      <p style={{ margin: 0 }}>
-        {result.score} / {result.total} {t(lang, "correct_of")}
-      </p>
-      <button onClick={onBack} style={btn(colors.primary, { marginTop: 16 })}>
+    <div style={page}>
+      <div
+        style={{
+          ...heroCard(pass ? "green" : result.percentage >= 40 ? "gold" : "live"),
+          display: "flex",
+          alignItems: "center",
+          gap: 18,
+        }}
+      >
+        <ProgressRing percent={result.percentage} size={112} accent="#fff" />
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 22, fontWeight: 800 }}>
+            {pass ? `🎉 ${t(lang, "result")}` : t(lang, "result")}
+          </div>
+          <div style={{ fontSize: 14, opacity: 0.92, marginTop: 4 }}>
+            {result.score} / {result.total} {t(lang, "correct_of")}
+          </div>
+        </div>
+      </div>
+
+      <div style={{ marginTop: 16 }}>
+        <StatTiles
+          items={[
+            { label: t(lang, "jami"), value: result.total, accent: colors.primary },
+            { label: t(lang, "correct"), value: result.score, accent: colors.green },
+            { label: t(lang, "wrong"), value: wrong, accent: colors.live },
+          ]}
+        />
+      </div>
+
+      <button onClick={onBack} style={gradBtn("brand", { width: "100%", marginTop: 20 })}>
         {t(lang, "back_to_tests")}
       </button>
-    </Center>
+    </div>
   );
 }
 

@@ -73,6 +73,8 @@ const dict: Dict = {
     situations_count: "vaziyat",
     result: "Natija",
     total_score: "Umumiy ball",
+    jami: "Jami",
+    minutes_short: "daq",
     back_to_simulators: "Simulyatorlarga qaytish",
 
     // ── Kurs / dars ──
@@ -224,6 +226,8 @@ const dict: Dict = {
     situations_count: "ситуаций",
     result: "Результат",
     total_score: "Общий балл",
+    jami: "Всего",
+    minutes_short: "мин",
     back_to_simulators: "К симуляторам",
 
     courses_title: "Курсы",
@@ -367,6 +371,8 @@ const dict: Dict = {
     situations_count: "situations",
     result: "Result",
     total_score: "Total score",
+    jami: "Total",
+    minutes_short: "min",
     back_to_simulators: "Back to simulators",
 
     courses_title: "Courses",
