@@ -2,7 +2,6 @@ import { Component, useEffect, useRef, useState, type ChangeEvent, type ReactNod
 import type { UserDto } from "@malakapro/shared";
 import { getTelegram, haptic } from "./telegram";
 import {
-  completeLesson,
   finishAttempt,
   finishDuel,
   getCourse,
@@ -22,7 +21,6 @@ import {
   login,
   startAttempt,
   startDuel,
-  startLesson,
   startSimulator,
   submitAnswer,
   getTiers,
@@ -86,6 +84,9 @@ import { SimList } from "./screens/SimList";
 import { SimIntro } from "./screens/SimIntro";
 import { SimRun } from "./screens/SimRun";
 import { SimResult } from "./screens/SimResult";
+import { CourseList } from "./screens/CourseList";
+import { CourseDetail as CourseDetailScreen } from "./screens/CourseDetail";
+import { Lesson } from "./screens/Lesson";
 
 const LANG_KEY = "malakapro_lang";
 
@@ -538,7 +539,6 @@ function AppInner() {
         lang={lang}
         user={user}
         courses={courses}
-        onBack={() => setScreen({ name: "list" })}
         onOpen={async (id) => {
           const c = await getCourse(id, lang);
           setScreen({ name: "course-detail", course: c });
@@ -548,7 +548,7 @@ function AppInner() {
   }
   if (screen.name === "course-detail") {
     return (
-      <CourseDetailView
+      <CourseDetailScreen
         lang={lang}
         course={screen.course}
         onBack={async () => {
@@ -564,7 +564,7 @@ function AppInner() {
   }
   if (screen.name === "lesson") {
     return (
-      <LessonView
+      <Lesson
         lang={lang}
         lesson={screen.lesson}
         onBack={async (courseId) => {
@@ -875,149 +875,6 @@ function TestList({
           </button>
         );
       })}
-    </div>
-  );
-}
-
-// ─────────────── Kurs / Dars (M3) ───────────────
-function ProgressBar({ percent }: { percent: number }) {
-  return (
-    <div style={{ height: 6, borderRadius: 999, background: colors.border, width: "100%", marginTop: 6 }}>
-      <div
-        style={{
-          height: 6,
-          borderRadius: 999,
-          width: `${Math.max(0, Math.min(100, percent))}%`,
-          background: colors.green,
-        }}
-      />
-    </div>
-  );
-}
-
-function CourseList({
-  lang,
-  user,
-  courses,
-  onOpen,
-  onBack,
-}: {
-  lang: Lang;
-  user: UserDto | null;
-  courses: CourseListItem[];
-  onOpen: (id: string) => void;
-  onBack: () => void;
-}) {
-  const hasPremium = isAdmin(user) || user?.isPremium === true;
-  return (
-    <div style={page}>
-      <div style={{ marginBottom: 16 }}>
-        <h2 style={{ margin: 0 }}>📚 {t(lang, "courses_title")}</h2>
-        <p style={{ margin: 0, opacity: 0.6, fontSize: 13 }}>{user?.fullName}</p>
-      </div>
-      {courses.length === 0 && <p style={{ opacity: 0.6 }}>{t(lang, "no_courses")}</p>}
-      {courses.map((c) => {
-        const locked = c.tier !== "free" && !c.isDemo && !hasPremium;
-        return (
-          <button key={c.id} onClick={() => onOpen(c.id)} style={locked ? { ...card, opacity: 0.85 } : card}>
-            <b>
-              {locked ? "🔒 " : ""}
-              {c.title}
-            </b>
-            {c.description && <span style={{ opacity: 0.7, fontSize: 13 }}>{c.description}</span>}
-            <span style={{ opacity: 0.6, fontSize: 12 }}>
-              {c.completedCount}/{c.lessonsCount} {t(lang, "lessons_word")} ·{" "}
-              {locked ? `💎 ${t(lang, "premium_locked")}` : c.isDemo ? t(lang, "demo") : c.tier}
-            </span>
-            <ProgressBar percent={c.percentage} />
-          </button>
-        );
-      })}
-      <BackButton lang={lang} onClick={onBack} />
-    </div>
-  );
-}
-
-function CourseDetailView({
-  lang,
-  course,
-  onOpenLesson,
-  onBack,
-}: {
-  lang: Lang;
-  course: CourseDetail;
-  onOpenLesson: (id: string) => void;
-  onBack: () => void;
-}) {
-  const completed = course.lessons.filter((l) => l.completed).length;
-  const percent = course.lessonsCount > 0 ? Math.round((completed / course.lessonsCount) * 100) : 0;
-  return (
-    <div style={page}>
-      <h2 style={{ margin: 0 }}>{course.title}</h2>
-      {course.description && <p style={{ opacity: 0.7, margin: "6px 0" }}>{course.description}</p>}
-      <p style={{ opacity: 0.6, fontSize: 13, margin: "6px 0 0" }}>
-        {completed}/{course.lessonsCount} {t(lang, "lessons_completed")}
-      </p>
-      <ProgressBar percent={percent} />
-      <h3 style={{ margin: "16px 0 8px" }}>{t(lang, "lessons_title")}</h3>
-      {course.lessons.length === 0 && <p style={{ opacity: 0.6 }}>{t(lang, "no_lessons")}</p>}
-      {course.lessons.map((l) => (
-        <button key={l.id} onClick={() => onOpenLesson(l.id)} style={card}>
-          <b>
-            {l.completed ? "✅ " : ""}
-            {l.order}. {l.title}
-          </b>
-          <span style={{ opacity: 0.6, fontSize: 12 }}>
-            {l.completed ? t(lang, "completed_state") : t(lang, "not_started_state")}
-          </span>
-        </button>
-      ))}
-      <BackButton lang={lang} onClick={onBack} label={t(lang, "back_to_courses")} />
-    </div>
-  );
-}
-
-function LessonView({
-  lang,
-  lesson,
-  onBack,
-}: {
-  lang: Lang;
-  lesson: LessonDetail;
-  onBack: (courseId: string) => void;
-}) {
-  const [done, setDone] = useState(lesson.status === "completed");
-  const [busy, setBusy] = useState(false);
-
-  async function finish() {
-    if (busy || done) return;
-    setBusy(true);
-    try {
-      const attempt = await startLesson(lesson.id);
-      await completeLesson(attempt.attemptId);
-      setDone(true);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div style={page}>
-      <h2 style={{ margin: 0 }}>{lesson.title}</h2>
-      <p style={{ whiteSpace: "pre-wrap", lineHeight: 1.6, marginTop: 12 }}>{lesson.body}</p>
-      {done ? (
-        <p style={{ fontWeight: 600, color: colors.greenDark, marginTop: 16 }}>✅ {t(lang, "lesson_done")}</p>
-      ) : (
-        <button onClick={finish} disabled={busy} style={btn(colors.green, { width: "100%", marginTop: 16 })}>
-          {busy ? t(lang, "loading") : t(lang, "mark_done")}
-        </button>
-      )}
-      <button
-        onClick={() => onBack(lesson.courseId)}
-        style={btn(colors.slate, { width: "100%", marginTop: 8 })}
-      >
-        ← {t(lang, "back_to_course")}
-      </button>
     </div>
   );
 }
