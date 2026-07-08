@@ -226,6 +226,7 @@ export class SimulatorService {
     return {
       attemptId: updated.id,
       stats,
+      statDefs: parseJson<StatDef[]>(attempt.simulator?.stats, []), // [FIX-7] yorliqlar
       score,
       rank: rank
         ? { name: rank.name, emoji: rank.emoji ?? "", desc: rank.desc ?? "" }

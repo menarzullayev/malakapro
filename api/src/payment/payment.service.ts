@@ -53,19 +53,23 @@ export class PaymentService {
     return 0;
   }
 
-  /** Tariflar ro'yxati (narxlar bilan). */
-  async tiers() {
+  /** Tariflar ro'yxati (narxlar bilan) — [FIX-7] lang bo'yicha lokalizatsiya. */
+  async tiers(lang = "uz") {
     const s = await this.settings();
-    return tierCatalog({ standart: s.priceStandart, pro: s.pricePro });
+    return tierCatalog({ standart: s.priceStandart, pro: s.pricePro }, lang);
   }
 
   /** To'lov ko'rsatmalari — karta+summa (PaymentProvider orqali). */
-  async instructions(tier: string) {
+  async instructions(tier: string, lang = "uz") {
     if (!(PAID_TIERS as readonly string[]).includes(tier)) {
       throw new BadRequestException("tier: standart | pro bo'lishi kerak");
     }
     const s = await this.settings();
     const amount = this.priceFor(tier, s);
+    // [FIX-7] Lokalizatsiyalangan tarif nomi
+    const tierName =
+      tierCatalog({ standart: s.priceStandart, pro: s.pricePro }, lang).find((x) => x.tier === tier)
+        ?.name ?? tier;
     const res = this.provider.initiate(
       { userId: "", tier, amount },
       {
@@ -76,7 +80,7 @@ export class PaymentService {
         amount,
       },
     );
-    return { tier, ...res };
+    return { tier, tierName, ...res };
   }
 
   /** To'lov so'rovi yuboradi (chek base64 → StorageProvider). Pending yaratiladi. */

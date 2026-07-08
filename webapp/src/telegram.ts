@@ -6,14 +6,58 @@ export interface TgUser {
   language_code?: string;
 }
 
+// [FIX-5] Native navigatsiya: BackButton / MainButton / HapticFeedback
+export interface TgBackButton {
+  show: () => void;
+  hide: () => void;
+  onClick: (cb: () => void) => void;
+  offClick: (cb: () => void) => void;
+}
+
+export interface TgMainButton {
+  setText: (text: string) => void;
+  show: () => void;
+  hide: () => void;
+  enable: () => void;
+  disable: () => void;
+  showProgress: (leaveActive?: boolean) => void;
+  hideProgress: () => void;
+  onClick: (cb: () => void) => void;
+  offClick: (cb: () => void) => void;
+}
+
+export interface TgHaptic {
+  impactOccurred: (style: "light" | "medium" | "heavy" | "rigid" | "soft") => void;
+  notificationOccurred: (type: "error" | "success" | "warning") => void;
+  selectionChanged: () => void;
+}
+
 export interface TgWebApp {
   initData: string;
   initDataUnsafe: { user?: TgUser; start_param?: string };
   colorScheme: "light" | "dark";
   ready: () => void;
   expand: () => void;
+  BackButton?: TgBackButton;
+  MainButton?: TgMainButton;
+  HapticFeedback?: TgHaptic;
 }
 
 export function getTelegram(): TgWebApp | undefined {
   return (window as unknown as { Telegram?: { WebApp?: TgWebApp } }).Telegram?.WebApp;
+}
+
+/** Haptik javob — qurilma qo'llab-quvvatlamasa jimgina o'tadi. */
+export function haptic(type: "success" | "error" | "warning" | "light" | "medium" | "heavy"): void {
+  const h = getTelegram()?.HapticFeedback;
+  if (!h) return;
+  try {
+    if (type === "success" || type === "error" || type === "warning") {
+      h.notificationOccurred(type);
+    } else {
+      h.impactOccurred(type);
+    }
+  } catch {
+    /* haptik yo'q — e'tibor bermaymiz */
+  }
 }

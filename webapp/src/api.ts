@@ -220,11 +220,11 @@ export function fileStreamUrl(signedUrl: string): string {
 }
 
 // ─────────────── Premium / To'lov (M6) ───────────────
-export function getTiers(): Promise<TierInfo[]> {
-  return req<TierInfo[]>("/payment/tiers");
+export function getTiers(lang: string): Promise<TierInfo[]> {
+  return req<TierInfo[]>(`/payment/tiers?lang=${lang}`);
 }
-export function getPaymentInstructions(tier: string): Promise<PaymentInstructions> {
-  return req<PaymentInstructions>(`/payment/instructions?tier=${tier}`);
+export function getPaymentInstructions(tier: string, lang: string): Promise<PaymentInstructions> {
+  return req<PaymentInstructions>(`/payment/instructions?tier=${tier}&lang=${lang}`);
 }
 export function getSubscriptionStatus(): Promise<SubscriptionStatus> {
   return req<SubscriptionStatus>("/payment/status");

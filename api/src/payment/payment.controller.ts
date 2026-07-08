@@ -9,13 +9,13 @@ export class PaymentController {
   constructor(private readonly payment: PaymentService) {}
 
   @Get("tiers")
-  tiers() {
-    return this.payment.tiers();
+  tiers(@Query("lang") lang = "uz") {
+    return this.payment.tiers(lang);
   }
 
   @Get("instructions")
-  instructions(@Query("tier") tier = "standart") {
-    return this.payment.instructions(tier);
+  instructions(@Query("tier") tier = "standart", @Query("lang") lang = "uz") {
+    return this.payment.instructions(tier, lang);
   }
 
   @Get("status")

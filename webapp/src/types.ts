@@ -108,6 +108,7 @@ export interface SimulatorRank {
 export interface SimulatorFinishResult {
   attemptId: string;
   stats: StatMap;
+  statDefs?: StatDef[]; // [FIX-7] stat kalitlari uchun lokalizatsiyalangan yorliqlar
   score: number;
   rank: SimulatorRank | null;
   status: string;
@@ -224,6 +225,8 @@ export interface LiveJoinResult {
 export interface LiveAnswerResult {
   isCorrect: boolean;
   score: number;
+  questionId?: string; // [FIX-6] javob korrelatsiyasi — eskirgan natijani rad etish
+  duplicate?: boolean; // [FIX-6] takroriy javob (server idempotent)
 }
 
 export interface LeaderboardRow {
@@ -335,6 +338,7 @@ export interface TierInfo {
 
 export interface PaymentInstructions {
   tier: string;
+  tierName?: string; // [FIX-7] lokalizatsiyalangan tarif nomi
   method: string;
   awaitingReceipt: boolean;
   instructions: {

@@ -12,8 +12,16 @@ import type { Server, Socket } from "socket.io";
 import { LiveService } from "./live.service";
 import { DuelService } from "./duel.service";
 
+type AnswerResult = { isCorrect: boolean; score: number };
+
 interface AuthedSocket extends Socket {
-  data: { userId?: string; role?: string };
+  data: {
+    userId?: string;
+    role?: string;
+    // [FIX-6] Idempotentlik: har savolga bitta javob (ulanish bo'yicha dedupe).
+    liveAnswers?: Map<string, AnswerResult>;
+    duelAnswers?: Map<string, AnswerResult>;
+  };
 }
 
 /**
@@ -98,8 +106,17 @@ export class LiveGateway implements OnGatewayConnection {
   ) {
     try {
       const userId = this.userId(client);
+      // [FIX-6] Takroriy javob (double-tap / race) — qayta ballamaymiz.
+      const key = `${body.sessionId}:${body.questionId}`;
+      const cache = (client.data.liveAnswers ??= new Map());
+      const prev = cache.get(key);
+      if (prev) {
+        client.emit("answer_result", { ...prev, questionId: body.questionId, duplicate: true });
+        return prev;
+      }
       const res = await this.live.answer(userId, body.sessionId, body.questionId, body.optionId);
-      client.emit("answer_result", res); // faqat javob beruvchiga (is_correct submit'dan keyin)
+      cache.set(key, res);
+      client.emit("answer_result", { ...res, questionId: body.questionId }); // is_correct submit'dan keyin
       await this.broadcastLeaderboard(body.sessionId);
       return res;
     } catch (e) {
@@ -151,8 +168,17 @@ export class LiveGateway implements OnGatewayConnection {
   ) {
     try {
       const userId = this.userId(client);
+      // [FIX-6] Takroriy duel javobi — idempotent.
+      const key = `${body.duelId}:${body.questionId}`;
+      const cache = (client.data.duelAnswers ??= new Map());
+      const prev = cache.get(key);
+      if (prev) {
+        client.emit("duel_answer_result", { ...prev, questionId: body.questionId, duplicate: true });
+        return prev;
+      }
       const res = await this.duel.answer(userId, body.duelId, body.questionId, body.optionId);
-      client.emit("duel_answer_result", res);
+      cache.set(key, res);
+      client.emit("duel_answer_result", { ...res, questionId: body.questionId });
       return res;
     } catch (e) {
       client.emit("duel_error", { message: (e as Error).message });

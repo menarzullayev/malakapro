@@ -1,6 +1,6 @@
 import { Component, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import type { UserDto } from "@malakapro/shared";
-import { getTelegram } from "./telegram";
+import { getTelegram, haptic } from "./telegram";
 import {
   completeLesson,
   finishAttempt,
@@ -284,6 +284,58 @@ function AppInner() {
       }
     })();
   }, []);
+
+  // [FIX-5] Joriy ekranning "ortga" nishoni — inline onBack'lar bilan bir xil.
+  async function goBack() {
+    switch (screen.name) {
+      case "sim-run":
+      case "sim-result":
+        setScreen({ name: "sim-list" });
+        break;
+      case "course-detail":
+        setCourses(await getCourses(lang));
+        setScreen({ name: "course-list" });
+        break;
+      case "lesson": {
+        const c = await getCourse(screen.lesson.courseId, lang);
+        setScreen({ name: "course-detail", course: c });
+        break;
+      }
+      case "material-detail":
+        setScreen({ name: "material-list" });
+        break;
+      case "material-topic": {
+        const m = await getMaterialModule(screen.topic.moduleId, lang);
+        setScreen({ name: "material-detail", module: m });
+        break;
+      }
+      case "live-play":
+      case "duel-play":
+      case "duel-result":
+        setScreen({ name: "live-list" });
+        break;
+      default:
+        setScreen({ name: "list" });
+    }
+  }
+
+  // [FIX-5] Telegram native BackButton — "list"dan tashqari barcha ekranlarda.
+  useEffect(() => {
+    const bb = getTelegram()?.BackButton;
+    if (!bb) return;
+    if (screen.name === "list") {
+      bb.hide();
+      return;
+    }
+    const handler = () => void goBack();
+    bb.onClick(handler);
+    bb.show();
+    return () => {
+      bb.offClick(handler);
+      bb.hide();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screen, lang]);
 
   if (phase === "loading") return <Center>{t(lang, "loading")}</Center>;
   if (phase === "no-tg") return <Center>📱 {t(lang, "open_in_tg")}</Center>;
@@ -574,6 +626,7 @@ function TestList({
   onGoAdmin: () => void;
   onChangeLang: (l: Lang) => void;
 }) {
+  const hasPremium = isAdmin(user) || user?.isPremium === true;
   return (
     <div style={page}>
       <div style={{ marginBottom: 16, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -616,14 +669,21 @@ function TestList({
       )}
       <h3 style={{ margin: "0 0 8px" }}>{t(lang, "tab_tests")}</h3>
       {tests.length === 0 && <p style={{ opacity: 0.6 }}>{t(lang, "no_tests")}</p>}
-      {tests.map((t2) => (
-        <button key={t2.id} onClick={() => onStart(t2.id)} style={card}>
-          <b>{t2.title}</b>
-          <span style={{ opacity: 0.6, fontSize: 12 }}>
-            {t2.questionCount} {t(lang, "questions_count")} · {t2.isDemo ? t(lang, "demo") : t2.tier}
-          </span>
-        </button>
-      ))}
+      {tests.map((t2) => {
+        const locked = t2.tier !== "free" && !t2.isDemo && !hasPremium;
+        return (
+          <button key={t2.id} onClick={() => onStart(t2.id)} style={locked ? { ...card, opacity: 0.85 } : card}>
+            <b>
+              {locked ? "🔒 " : ""}
+              {t2.title}
+            </b>
+            <span style={{ opacity: 0.6, fontSize: 12 }}>
+              {t2.questionCount} {t(lang, "questions_count")} ·{" "}
+              {locked ? `💎 ${t(lang, "premium_locked")}` : t2.isDemo ? t(lang, "demo") : t2.tier}
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -641,6 +701,7 @@ function SimulatorList({
   onStart: (id: string) => void;
   onBack: () => void;
 }) {
+  const hasPremium = isAdmin(user) || user?.isPremium === true;
   return (
     <div style={page}>
       <div style={{ marginBottom: 16 }}>
@@ -648,19 +709,26 @@ function SimulatorList({
         <p style={{ margin: 0, opacity: 0.6, fontSize: 13 }}>{user?.fullName}</p>
       </div>
       {simulators.length === 0 && <p style={{ opacity: 0.6 }}>{t(lang, "no_simulators")}</p>}
-      {simulators.map((s) => (
-        <button
-          key={s.id}
-          onClick={() => onStart(s.id)}
-          style={{ ...card, borderLeft: `4px solid ${s.color ?? colors.primary}` }}
-        >
-          <b>{s.name}</b>
-          {s.description && <span style={{ opacity: 0.7, fontSize: 13 }}>{s.description}</span>}
-          <span style={{ opacity: 0.6, fontSize: 12 }}>
-            {s.situationCount} {t(lang, "situations_count")} · {s.isDemo ? t(lang, "demo") : s.tier}
-          </span>
-        </button>
-      ))}
+      {simulators.map((s) => {
+        const locked = s.tier !== "free" && !s.isDemo && !hasPremium;
+        return (
+          <button
+            key={s.id}
+            onClick={() => onStart(s.id)}
+            style={{ ...card, borderLeft: `4px solid ${s.color ?? colors.primary}`, ...(locked ? { opacity: 0.85 } : {}) }}
+          >
+            <b>
+              {locked ? "🔒 " : ""}
+              {s.name}
+            </b>
+            {s.description && <span style={{ opacity: 0.7, fontSize: 13 }}>{s.description}</span>}
+            <span style={{ opacity: 0.6, fontSize: 12 }}>
+              {s.situationCount} {t(lang, "situations_count")} ·{" "}
+              {locked ? `💎 ${t(lang, "premium_locked")}` : s.isDemo ? t(lang, "demo") : s.tier}
+            </span>
+          </button>
+        );
+      })}
       <BackButton lang={lang} onClick={onBack} />
     </div>
   );
@@ -695,6 +763,7 @@ function CourseList({
   onOpen: (id: string) => void;
   onBack: () => void;
 }) {
+  const hasPremium = isAdmin(user) || user?.isPremium === true;
   return (
     <div style={page}>
       <div style={{ marginBottom: 16 }}>
@@ -702,16 +771,23 @@ function CourseList({
         <p style={{ margin: 0, opacity: 0.6, fontSize: 13 }}>{user?.fullName}</p>
       </div>
       {courses.length === 0 && <p style={{ opacity: 0.6 }}>{t(lang, "no_courses")}</p>}
-      {courses.map((c) => (
-        <button key={c.id} onClick={() => onOpen(c.id)} style={card}>
-          <b>{c.title}</b>
-          {c.description && <span style={{ opacity: 0.7, fontSize: 13 }}>{c.description}</span>}
-          <span style={{ opacity: 0.6, fontSize: 12 }}>
-            {c.completedCount}/{c.lessonsCount} {t(lang, "lessons_word")} · {c.isDemo ? t(lang, "demo") : c.tier}
-          </span>
-          <ProgressBar percent={c.percentage} />
-        </button>
-      ))}
+      {courses.map((c) => {
+        const locked = c.tier !== "free" && !c.isDemo && !hasPremium;
+        return (
+          <button key={c.id} onClick={() => onOpen(c.id)} style={locked ? { ...card, opacity: 0.85 } : card}>
+            <b>
+              {locked ? "🔒 " : ""}
+              {c.title}
+            </b>
+            {c.description && <span style={{ opacity: 0.7, fontSize: 13 }}>{c.description}</span>}
+            <span style={{ opacity: 0.6, fontSize: 12 }}>
+              {c.completedCount}/{c.lessonsCount} {t(lang, "lessons_word")} ·{" "}
+              {locked ? `💎 ${t(lang, "premium_locked")}` : c.isDemo ? t(lang, "demo") : c.tier}
+            </span>
+            <ProgressBar percent={c.percentage} />
+          </button>
+        );
+      })}
       <BackButton lang={lang} onClick={onBack} />
     </div>
   );
@@ -1076,13 +1152,19 @@ function LivePlay({
   const [done, setDone] = useState(false);
   const q = test.questions[i];
   const socketRef = useRef(getSocket());
+  const qIdRef = useRef<string | undefined>(q?.id);
+  qIdRef.current = q?.id; // [FIX-6] joriy savol id — natija korrelatsiyasi uchun
 
   useEffect(() => {
     const socket = socketRef.current;
     const onLeaderboard = (b: Leaderboard) => setBoard(b);
     const onAnswerResult = (r: LiveAnswerResult) => {
+      // [FIX-6] boshqa (eskirgan) savolning natijasini rad etamiz
+      if (r.questionId && qIdRef.current && r.questionId !== qIdRef.current) return;
+      setBusy(false);
       setFeedback(r.isCorrect);
       setScore(r.score);
+      haptic(r.isCorrect ? "success" : "error");
     };
     socket.on("leaderboard_update", onLeaderboard);
     socket.on("answer_result", onAnswerResult);
@@ -1095,13 +1177,14 @@ function LivePlay({
 
   function pick(optId: string) {
     if (busy || feedback !== null || !q) return;
-    setBusy(true);
+    setBusy(true); // [FIX-6] natija kelguncha bloklangan (300ms timer emas)
     socketRef.current.emit("answer", {
       sessionId: join.sessionId,
       questionId: q.id,
       optionId: optId,
     });
-    setTimeout(() => setBusy(false), 300);
+    // Xavfsizlik: natija yo'qolsa 6s dan keyin qayta urinishga ruxsat.
+    setTimeout(() => setBusy(false), 6000);
   }
 
   function next() {
@@ -1148,7 +1231,7 @@ function LivePlay({
       <LeaderboardInline lang={lang} board={board} />
       <h3 style={{ marginTop: 4 }}>{q.content}</h3>
       {q.options.map((o) => (
-        <button key={o.id} onClick={() => pick(o.id)} disabled={feedback !== null} style={card}>
+        <button key={o.id} onClick={() => pick(o.id)} disabled={busy || feedback !== null} style={card}>
           {o.text}
         </button>
       ))}
@@ -1179,12 +1262,17 @@ function DuelPlay({
   const [busy, setBusy] = useState(false);
   const q = start.questions[i];
   const socketRef = useRef(getSocket());
+  const qIdRef = useRef<string | undefined>(q?.id);
+  qIdRef.current = q?.id; // [FIX-6] joriy savol id
 
   useEffect(() => {
     const socket = socketRef.current;
-    const onResult = (r: { isCorrect: boolean; score: number }) => {
+    const onResult = (r: { isCorrect: boolean; score: number; questionId?: string }) => {
+      if (r.questionId && qIdRef.current && r.questionId !== qIdRef.current) return; // [FIX-6]
+      setBusy(false);
       setFeedback(r.isCorrect);
       setScore(r.score);
+      haptic(r.isCorrect ? "success" : "error");
     };
     socket.on("duel_answer_result", onResult);
     return () => {
@@ -1194,13 +1282,13 @@ function DuelPlay({
 
   function pick(optId: string) {
     if (busy || feedback !== null || !q) return;
-    setBusy(true);
+    setBusy(true); // [FIX-6] natija kelguncha bloklangan
     socketRef.current.emit("duel_answer", {
       duelId: start.duelId,
       questionId: q.id,
       optionId: optId,
     });
-    setTimeout(() => setBusy(false), 300);
+    setTimeout(() => setBusy(false), 6000); // xavfsizlik watchdog
   }
 
   async function next() {
@@ -1230,7 +1318,7 @@ function DuelPlay({
       </div>
       <h3 style={{ marginTop: 8 }}>{q.content}</h3>
       {q.options.map((o) => (
-        <button key={o.id} onClick={() => pick(o.id)} disabled={feedback !== null} style={card}>
+        <button key={o.id} onClick={() => pick(o.id)} disabled={busy || feedback !== null} style={card}>
           {o.text}
         </button>
       ))}
@@ -1299,7 +1387,7 @@ function PremiumScreen({ lang, user, onBack }: { lang: Lang; user: UserDto | nul
   const [msg, setMsg] = useState("");
 
   async function refresh() {
-    const [t2, st, rq] = await Promise.all([getTiers(), getSubscriptionStatus(), getMyPaymentRequests()]);
+    const [t2, st, rq] = await Promise.all([getTiers(lang), getSubscriptionStatus(), getMyPaymentRequests()]);
     setTiers(t2);
     setStatus(st);
     setRequests(rq);
@@ -1313,7 +1401,7 @@ function PremiumScreen({ lang, user, onBack }: { lang: Lang; user: UserDto | nul
     setSelected(tier);
     setMsg("");
     setReceipt(null);
-    setInstr(await getPaymentInstructions(tier));
+    setInstr(await getPaymentInstructions(tier, lang));
   }
 
   function onFile(e: ChangeEvent<HTMLInputElement>) {
@@ -1865,6 +1953,8 @@ function SimulatorResult({
   result: SimulatorFinishResult;
   onBack: () => void;
 }) {
+  const statLabels: Record<string, string> = {};
+  for (const d of result.statDefs ?? []) statLabels[d.key] = d.label ?? d.key;
   return (
     <Center>
       <h2 style={{ margin: 0 }}>{t(lang, "result")}</h2>
@@ -1883,7 +1973,7 @@ function SimulatorResult({
             key={key}
             style={{ padding: "4px 10px", borderRadius: 999, background: colors.surfaceAlt, fontSize: 13, fontWeight: 600 }}
           >
-            {key}: {val}
+            {statLabels[key] ?? key}: {val}
           </div>
         ))}
       </div>
@@ -1917,6 +2007,7 @@ function TestRunner({
     try {
       const res = await submitAnswer(attempt.attemptId, q.id, optId);
       setFeedback(res.isCorrect);
+      haptic(res.isCorrect ? "success" : "error");
     } finally {
       setBusy(false);
     }
@@ -1938,7 +2029,7 @@ function TestRunner({
       </p>
       <h3 style={{ marginTop: 8 }}>{q.content}</h3>
       {q.options.map((o) => (
-        <button key={o.id} onClick={() => pick(o.id)} disabled={feedback !== null} style={card}>
+        <button key={o.id} onClick={() => pick(o.id)} disabled={busy || feedback !== null} style={card}>
           {o.text}
         </button>
       ))}
