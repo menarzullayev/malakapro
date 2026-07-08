@@ -5,7 +5,6 @@ import {
   completeLesson,
   finishAttempt,
   finishDuel,
-  finishSimulator,
   getCourse,
   getCourses,
   getLesson,
@@ -26,7 +25,6 @@ import {
   startLesson,
   startSimulator,
   submitAnswer,
-  submitChoice,
   getTiers,
   getPaymentInstructions,
   getSubscriptionStatus,
@@ -61,7 +59,6 @@ import type {
   SimulatorFinishResult,
   SimulatorListItem,
   SimulatorStart,
-  StatMap,
   TestListItem,
   TierInfo,
   PaymentInstructions,
@@ -76,8 +73,8 @@ import type {
 } from "./types";
 import { getSocket } from "./socket";
 import { t, normLang, LANGS, LANG_LABEL, type Lang } from "./i18n";
-import { colors, page, card, primary, iconBtn, btn, navCard, iconBadge, pill, sectionTitle, gradBtn, heroCard, radius } from "./theme";
-import { ProgressRing, StatTiles, Badge, HeroHeader } from "./ui";
+import { colors, page, card, primary, iconBtn, btn, navCard, iconBadge, pill, sectionTitle, radius } from "./theme";
+import { ProgressRing, Badge, HeroHeader } from "./ui";
 import { Shell, Header, BottomNav } from "./shell/Chrome";
 import type { TabId } from "./shell/Chrome";
 import { Home } from "./screens/Home";
@@ -85,6 +82,10 @@ import { Tests } from "./screens/Tests";
 import { TestRun } from "./screens/TestRun";
 import { TestResult } from "./screens/TestResult";
 import { AttemptReview } from "./screens/AttemptReview";
+import { SimList } from "./screens/SimList";
+import { SimIntro } from "./screens/SimIntro";
+import { SimRun } from "./screens/SimRun";
+import { SimResult } from "./screens/SimResult";
 
 const LANG_KEY = "malakapro_lang";
 
@@ -96,6 +97,7 @@ type Screen =
   | { name: "result"; result: FinishResult }
   | { name: "attempt"; result: FinishResult }
   | { name: "sim-list" }
+  | { name: "sim-intro"; sim: SimulatorListItem }
   | { name: "sim-run"; start: SimulatorStart; simLang: string }
   | { name: "sim-result"; result: SimulatorFinishResult }
   | { name: "course-list" }
@@ -333,6 +335,7 @@ function AppInner() {
   // [FIX-5] Joriy ekranning "ortga" nishoni — inline onBack'lar bilan bir xil.
   async function goBack() {
     switch (screen.name) {
+      case "sim-intro":
       case "sim-run":
       case "sim-result":
         setScreen({ name: "sim-list" });
@@ -496,7 +499,7 @@ function AppInner() {
   }
   if (screen.name === "sim-run") {
     return (
-      <SimulatorRunner
+      <SimRun
         start={screen.start}
         lang={screen.simLang}
         onDone={(r) => setScreen({ name: "sim-result", result: r })}
@@ -504,19 +507,28 @@ function AppInner() {
     );
   }
   if (screen.name === "sim-result") {
-    return <SimulatorResult lang={lang} result={screen.result} onBack={() => setScreen({ name: "sim-list" })} />;
+    return <SimResult lang={lang} result={screen.result} onBack={() => setScreen({ name: "sim-list" })} />;
+  }
+  if (screen.name === "sim-intro") {
+    return (
+      <SimIntro
+        lang={lang}
+        sim={screen.sim}
+        onBack={() => setScreen({ name: "sim-list" })}
+        onStart={async () => {
+          const s = await startSimulator(screen.sim.id, lang);
+          setScreen({ name: "sim-run", start: s, simLang: lang });
+        }}
+      />
+    );
   }
   if (screen.name === "sim-list") {
     return (
-      <SimulatorList
+      <SimList
         lang={lang}
         user={user}
         simulators={simulators}
-        onBack={() => setScreen({ name: "list" })}
-        onStart={async (id) => {
-          const s = await startSimulator(id, lang);
-          setScreen({ name: "sim-run", start: s, simLang: lang });
-        }}
+        onOpen={(sim) => setScreen({ name: "sim-intro", sim })}
       />
     );
   }
@@ -863,52 +875,6 @@ function TestList({
           </button>
         );
       })}
-    </div>
-  );
-}
-
-function SimulatorList({
-  lang,
-  user,
-  simulators,
-  onStart,
-  onBack,
-}: {
-  lang: Lang;
-  user: UserDto | null;
-  simulators: SimulatorListItem[];
-  onStart: (id: string) => void;
-  onBack: () => void;
-}) {
-  const hasPremium = isAdmin(user) || user?.isPremium === true;
-  return (
-    <div style={page}>
-      <div style={{ marginBottom: 16 }}>
-        <h2 style={{ margin: 0 }}>🎭 {t(lang, "simulators_title")}</h2>
-        <p style={{ margin: 0, opacity: 0.6, fontSize: 13 }}>{user?.fullName}</p>
-      </div>
-      {simulators.length === 0 && <p style={{ opacity: 0.6 }}>{t(lang, "no_simulators")}</p>}
-      {simulators.map((s) => {
-        const locked = s.tier !== "free" && !s.isDemo && !hasPremium;
-        return (
-          <button
-            key={s.id}
-            onClick={() => onStart(s.id)}
-            style={{ ...card, borderLeft: `4px solid ${s.color ?? colors.primary}`, ...(locked ? { opacity: 0.85 } : {}) }}
-          >
-            <b>
-              {locked ? "🔒 " : ""}
-              {s.name}
-            </b>
-            {s.description && <span style={{ opacity: 0.7, fontSize: 13 }}>{s.description}</span>}
-            <span style={{ opacity: 0.6, fontSize: 12 }}>
-              {s.situationCount} {t(lang, "situations_count")} ·{" "}
-              {locked ? `💎 ${t(lang, "premium_locked")}` : s.isDemo ? t(lang, "demo") : s.tier}
-            </span>
-          </button>
-        );
-      })}
-      <BackButton lang={lang} onClick={onBack} />
     </div>
   );
 }
@@ -2044,133 +2010,6 @@ function StatBox({ label, value }: { label: string; value: number | string }) {
     >
       <div style={{ fontSize: 22, fontWeight: 700 }}>{value}</div>
       <div style={{ fontSize: 12, opacity: 0.6 }}>{label}</div>
-    </div>
-  );
-}
-
-function StatsBar({ stats, labels }: { stats: StatMap; labels: Record<string, string> }) {
-  const entries = Object.entries(stats);
-  if (entries.length === 0) return null;
-  return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "8px 0 16px" }}>
-      {entries.map(([key, val]) => (
-        <div
-          key={key}
-          style={{
-            padding: "4px 10px",
-            borderRadius: 999,
-            background: colors.surfaceAlt,
-            fontSize: 13,
-            fontWeight: 600,
-          }}
-        >
-          {labels[key] ?? key}: {val}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function SimulatorRunner({
-  start,
-  lang,
-  onDone,
-}: {
-  start: SimulatorStart;
-  lang: string;
-  onDone: (r: SimulatorFinishResult) => void;
-}) {
-  const [situation, setSituation] = useState(start.situation);
-  const [stats, setStats] = useState<StatMap>(start.stats);
-  const [total] = useState(start.total);
-  const [busy, setBusy] = useState(false);
-  const labels: Record<string, string> = {};
-  for (const d of start.statDefs) labels[d.key] = d.label ?? d.key;
-
-  async function pick(choiceId: string) {
-    if (busy || !situation) return;
-    setBusy(true);
-    try {
-      const res = await submitChoice(start.attemptId, situation.id, choiceId, lang);
-      setStats(res.stats);
-      if (res.done || !res.situation) {
-        onDone(await finishSimulator(start.attemptId));
-      } else {
-        setSituation(res.situation);
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (!situation) {
-    return <Center>{t(lang, "loading")}</Center>;
-  }
-
-  return (
-    <div style={page}>
-      <p style={{ opacity: 0.6, margin: 0 }}>
-        {situation.index + 1} / {total}
-      </p>
-      <StatsBar stats={stats} labels={labels} />
-      <h3 style={{ marginTop: 4 }}>{situation.content}</h3>
-      {situation.choices.map((c) => (
-        <button key={c.id} onClick={() => pick(c.id)} disabled={busy} style={card}>
-          {c.text}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function SimulatorResult({
-  lang,
-  result,
-  onBack,
-}: {
-  lang: Lang;
-  result: SimulatorFinishResult;
-  onBack: () => void;
-}) {
-  const statLabels: Record<string, string> = {};
-  for (const d of result.statDefs ?? []) statLabels[d.key] = d.label ?? d.key;
-  const statAccents = [colors.primary, colors.purple, colors.gold, colors.green, colors.indigo, colors.orange];
-  const statItems = Object.entries(result.stats).map(([key, val], idx) => ({
-    label: statLabels[key] ?? key,
-    value: val,
-    accent: statAccents[idx % statAccents.length],
-  }));
-  return (
-    <div style={page}>
-      <div style={{ ...heroCard("purple"), textAlign: "center" }}>
-        <div style={{ fontSize: 56, lineHeight: 1 }}>{result.rank?.emoji ?? "🏁"}</div>
-        <div style={{ fontSize: 24, fontWeight: 800, marginTop: 6 }}>
-          {result.rank?.name ?? `${result.score} ${t(lang, "total_score").toLowerCase()}`}
-        </div>
-        {result.rank?.desc && <p style={{ margin: "6px 0 0", opacity: 0.92, fontSize: 14 }}>{result.rank.desc}</p>}
-        <div
-          style={{
-            display: "inline-block",
-            marginTop: 12,
-            padding: "6px 14px",
-            borderRadius: radius.pill,
-            background: "rgba(255,255,255,.18)",
-            fontWeight: 700,
-          }}
-        >
-          {t(lang, "total_score")}: {result.score}
-        </div>
-      </div>
-
-      {statItems.length > 0 && (
-        <div style={{ marginTop: 16, display: "flex", flexWrap: "wrap", gap: 8 }}>
-          <StatTiles items={statItems} />
-        </div>
-      )}
-
-      <button onClick={onBack} style={gradBtn("brand", { width: "100%", marginTop: 20 })}>
-        {t(lang, "back_to_simulators")}
-      </button>
     </div>
   );
 }
