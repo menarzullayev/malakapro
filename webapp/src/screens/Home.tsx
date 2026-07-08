@@ -5,8 +5,8 @@ import { Icon } from "../icons";
 import { fmt } from "../theme";
 import { t } from "../i18n";
 import type { Lang } from "../i18n";
-import { getUserStats, getLeaderboard } from "../api";
-import type { ProfileStats, TestListItem, LiveTestListItem, UserLeaderboardRow } from "../types";
+import { getUserStats, getLeaderboard, getDailyChallenge } from "../api";
+import type { ProfileStats, TestListItem, LiveTestListItem, UserLeaderboardRow, DailyChallenge } from "../types";
 
 /**
  * Bosh ekran dashboard.
@@ -49,20 +49,23 @@ export function Home(props: HomeProps) {
   const [stats, setStats] = useState<ProfileStats | null>(null);
   const [weekly, setWeekly] = useState<UserLeaderboardRow[]>([]);
   const [me, setMe] = useState<UserLeaderboardRow | null>(null);
+  const [daily, setDaily] = useState<DailyChallenge | null>(null);
 
   useEffect(() => {
     void (async () => {
       try {
-        const [st, wk, all] = await Promise.all([
+        const [st, wk, all, dc] = await Promise.all([
           getUserStats(),
           getLeaderboard("week"),
           getLeaderboard("all"),
+          getDailyChallenge(),
         ]);
         setStats(st);
         setWeekly(wk.leaderboard);
         setMe(all.leaderboard.find((r) => r.userId === user?.id) ?? null);
+        setDaily(dc);
       } catch {
-        /* fallback seed qiymatlar ishlatiladi */
+        /* real ma'lumot yuklanmadi — halol bo'sh-holat qoladi */
       }
     })();
   }, [user?.id]);
@@ -80,7 +83,7 @@ export function Home(props: HomeProps) {
   const pointsLabel = me ? fmt(me.totalScore) : "—";
   const rankLabel = me ? `#${me.rank}` : "—";
   const avgLabel = stats ? `${stats.avgPercent}%` : "—";
-  const streak = stats?.testsCompleted ?? 0; // real seriya yo'q — bajarilgan testlar soni
+  const streak = stats?.streak ?? 0; // real ketma-ket faoliyat kunlari (server derived)
   const level = Math.max(1, Math.floor(score / 500) + 1);
   const levelPct = Math.min(100, Math.round(((score % 500) / 500) * 100));
   const levelRing = Math.round(163 * (1 - levelPct / 100));
@@ -330,8 +333,48 @@ export function Home(props: HomeProps) {
         ))}
       </div>
 
-      {/* daily-challenge kartasi olib tashlandi — backend yo'q edi, soxta 30%/+50XP
-          progress'ini real ko'rsatib bo'lmaydi (INTEGRITY). */}
+      {/* ── kunlik vazifa (REAL: bugun yakunlangan test soni, GET /user/daily-challenge) ── */}
+      {daily && (
+        <button
+          onClick={props.onGoTests}
+          style={{
+            marginTop: 16,
+            width: "100%",
+            textAlign: "left",
+            border: daily.done ? "none" : "1px solid var(--border)",
+            background: daily.done ? "linear-gradient(120deg,#22c55e,#16a34a)" : "var(--surface)",
+            borderRadius: 16,
+            padding: 14,
+            display: "flex",
+            alignItems: "center",
+            gap: 12,
+            cursor: "pointer",
+            boxShadow: daily.done ? "0 8px 20px rgba(34,197,94,.28)" : "var(--shadow)",
+          }}
+        >
+          <div
+            style={{
+              width: 44,
+              height: 44,
+              flex: "none",
+              borderRadius: 13,
+              background: daily.done ? "rgba(255,255,255,.2)" : "var(--surface-2)",
+              display: "grid",
+              placeItems: "center",
+            }}
+          >
+            <Icon name={daily.done ? "checkCircle" : "target"} color={daily.done ? "#fff" : "var(--brand)"} size={22} />
+          </div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 14, fontWeight: 750, color: daily.done ? "#fff" : "var(--text)" }}>{t(lang, "h_daily")}</div>
+            <div style={{ fontSize: 11.5, color: daily.done ? "rgba(255,255,255,.9)" : "var(--muted)", marginTop: 2 }}>
+              {daily.done
+                ? t(lang, "h_daily_done")
+                : `${daily.completedToday}/${daily.target} ${t(lang, "h_daily_test").toLowerCase()}`}
+            </div>
+          </div>
+        </button>
+      )}
 
       {/* ── upcoming live (faqat REAL jonli test bo'lsa) ── */}
       {liveItem && (

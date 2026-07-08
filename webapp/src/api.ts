@@ -32,6 +32,7 @@ import type {
   CertificateItem,
   CourseDetail,
   CourseListItem,
+  DailyChallenge,
   DuelResult,
   DuelStart,
   FileDownload,
@@ -307,6 +308,9 @@ export function getLeaderboard(period: "week" | "all"): Promise<UserLeaderboard>
 }
 export function getUserStats(): Promise<ProfileStats> {
   return req<ProfileStats>("/user/stats");
+}
+export function getDailyChallenge(): Promise<DailyChallenge> {
+  return req<DailyChallenge>("/user/daily-challenge");
 }
 /** Joriy foydalanuvchining aniq o'rni — top-N kesishidan mustaqil (server hisoblaydi). */
 export function getMyRank(period: "week" | "all"): Promise<{ rank: number | null }> {

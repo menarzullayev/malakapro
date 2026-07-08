@@ -17,6 +17,11 @@ export class UserController {
     return this.users.stats(req.user.sub);
   }
 
+  @Get("user/daily-challenge")
+  dailyChallenge(@Req() req: { user: { sub: string } }) {
+    return this.users.dailyChallenge(req.user.sub);
+  }
+
   /**
    * Referral qayd etish — bot `/start ref_<id>` deep-link'дан kelgan `code` (startParam).
    * Eslatma: bot start-param'ni webapp'ga `startapp`/`start` orqali uzatadi;

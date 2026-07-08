@@ -163,14 +163,72 @@ export class UserService {
     return ranked.find((r) => r.userId === userId)?.rank ?? null;
   }
 
-  /** Profil statistikasi — yakunlangan test soni, o'rtacha va eng yaxshi foiz. */
+  /**
+   * Real streak — ketma-ket faoliyat kunlari (test/simulyator/dars yakunlangan
+   * har qanday kun), UTC kun bo'yicha. Bugun faoliyat bo'lmasa ham (hali
+   * bajarilmagan bo'lsa) kechadan boshlab ketma-ketlik uzilmagan hisoblanadi —
+   * standart "joriy streak" semantikasi. Fabrikatsiya YO'Q — DB dan derived.
+   */
+  private async streak(userId: string): Promise<number> {
+    const [a, s, l] = await Promise.all([
+      this.prisma.attempt.findMany({
+        where: { userId, status: "completed", finishedAt: { not: null } },
+        select: { finishedAt: true },
+        orderBy: { finishedAt: "desc" },
+        take: 400,
+      }),
+      this.prisma.simulatorAttempt.findMany({
+        where: { userId, status: "completed", finishedAt: { not: null } },
+        select: { finishedAt: true },
+        orderBy: { finishedAt: "desc" },
+        take: 400,
+      }),
+      this.prisma.lessonAttempt.findMany({
+        where: { userId, status: "completed", finishedAt: { not: null } },
+        select: { finishedAt: true },
+        orderBy: { finishedAt: "desc" },
+        take: 400,
+      }),
+    ]);
+    const days = new Set<string>();
+    for (const row of [...a, ...s, ...l]) {
+      if (row.finishedAt) days.add(row.finishedAt.toISOString().slice(0, 10));
+    }
+    const cursor = new Date();
+    cursor.setUTCHours(0, 0, 0, 0);
+    if (!days.has(cursor.toISOString().slice(0, 10))) {
+      cursor.setUTCDate(cursor.getUTCDate() - 1); // bugun hali yo'q — kechadan boshlab sanaymiz
+    }
+    let streak = 0;
+    while (days.has(cursor.toISOString().slice(0, 10))) {
+      streak++;
+      cursor.setUTCDate(cursor.getUTCDate() - 1);
+    }
+    return streak;
+  }
+
+  /**
+   * Kunlik vazifa — bugun (UTC kun boshidan) yakunlangan test soni real hisoblanadi.
+   * Target qattiq belgilangan (1 test/kun) — soxta progress/mukofot YO'Q, faqat real son.
+   */
+  async dailyChallenge(userId: string): Promise<{ completedToday: number; target: number; done: boolean }> {
+    const target = 1;
+    const startOfDay = new Date();
+    startOfDay.setUTCHours(0, 0, 0, 0);
+    const completedToday = await this.prisma.attempt.count({
+      where: { userId, status: "completed", finishedAt: { gte: startOfDay } },
+    });
+    return { completedToday, target, done: completedToday >= target };
+  }
+
+  /** Profil statistikasi — yakunlangan test soni, o'rtacha, eng yaxshi foiz + real streak. */
   async stats(userId: string) {
     const attempts = await this.prisma.attempt.findMany({
       where: { userId },
       select: { percentage: true, status: true },
     });
     const s = profileStats(attempts);
-    const [simCount, lessonCount, certCount] = await Promise.all([
+    const [simCount, lessonCount, certCount, streak] = await Promise.all([
       this.prisma.simulatorAttempt.count({
         where: { userId, status: "completed" },
       }),
@@ -178,6 +236,7 @@ export class UserService {
         where: { userId, status: "completed" },
       }),
       this.prisma.certificate.count({ where: { userId, isDeleted: false } }),
+      this.streak(userId),
     ]);
     return {
       testsCompleted: s.completed,
@@ -186,6 +245,7 @@ export class UserService {
       simulatorsCompleted: simCount,
       lessonsCompleted: lessonCount,
       certificates: certCount,
+      streak,
     };
   }
 }

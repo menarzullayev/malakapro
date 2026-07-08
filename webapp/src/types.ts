@@ -442,6 +442,13 @@ export interface ProfileStats {
   simulatorsCompleted: number;
   lessonsCompleted: number;
   certificates: number;
+  streak: number; // real ketma-ket faoliyat kunlari (server derived)
+}
+
+export interface DailyChallenge {
+  completedToday: number;
+  target: number;
+  done: boolean;
 }
 
 export interface UserLeaderboardRow {

@@ -15,6 +15,7 @@ const dict: Dict = {
   uz: {
     // ── Umumiy / holat ──
     loading: "Yuklanmoqda...",
+    h_daily_done: "Bugungi vazifa bajarildi!",
     live_timed_out: "Vaqt tugadi — ball berilmadi",
     admin_f_perq: "Har savolga vaqt (soniya, ixtiyoriy)",
     admin_e_collections: "To'plamlar",
@@ -563,6 +564,7 @@ const dict: Dict = {
   },
   ru: {
     loading: "Загрузка...",
+    h_daily_done: "Задание дня выполнено!",
     live_timed_out: "Время истекло — баллы не начислены",
     admin_f_perq: "Время на вопрос (сек, необязательно)",
     admin_e_collections: "Подборки",
@@ -1101,6 +1103,7 @@ const dict: Dict = {
   },
   en: {
     loading: "Loading...",
+    h_daily_done: "Today's task is done!",
     live_timed_out: "Time's up — no points awarded",
     admin_f_perq: "Time per question (sec, optional)",
     admin_e_collections: "Collections",
