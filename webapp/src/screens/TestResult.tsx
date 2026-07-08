@@ -1,0 +1,285 @@
+import { useMemo } from "react";
+import { Icon } from "../icons";
+import { t } from "../i18n";
+import type { Lang } from "../i18n";
+import type { FinishResult } from "../types";
+
+/**
+ * Result — .dc.html spec `isResult` (587-636) 1:1.
+ * Katta progress RING (mpRing), verdict ikonka (award/target), 4 stat plitka,
+ * mukofot (XP/streak/rank), confetti (o'tганда), sertifikat CTA (o'tган && pct>=80),
+ * to'liq tahlil (review) + testlarga qaytish tugmalari.
+ *
+ * Drop-in almashtiruv: eski inline `Result` bilan bir xil asosiy props
+ * ({ lang, result, onBack }) + yangi onReview/onCert (App router ulaydi).
+ * FinishResult'да faqat score/total/percentage/status bor — shu bois
+ * skipped=0, wrong=total-score; XP/rank backend'дан kelmaydi (derivativ ko'rsatma).
+ */
+
+const RING_CIRC = 339; // 2·π·54, spec bilan bir xil (r=54)
+
+const CONFETTI_COLORS = ["#2AABEE", "#8b5cf6", "#f59e0b", "#22c55e", "#ef4444"];
+
+export function TestResult({
+  lang,
+  result,
+  onBack,
+  onReview,
+  onCert,
+}: {
+  lang: Lang;
+  result: FinishResult;
+  onBack: () => void;
+  onReview: () => void;
+  onCert: () => void;
+}) {
+  const pct = Math.max(0, Math.min(100, Math.round(result.percentage)));
+  const pass = /pass|o.?t/i.test(result.status || "") || pct >= 60;
+  const color = pass ? "#10b981" : "#ef4444";
+  const wrong = Math.max(0, result.total - result.score);
+  const canCert = pass && pct >= 80;
+  const xp = result.score * 10; // derivativ — backend XP qaytarmaydi
+
+  const confetti = useMemo(
+    () =>
+      pass
+        ? Array.from({ length: 16 }).map((_, n) => ({
+            left: `${n * 6.2 + 3}%`,
+            bg: CONFETTI_COLORS[n % 5],
+            dur: `${1.1 + (n % 5) * 0.25}s`,
+            delay: `${(n % 4) * 0.1}s`,
+          }))
+        : [],
+    [pass],
+  );
+
+  const stats = [
+    { n: result.total, l: t(lang, "st_total"), c: "var(--text)" },
+    { n: result.score, l: t(lang, "st_correct"), c: "#22c55e" },
+    { n: wrong, l: t(lang, "st_wrong"), c: "#ef4444" },
+    { n: 0, l: t(lang, "st_skip"), c: "var(--muted)" },
+  ];
+
+  return (
+    <div
+      style={{
+        position: "fixed",
+        inset: 0,
+        overflowY: "auto",
+        overflowX: "hidden",
+        background: "var(--canvas)",
+        color: "var(--text)",
+        fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+      }}
+      className="noscroll"
+    >
+      <div style={{ maxWidth: 560, margin: "0 auto", padding: "16px 16px 40px", textAlign: "center", position: "relative" }}>
+        {/* Confetti */}
+        {pass && (
+          <div style={{ position: "absolute", inset: "0 0 auto 0", height: 1, pointerEvents: "none" }}>
+            {confetti.map((c, n) => (
+              <span
+                key={n}
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: c.left,
+                  width: 8,
+                  height: 12,
+                  borderRadius: 2,
+                  background: c.bg,
+                  animation: `mpConf ${c.dur} ease-in ${c.delay} forwards`,
+                }}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Progress RING */}
+        <div
+          style={{
+            marginTop: 16,
+            position: "relative",
+            display: "inline-grid",
+            placeItems: "center",
+            animation: "mpPop .5s ease both",
+          }}
+        >
+          <svg width="160" height="160" viewBox="0 0 128 128" style={{ transform: "rotate(-90deg)" }}>
+            <circle cx="64" cy="64" r="54" fill="none" stroke="var(--surface-2)" strokeWidth="11" />
+            <circle
+              cx="64"
+              cy="64"
+              r="54"
+              fill="none"
+              stroke={color}
+              strokeWidth="11"
+              strokeLinecap="round"
+              strokeDasharray={RING_CIRC}
+              style={{
+                strokeDashoffset: Math.round(RING_CIRC * (1 - pct / 100)),
+                transition: "stroke-dashoffset 1s ease .2s",
+                animation: "mpRing 1s ease .2s both",
+              }}
+            />
+          </svg>
+          <div style={{ position: "absolute", textAlign: "center" }}>
+            <div style={{ fontSize: 40, fontWeight: 850, color, lineHeight: 1 }}>{pct}%</div>
+            <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>
+              {result.score} / {result.total} {t(lang, "correct_of")}
+            </div>
+          </div>
+        </div>
+
+        {/* Verdict */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 8,
+            fontSize: 24,
+            fontWeight: 800,
+            marginTop: 14,
+          }}
+        >
+          <Icon name={pass ? "award" : "target"} color={color} size={26} />
+          {pass ? t(lang, "passed_word") : t(lang, "failed_word")}
+        </div>
+
+        {/* Ball line */}
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "center",
+            gap: 16,
+            margin: "12px 0 2px",
+            fontSize: 12.5,
+            color: "var(--muted)",
+          }}
+        >
+          <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <Icon name="target" color="var(--muted)" size={15} /> {t(lang, "ball_word")}: {result.score} / {result.total}
+          </span>
+        </div>
+
+        {/* 4 stat plitka */}
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 8, margin: "18px 0 2px" }}>
+          {stats.map((st) => (
+            <div
+              key={st.l}
+              style={{
+                background: "var(--surface)",
+                border: "1px solid var(--border)",
+                borderRadius: 14,
+                padding: "11px 4px",
+                boxShadow: "var(--shadow)",
+              }}
+            >
+              <div style={{ fontSize: 19, fontWeight: 850, color: st.c, lineHeight: 1 }}>{st.n}</div>
+              <div style={{ fontSize: 9, color: "var(--muted)", letterSpacing: ".03em", marginTop: 4 }}>{st.l}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Mukofot */}
+        <div
+          style={{
+            textAlign: "left",
+            fontSize: 11,
+            fontWeight: 800,
+            letterSpacing: ".04em",
+            color: "var(--faint)",
+            margin: "16px 2px 7px",
+          }}
+        >
+          {t(lang, "reward_hdr")}
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 9, margin: "0 0 4px" }}>
+          <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 15, padding: "12px 6px", boxShadow: "var(--shadow)" }}>
+            <div style={{ fontSize: 18, fontWeight: 800, color: "var(--sim)" }}>+{xp}</div>
+            <div style={{ fontSize: 10.5, color: "var(--muted)" }}>{t(lang, "xp_word")}</div>
+          </div>
+          <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 15, padding: "12px 6px", boxShadow: "var(--shadow)" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 5, fontSize: 18, fontWeight: 800, color: "#b45309" }}>
+              <Icon name="flame" color="#b45309" size={16} />+1
+            </div>
+            <div style={{ fontSize: 10.5, color: "var(--muted)" }}>{t(lang, "streak_word")}</div>
+          </div>
+          <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 15, padding: "12px 6px", boxShadow: "var(--shadow)" }}>
+            <div style={{ fontSize: 18, fontWeight: 800, color: "var(--gold)" }}>▲1</div>
+            <div style={{ fontSize: 10.5, color: "var(--muted)" }}>{t(lang, "rank_up")}</div>
+          </div>
+        </div>
+
+        {/* Sertifikat CTA */}
+        {canCert && (
+          <button
+            onClick={onCert}
+            style={{
+              width: "100%",
+              marginTop: 14,
+              border: "none",
+              borderRadius: 14,
+              background: "linear-gradient(120deg,#10b981,#059669)",
+              color: "#fff",
+              fontWeight: 800,
+              fontSize: 14.5,
+              padding: 14,
+              cursor: "pointer",
+              boxShadow: "0 8px 20px rgba(16,185,129,.32)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+            }}
+          >
+            🎓 {t(lang, "get_cert")}
+          </button>
+        )}
+
+        {/* To'liq tahlil */}
+        <button
+          onClick={onReview}
+          style={{
+            width: "100%",
+            marginTop: 9,
+            border: "1.5px solid var(--brand)",
+            borderRadius: 14,
+            background: "var(--surface)",
+            color: "var(--brand)",
+            fontWeight: 800,
+            fontSize: 14,
+            padding: 13,
+            cursor: "pointer",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 8,
+          }}
+        >
+          🔍 {t(lang, "review_answers")}
+        </button>
+
+        {/* Ortga */}
+        <button
+          onClick={onBack}
+          style={{
+            width: "100%",
+            marginTop: 9,
+            border: "none",
+            borderRadius: 14,
+            background: "var(--surface-2)",
+            color: "var(--text)",
+            fontWeight: 700,
+            fontSize: 14,
+            padding: 13,
+            cursor: "pointer",
+          }}
+        >
+          {t(lang, "back_to_tests")}
+        </button>
+      </div>
+    </div>
+  );
+}

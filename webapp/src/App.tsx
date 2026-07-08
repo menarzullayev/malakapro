@@ -81,14 +81,20 @@ import { ProgressRing, StatTiles, Badge, HeroHeader } from "./ui";
 import { Shell, Header, BottomNav } from "./shell/Chrome";
 import type { TabId } from "./shell/Chrome";
 import { Home } from "./screens/Home";
+import { Tests } from "./screens/Tests";
+import { TestRun } from "./screens/TestRun";
+import { TestResult } from "./screens/TestResult";
+import { AttemptReview } from "./screens/AttemptReview";
 
 const LANG_KEY = "malakapro_lang";
 
 type Phase = "loading" | "no-tg" | "error" | "ready";
 type Screen =
   | { name: "list" }
+  | { name: "tests" }
   | { name: "test"; attempt: AttemptStart }
   | { name: "result"; result: FinishResult }
+  | { name: "attempt"; result: FinishResult }
   | { name: "sim-list" }
   | { name: "sim-run"; start: SimulatorStart; simLang: string }
   | { name: "sim-result"; result: SimulatorFinishResult }
@@ -353,6 +359,13 @@ function AppInner() {
       case "duel-result":
         setScreen({ name: "live-list" });
         break;
+      case "attempt":
+        setScreen({ name: "result", result: screen.result });
+        break;
+      case "result":
+      case "test":
+        setScreen({ name: "tests" });
+        break;
       default:
         setScreen({ name: "list" });
     }
@@ -399,6 +412,8 @@ function AppInner() {
     switch (name) {
       case "list":
         return { immersive: false, brand: true, back: false, tab: "home", title: "Malaka Pro", sub: t(lang, "h_home_sub") };
+      case "tests":
+        return { immersive: false, brand: true, back: false, tab: "tests", title: t(lang, "tab_tests"), sub: t(lang, "h_home_sub") };
       case "sim-list":
         return { immersive: false, brand: false, back: true, tab: "interaktiv", title: t(lang, "simulators_title") };
       case "course-list":
@@ -424,8 +439,10 @@ function AppInner() {
   function onTab(id: TabId) {
     switch (id) {
       case "home":
-      case "tests":
         setScreen({ name: "list" });
+        break;
+      case "tests":
+        setScreen({ name: "tests" });
         break;
       case "materials":
         setScreen({ name: "material-list" });
@@ -447,13 +464,35 @@ function AppInner() {
 
   const meta = chromeMeta(screen.name);
   const body: ReactNode = ((): ReactNode => {
-  if (screen.name === "test") {
+  if (screen.name === "tests") {
     return (
-      <TestRunner lang={lang} attempt={screen.attempt} onDone={(r) => setScreen({ name: "result", result: r })} />
+      <Tests
+        lang={lang}
+        user={user}
+        tests={tests}
+        onStart={async (id) => {
+          const a = await startAttempt(id, lang);
+          setScreen({ name: "test", attempt: a });
+        }}
+      />
     );
   }
+  if (screen.name === "test") {
+    return <TestRun lang={lang} attempt={screen.attempt} onDone={(r) => setScreen({ name: "result", result: r })} />;
+  }
   if (screen.name === "result") {
-    return <Result lang={lang} result={screen.result} onBack={() => setScreen({ name: "list" })} />;
+    return (
+      <TestResult
+        lang={lang}
+        result={screen.result}
+        onBack={() => setScreen({ name: "tests" })}
+        onReview={() => setScreen({ name: "attempt", result: screen.result })}
+        onCert={() => setScreen({ name: "certificates" })}
+      />
+    );
+  }
+  if (screen.name === "attempt") {
+    return <AttemptReview lang={lang} result={screen.result} onBack={() => setScreen({ name: "result", result: screen.result })} />;
   }
   if (screen.name === "sim-run") {
     return (
@@ -2131,105 +2170,6 @@ function SimulatorResult({
 
       <button onClick={onBack} style={gradBtn("brand", { width: "100%", marginTop: 20 })}>
         {t(lang, "back_to_simulators")}
-      </button>
-    </div>
-  );
-}
-
-function TestRunner({
-  lang,
-  attempt,
-  onDone,
-}: {
-  lang: Lang;
-  attempt: AttemptStart;
-  onDone: (r: FinishResult) => void;
-}) {
-  const [i, setI] = useState(0);
-  const [feedback, setFeedback] = useState<boolean | null>(null);
-  const [busy, setBusy] = useState(false);
-  const q = attempt.questions[i];
-
-  async function pick(optId: string) {
-    if (busy || feedback !== null) return;
-    setBusy(true);
-    try {
-      const res = await submitAnswer(attempt.attemptId, q.id, optId);
-      setFeedback(res.isCorrect);
-      haptic(res.isCorrect ? "success" : "error");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function next() {
-    setFeedback(null);
-    if (i + 1 < attempt.questions.length) {
-      setI(i + 1);
-    } else {
-      onDone(await finishAttempt(attempt.attemptId));
-    }
-  }
-
-  return (
-    <div style={page}>
-      <p style={{ opacity: 0.6, margin: 0 }}>
-        {i + 1} / {attempt.questions.length}
-      </p>
-      <h3 style={{ marginTop: 8 }}>{q.content}</h3>
-      {q.options.map((o) => (
-        <button key={o.id} onClick={() => pick(o.id)} disabled={busy || feedback !== null} style={card}>
-          {o.text}
-        </button>
-      ))}
-      {feedback !== null && (
-        <div style={{ marginTop: 14 }}>
-          <p style={{ fontWeight: 600 }}>{feedback ? `✅ ${t(lang, "correct")}` : `❌ ${t(lang, "wrong")}`}</p>
-          <button onClick={next} style={primary}>
-            {i + 1 < attempt.questions.length ? t(lang, "next") : t(lang, "finish")}
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Result({ lang, result, onBack }: { lang: Lang; result: FinishResult; onBack: () => void }) {
-  const wrong = Math.max(0, result.total - result.score);
-  const pass = result.percentage >= 60;
-  return (
-    <div style={page}>
-      <div
-        style={{
-          ...heroCard(pass ? "green" : result.percentage >= 40 ? "gold" : "live"),
-          display: "flex",
-          alignItems: "center",
-          gap: 18,
-        }}
-      >
-        <ProgressRing percent={result.percentage} size={112} accent="#fff" />
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 22, fontWeight: 800 }}>
-            {pass ? `🎉 ${t(lang, "result")}` : t(lang, "result")}
-          </div>
-          <div style={{ fontSize: 14, opacity: 0.92, marginTop: 4 }}>
-            {result.score} / {result.total} {t(lang, "correct_of")}
-          </div>
-        </div>
-      </div>
-
-      <div style={{ marginTop: 16 }}>
-        <StatTiles
-          items={[
-            { label: t(lang, "jami"), value: result.total, accent: colors.primary },
-            { label: t(lang, "correct"), value: result.score, accent: colors.green },
-            { label: t(lang, "wrong"), value: wrong, accent: colors.live },
-          ]}
-        />
-      </div>
-
-      <button onClick={onBack} style={gradBtn("brand", { width: "100%", marginTop: 20 })}>
-        {t(lang, "back_to_tests")}
       </button>
     </div>
   );
