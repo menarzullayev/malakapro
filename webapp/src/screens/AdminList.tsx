@@ -14,6 +14,8 @@ import {
   adminDeleteMaterialModule,
   adminDeleteLiveTest,
   adminListUsers,
+  adminListCollections,
+  adminDeleteCollection,
 } from "../api";
 import { ADMIN_META, tierLabel, tierCol, type AdminEntity } from "./Admin";
 
@@ -70,6 +72,14 @@ export function AdminList({
         } else if (entity === "live") {
           const items = await getLiveTests(lang);
           r = items.map((x) => ({ id: x.id, title: x.name, meta: `${x.scheduledTime ? new Date(x.scheduledTime).toLocaleString() : "—"} · ${x.questionCount} ${t(lang, "admin_word_questions")} · ${x.basePoints} ${t(lang, "admin_word_points")}`, tier: x.tier }));
+        } else if (entity === "collections") {
+          const items = await adminListCollections();
+          r = items.map((x) => ({
+            id: x.id,
+            title: x.title,
+            meta: `${x.testCount} ${t(lang, "savol_count_tests")} · ${x.isActive ? t(lang, "admin_coll_active") : t(lang, "admin_coll_inactive")}`,
+            tier: "",
+          }));
         } else {
           const { rows: users } = await adminListUsers({ pageSize: 100 });
           r = users.map((x) => ({
@@ -101,6 +111,7 @@ export function AdminList({
       else if (entity === "courses") await adminDeleteCourse(rowId);
       else if (entity === "materials") await adminDeleteMaterialModule(rowId);
       else if (entity === "live") await adminDeleteLiveTest(rowId);
+      else if (entity === "collections") await adminDeleteCollection(rowId);
       else return; // users — DELETE endpoint yo'q
       setRows((rs) => (rs || []).filter((r) => r.id !== rowId));
       setToast(t(lang, "admin_deleted"));
@@ -169,7 +180,9 @@ export function AdminList({
                 <div style={{ fontSize: 13.5, fontWeight: 750, color: "var(--text)", lineHeight: 1.25 }}>{r.title}</div>
                 <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 3, lineHeight: 1.35 }}>{r.meta}</div>
               </div>
-              <span style={{ flex: "none", fontSize: 10, fontWeight: 800, padding: "3px 8px", borderRadius: 999, background: softColor(tierCol(r.tier), 0.14), color: tierCol(r.tier) }}>{tierLabel(r.tier)}</span>
+              {r.tier && (
+                <span style={{ flex: "none", fontSize: 10, fontWeight: 800, padding: "3px 8px", borderRadius: 999, background: softColor(tierCol(r.tier), 0.14), color: tierCol(r.tier) }}>{tierLabel(r.tier)}</span>
+              )}
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 7, marginTop: 11 }}>
               <div style={{ flex: 1 }} />

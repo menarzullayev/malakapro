@@ -3,6 +3,8 @@ import type {
   AdminAddOptionDto,
   AdminAddQuestionDto,
   AdminAnalytics,
+  AdminCollectionRow,
+  AdminCreateCollectionDto,
   AdminCreateCourseDto,
   AdminCreateLiveTestDto,
   AdminCreateModuleDto,
@@ -11,6 +13,7 @@ import type {
   AdminMutationResult,
   AdminPaymentRequest,
   AdminTestDetail,
+  AdminUpdateCollectionDto,
   AdminUpdateCourseDto,
   AdminUpdateLiveTestDto,
   AdminUpdateModuleDto,
@@ -53,6 +56,8 @@ import type {
   SimulatorListItem,
   SimulatorStart,
   SubscriptionStatus,
+  TestCollectionDetail,
+  TestCollectionListItem,
   TestListItem,
   TierInfo,
   UserLeaderboard,
@@ -156,6 +161,12 @@ export function getProfile(token: string): Promise<UserDto> {
 // ─────────────── Testlar (M1) ───────────────
 export function getTests(lang: string): Promise<TestListItem[]> {
   return req<TestListItem[]>(`/tests?lang=${lang}`);
+}
+export function getTestCollections(lang: string): Promise<TestCollectionListItem[]> {
+  return req<TestCollectionListItem[]>(`/test-collections?lang=${lang}`);
+}
+export function getTestCollection(id: string, lang: string): Promise<TestCollectionDetail> {
+  return req<TestCollectionDetail>(`/test-collections/${id}?lang=${lang}`);
 }
 export function startAttempt(testId: string, lang: string): Promise<AttemptStart> {
   return req<AttemptStart>("/attempts/start", jsonPost({ testId, lang }));
@@ -369,6 +380,20 @@ export function adminUpdateOption(id: string, dto: AdminUpdateOptionDto): Promis
 }
 export function adminDeleteOption(id: string): Promise<AdminMutationResult> {
   return req<AdminMutationResult>(`/admin/options/${id}`, del());
+}
+
+// ─────────────── Admin — Test to'plamlari ───────────────
+export function adminCreateCollection(dto: AdminCreateCollectionDto): Promise<AdminMutationResult> {
+  return req<AdminMutationResult>("/admin/test-collections", jsonPost(dto));
+}
+export function adminListCollections(): Promise<AdminCollectionRow[]> {
+  return req<AdminCollectionRow[]>("/admin/test-collections");
+}
+export function adminUpdateCollection(id: string, dto: AdminUpdateCollectionDto): Promise<AdminMutationResult> {
+  return req<AdminMutationResult>(`/admin/test-collections/${id}`, jsonPatch(dto));
+}
+export function adminDeleteCollection(id: string): Promise<AdminMutationResult> {
+  return req<AdminMutationResult>(`/admin/test-collections/${id}`, del());
 }
 
 // ─────────────── Admin — Foydalanuvchilar ───────────────

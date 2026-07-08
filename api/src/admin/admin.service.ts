@@ -134,6 +134,18 @@ interface UpdateCourseDto {
   isActive?: boolean;
 }
 
+interface CreateCollectionDto {
+  order?: number;
+  translations: { lang: string; title: string; description?: string }[];
+  testIds?: string[];
+}
+
+interface UpdateCollectionDto {
+  order?: number;
+  isActive?: boolean;
+  testIds?: string[]; // berilsa — to'plam ichidagi testlar TO'LIQ shu ro'yxatga almashtiriladi
+}
+
 interface UpdateUserDto {
   role?: string; // faqat superadmin o'zgartira oladi (controllerda tekshiriladi)
   isPremium?: boolean;
@@ -355,6 +367,63 @@ export class AdminService {
     const o = await this.prisma.option.findUnique({ where: { id } });
     if (!o) throw new NotFoundException("Variant topilmadi");
     await this.prisma.option.update({ where: { id }, data: { isDeleted: true } });
+    return { id, deleted: true };
+  }
+
+  // ─────────────── Test to'plamlari (Collections) ───────────────
+  async createCollection(dto: CreateCollectionDto) {
+    const c = await this.prisma.testCollection.create({
+      data: {
+        order: dto.order ?? 0,
+        translations: { create: dto.translations },
+        items: dto.testIds?.length
+          ? { create: dto.testIds.map((testId, i) => ({ testId, order: i + 1 })) }
+          : undefined,
+      },
+      include: { _count: { select: { items: true } } },
+    });
+    return { id: c.id, testCount: c._count.items };
+  }
+
+  async listCollectionsAdmin() {
+    const rows = await this.prisma.testCollection.findMany({
+      where: { isDeleted: false },
+      include: { translations: true, _count: { select: { items: true } } },
+      orderBy: { order: "asc" },
+    });
+    return rows.map((c) => ({
+      id: c.id,
+      title: c.translations.find((x) => x.lang === "uz")?.title ?? c.translations[0]?.title ?? "",
+      testCount: c._count.items,
+      isActive: c.isActive,
+    }));
+  }
+
+  async updateCollection(id: string, dto: UpdateCollectionDto) {
+    const c = await this.prisma.testCollection.findUnique({ where: { id } });
+    if (!c) throw new NotFoundException("To'plam topilmadi");
+    await this.prisma.testCollection.update({
+      where: { id },
+      data: { order: dto.order ?? undefined, isActive: dto.isActive ?? undefined },
+    });
+    if (dto.testIds) {
+      await this.prisma.testCollectionItem.deleteMany({ where: { collectionId: id } });
+      if (dto.testIds.length) {
+        await this.prisma.testCollectionItem.createMany({
+          data: dto.testIds.map((testId, i) => ({ collectionId: id, testId, order: i + 1 })),
+        });
+      }
+    }
+    return { id, updated: true };
+  }
+
+  async softDeleteCollection(id: string) {
+    const c = await this.prisma.testCollection.findUnique({ where: { id } });
+    if (!c) throw new NotFoundException("To'plam topilmadi");
+    await this.prisma.testCollection.update({
+      where: { id },
+      data: { isDeleted: true, deletedAt: new Date() },
+    });
     return { id, deleted: true };
   }
 

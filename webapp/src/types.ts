@@ -8,6 +8,36 @@ export interface TestListItem {
   questionCount: number;
 }
 
+// ─────────────── Test to'plamlari (Collections) ───────────────
+export interface TestCollectionListItem {
+  id: string;
+  title: string;
+  description: string;
+  testCount: number;
+}
+export interface TestCollectionDetail {
+  id: string;
+  title: string;
+  description: string;
+  tests: TestListItem[];
+}
+export interface AdminCollectionRow {
+  id: string;
+  title: string;
+  testCount: number;
+  isActive: boolean;
+}
+export interface AdminCreateCollectionDto {
+  order?: number;
+  translations: { lang: string; title: string; description?: string }[];
+  testIds?: string[];
+}
+export interface AdminUpdateCollectionDto {
+  order?: number;
+  isActive?: boolean;
+  testIds?: string[];
+}
+
 export interface Option {
   id: string;
   text: string;

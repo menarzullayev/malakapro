@@ -52,6 +52,7 @@ import type { TabId } from "./shell/Chrome";
 import { Home } from "./screens/Home";
 import Onboarding from "./screens/Onboarding";
 import { Tests } from "./screens/Tests";
+import { TestCollectionDetail } from "./screens/TestCollectionDetail";
 import { TestRun } from "./screens/TestRun";
 import { TestResult } from "./screens/TestResult";
 import { AttemptReview } from "./screens/AttemptReview";
@@ -94,6 +95,7 @@ type Phase = "loading" | "no-tg" | "error" | "ready";
 type Screen =
   | { name: "list" }
   | { name: "tests" }
+  | { name: "collection-detail"; collectionId: string }
   | { name: "test"; attempt: AttemptStart }
   | { name: "result"; result: FinishResult }
   | { name: "attempt"; result: FinishResult }
@@ -436,6 +438,7 @@ function AppInner() {
         break;
       case "result":
       case "test":
+      case "collection-detail":
         setScreen({ name: "tests" });
         break;
       case "payment":
@@ -604,6 +607,21 @@ function AppInner() {
         lang={lang}
         user={user}
         tests={tests}
+        onStart={async (id) => {
+          const a = await startAttempt(id, lang);
+          setScreen({ name: "test", attempt: a });
+        }}
+        onOpenCollection={(collectionId) => setScreen({ name: "collection-detail", collectionId })}
+      />
+    );
+  }
+  if (screen.name === "collection-detail") {
+    return (
+      <TestCollectionDetail
+        lang={lang}
+        user={user}
+        collectionId={screen.collectionId}
+        onBack={() => setScreen({ name: "tests" })}
         onStart={async (id) => {
           const a = await startAttempt(id, lang);
           setScreen({ name: "test", attempt: a });

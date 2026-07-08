@@ -11,6 +11,7 @@ import {
   getCourses,
   getMaterials,
   getLiveTests,
+  adminListCollections,
 } from "../api";
 import type { AdminAnalytics, AdminPaymentRequest } from "../types";
 
@@ -23,9 +24,9 @@ import type { AdminAnalytics, AdminPaymentRequest } from "../types";
  * admin-list(entity); to'lov karta → admin-payments.
  */
 
-export type AdminEntity = "tests" | "sims" | "courses" | "materials" | "live" | "users";
+export type AdminEntity = "tests" | "sims" | "courses" | "materials" | "live" | "collections" | "users";
 
-export const ADMIN_ENTITIES: AdminEntity[] = ["tests", "sims", "courses", "materials", "live", "users"];
+export const ADMIN_ENTITIES: AdminEntity[] = ["tests", "sims", "courses", "materials", "live", "collections", "users"];
 
 export const ADMIN_META: Record<AdminEntity, { icon: string; color: string; labelKey: string; singularKey: string }> = {
   tests: { icon: "tests", color: "#2AABEE", labelKey: "admin_e_tests", singularKey: "admin_s_tests" },
@@ -33,6 +34,7 @@ export const ADMIN_META: Record<AdminEntity, { icon: string; color: string; labe
   courses: { icon: "bookOpen", color: "#22c55e", labelKey: "admin_e_courses", singularKey: "admin_s_courses" },
   materials: { icon: "materials", color: "#14b8a6", labelKey: "admin_e_materials", singularKey: "admin_s_materials" },
   live: { icon: "radio2", color: "#ef4444", labelKey: "admin_e_live", singularKey: "admin_s_live" },
+  collections: { icon: "layers", color: "#f97316", labelKey: "admin_e_collections", singularKey: "admin_s_collections" },
   users: { icon: "users", color: "#6366f1", labelKey: "admin_e_users", singularKey: "admin_s_users" },
 };
 
@@ -86,7 +88,7 @@ export function Admin({
   useEffect(() => {
     void (async () => {
       try {
-        const [a, pend, all, tests, sims, courses, materials, live] = await Promise.all([
+        const [a, pend, all, tests, sims, courses, materials, live, collections] = await Promise.all([
           getAdminAnalytics(),
           getAdminPaymentRequests("pending").catch(() => [] as AdminPaymentRequest[]),
           getAdminPaymentRequests().catch(() => [] as AdminPaymentRequest[]),
@@ -95,6 +97,7 @@ export function Admin({
           getCourses(lang).catch(() => []),
           getMaterials(lang).catch(() => []),
           getLiveTests(lang).catch(() => []),
+          adminListCollections().catch(() => []),
         ]);
         setStats(a);
         setPending(pend);
@@ -105,6 +108,7 @@ export function Admin({
           courses: courses.length,
           materials: materials.length,
           live: live.length,
+          collections: collections.length,
           users: a.users.total,
         });
       } catch (e) {
@@ -230,9 +234,6 @@ export function Admin({
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 9 }}>
         {ADMIN_ENTITIES.map((e) => {
           const m = ADMIN_META[e];
-          // Foydalanuvchilar: boshqaruv ro'yxati endpoint'i YO'Q — real sonni ko'rsatamiz,
-          // lekin ishlaydigan boshqaruv havolasidek taqdim etmaymiz (bosilmaydigan plitka).
-          const isUsers = e === "users";
           const common = {
             textAlign: "left" as const,
             border: "1px solid var(--border)",
@@ -243,28 +244,13 @@ export function Admin({
             position: "relative" as const,
             fontFamily: "inherit",
           };
-          const inner = (
-            <>
+          return (
+            <button key={e} onClick={() => onOpenList(e)} style={{ ...common, cursor: "pointer" }}>
               <span style={{ width: 38, height: 38, borderRadius: 11, background: m.color, display: "grid", placeItems: "center", boxShadow: `0 6px 14px ${softColor(m.color, 0.3)}` }}>
                 <Icon name={m.icon} color="#fff" size={20} />
               </span>
               <div style={{ fontSize: 22, fontWeight: 850, color: "var(--text)", marginTop: 11, lineHeight: 1 }}>{fmt(counts[e] ?? 0)}</div>
               <div style={{ fontSize: 12.5, color: "var(--muted)", fontWeight: 650, marginTop: 3 }}>{t(lang, m.labelKey)}</div>
-              {isUsers && (
-                <div style={{ fontSize: 10, color: "var(--faint)", fontWeight: 600, marginTop: 3 }}>{t(lang, "admin_users_nolist")}</div>
-              )}
-            </>
-          );
-          if (isUsers) {
-            return (
-              <div key={e} style={{ ...common, cursor: "default" }}>
-                {inner}
-              </div>
-            );
-          }
-          return (
-            <button key={e} onClick={() => onOpenList(e)} style={{ ...common, cursor: "pointer" }}>
-              {inner}
             </button>
           );
         })}

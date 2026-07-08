@@ -19,6 +19,56 @@ export class TestsService {
     private readonly redis: RedisService,
   ) {}
 
+  /** Test to'plamlari ro'yxati (jamlangan ko'rinish). */
+  async listCollections(lang: string) {
+    const rows = await this.prisma.testCollection.findMany({
+      where: { isDeleted: false, isActive: true },
+      include: { translations: true, _count: { select: { items: true } } },
+      orderBy: { order: "asc" },
+    });
+    return rows.map((c) => ({
+      id: c.id,
+      title: tr(c.translations, lang)?.title ?? "",
+      description: tr(c.translations, lang)?.description ?? "",
+      testCount: c._count.items,
+    }));
+  }
+
+  /** Bitta to'plam detali — ichidagi (real, faol) testlar ro'yxati bilan. */
+  async getCollection(id: string, lang: string) {
+    const c = await this.prisma.testCollection.findFirst({
+      where: { id, isDeleted: false },
+      include: {
+        translations: true,
+        items: {
+          orderBy: { order: "asc" },
+          include: {
+            test: {
+              include: { translations: true, _count: { select: { questions: true } } },
+            },
+          },
+        },
+      },
+    });
+    if (!c) throw new NotFoundException("To'plam topilmadi");
+    return {
+      id: c.id,
+      title: tr(c.translations, lang)?.title ?? "",
+      description: tr(c.translations, lang)?.description ?? "",
+      tests: c.items
+        .filter((it) => !it.test.isDeleted && it.test.isActive)
+        .map((it) => ({
+          id: it.test.id,
+          title: tr(it.test.translations, lang)?.title ?? "",
+          timeLimit: it.test.timeLimit,
+          tier: it.test.tier,
+          isDemo: it.test.isDemo,
+          kind: it.test.kind,
+          questionCount: it.test._count.questions,
+        })),
+    };
+  }
+
   async list(lang: string) {
     // Cache-aside [MP-012]: testlar ro'yxati kam o'zgaradi. Redis yo'q bo'lsa
     // `cached` to'g'ridan-to'g'ri loader'ni ishga tushiradi (DB fallback).

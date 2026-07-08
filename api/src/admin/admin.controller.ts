@@ -114,6 +114,27 @@ export class AdminController {
     return this.admin.softDeleteCourse(id);
   }
 
+  // ─────────────── Test to'plamlari (Collections) ───────────────
+  @Post("test-collections")
+  createCollection(@Body() dto: Parameters<AdminService["createCollection"]>[0]) {
+    return this.admin.createCollection(dto);
+  }
+
+  @Get("test-collections")
+  listCollectionsAdmin() {
+    return this.admin.listCollectionsAdmin();
+  }
+
+  @Patch("test-collections/:id")
+  updateCollection(@Param("id") id: string, @Body() dto: Parameters<AdminService["updateCollection"]>[1]) {
+    return this.admin.updateCollection(id, dto);
+  }
+
+  @Delete("test-collections/:id")
+  removeCollection(@Param("id") id: string) {
+    return this.admin.softDeleteCollection(id);
+  }
+
   // ─────────────── Foydalanuvchilar ───────────────
   @Get("users")
   listUsers(

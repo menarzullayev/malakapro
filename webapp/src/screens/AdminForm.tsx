@@ -27,6 +27,11 @@ import {
   adminDeleteLiveTest,
   adminListUsers,
   adminUpdateUser,
+  adminCreateCollection,
+  adminUpdateCollection,
+  adminDeleteCollection,
+  adminListCollections,
+  getTestCollection,
 } from "../api";
 import { getDraftQuestions, resetDraftQuestions } from "./adminDraft";
 
@@ -62,6 +67,7 @@ interface Draft {
   ball?: string;
   livetime?: string;
   pub?: boolean;
+  collTestIds?: string[];
   isPremium?: boolean;
   isBlocked?: boolean;
 }
@@ -70,7 +76,7 @@ const label: CSSProperties = { fontSize: 12, fontWeight: 700, color: "var(--mute
 const field: CSSProperties = { width: "100%", border: "1px solid var(--border)", borderRadius: 12, padding: "12px 13px", fontSize: 14, background: "var(--surface)", color: "var(--text)", outline: "none", fontFamily: "inherit" };
 
 /** Backend'da UPDATE (PATCH meta) qo'llab-quvvatlanadigan entity'lar. */
-const SUPPORTS_UPDATE: AdminEntity[] = ["tests", "sims", "courses", "materials", "live"];
+const SUPPORTS_UPDATE: AdminEntity[] = ["tests", "sims", "courses", "materials", "live", "collections"];
 
 export function AdminForm({
   lang,
@@ -91,10 +97,28 @@ export function AdminForm({
   const editing = !!id;
   const isUsers = entity === "users";
   const isSuperadmin = currentUserRole === "superadmin";
-  const [f, setF] = useState<Draft>({ pub: true });
+  const [f, setF] = useState<Draft>({ pub: true, collTestIds: [] });
   const [toast, setToast] = useState("");
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(editing);
+  const [allTests, setAllTests] = useState<{ id: string; title: string }[]>([]);
+
+  // To'plam (collections) — testlar checklisti uchun barcha real testlar.
+  useEffect(() => {
+    if (entity !== "collections") return;
+    let alive = true;
+    void (async () => {
+      try {
+        const rows = await getTests(lang);
+        if (alive) setAllTests(rows.map((r) => ({ id: r.id, title: r.title })));
+      } catch {
+        /* xato — bo'sh ro'yxat qoladi */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [entity, lang]);
 
   const usersCannotCreate = isUsers && !editing; // foydalanuvchi faqat Telegram orqali yaratiladi
   const canSave = !usersCannotCreate;
@@ -129,6 +153,21 @@ export function AdminForm({
         } else if (entity === "live") {
           const x = (await getLiveTests(lang)).find((r) => r.id === id);
           if (x && alive) setF((p) => ({ ...p, name: x.name, tier: x.isPremium ? "premium" : "free", ball: String(x.basePoints || "") }));
+        } else if (entity === "collections") {
+          const [rows, detail] = await Promise.all([
+            adminListCollections(),
+            getTestCollection(id!, lang).catch(() => null),
+          ]);
+          const x = rows.find((r) => r.id === id);
+          if (alive) {
+            setF((p) => ({
+              ...p,
+              title: x?.title ?? detail?.title ?? "",
+              desc: detail?.description ?? "",
+              pub: x?.isActive ?? true,
+              collTestIds: detail?.tests.map((t2) => t2.id) ?? [],
+            }));
+          }
         } else if (isUsers) {
           const { rows } = await adminListUsers({ pageSize: 100 });
           const x = rows.find((r) => r.id === id);
@@ -157,7 +196,7 @@ export function AdminForm({
   async function save() {
     if (!canSave || saving) return;
     if (!isUsers) {
-      const primary = (entity === "tests" || entity === "courses" ? f.title : f.name) ?? "";
+      const primary = (entity === "tests" || entity === "courses" || entity === "collections" ? f.title : f.name) ?? "";
       if (!editing && !primary.trim()) {
         flash(t(lang, "admin_name_required"));
         return;
@@ -244,6 +283,15 @@ export function AdminForm({
             questionIds: [],
           });
         }
+      } else if (entity === "collections") {
+        if (editing) {
+          await adminUpdateCollection(id!, { isActive: f.pub, testIds: f.collTestIds ?? [] });
+        } else {
+          await adminCreateCollection({
+            translations: [{ lang: "uz", title: f.title!.trim(), description: (f.desc || "").trim() }],
+            testIds: f.collTestIds ?? [],
+          });
+        }
       } else if (isUsers && editing) {
         await adminUpdateUser(id!, {
           role: isSuperadmin ? f.role : undefined,
@@ -269,6 +317,7 @@ export function AdminForm({
       else if (entity === "courses") await adminDeleteCourse(id);
       else if (entity === "materials") await adminDeleteMaterialModule(id);
       else if (entity === "live") await adminDeleteLiveTest(id);
+      else if (entity === "collections") await adminDeleteCollection(id);
       onCancel();
     } catch {
       /* xato toast api.ts orqali */
@@ -446,6 +495,47 @@ export function AdminForm({
               </div>
             </>
           )}
+          {entity === "collections" && (
+            <>
+              <div style={{ marginBottom: 13 }}>
+                <div style={label}>{t(lang, "admin_f_title")}</div>
+                <input value={f.title || ""} onChange={(e) => set("title", e.target.value)} placeholder={t(lang, "admin_ph_module")} style={field} />
+              </div>
+              <div style={{ marginBottom: 13 }}>
+                <div style={label}>{t(lang, "admin_f_desc")}</div>
+                <input value={f.desc || ""} onChange={(e) => set("desc", e.target.value)} placeholder={t(lang, "admin_ph_desc")} style={field} />
+              </div>
+              <div style={{ marginBottom: 13 }}>
+                <div style={label}>{t(lang, "admin_coll_pick_tests")}</div>
+                <div style={{ border: "1px solid var(--border)", borderRadius: 12, background: "var(--surface)", maxHeight: 260, overflowY: "auto" }}>
+                  {allTests.length === 0 && (
+                    <div style={{ padding: 14, fontSize: 12.5, color: "var(--faint)", textAlign: "center" }}>{t(lang, "no_tests")}</div>
+                  )}
+                  {allTests.map((tst) => {
+                    const checked = (f.collTestIds ?? []).includes(tst.id);
+                    return (
+                      <label
+                        key={tst.id}
+                        style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderBottom: "1px solid var(--border)", cursor: "pointer", fontSize: 13 }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setF((p) => {
+                              const cur = p.collTestIds ?? [];
+                              return { ...p, collTestIds: checked ? cur.filter((x) => x !== tst.id) : [...cur, tst.id] };
+                            })
+                          }
+                        />
+                        <span style={{ flex: 1, minWidth: 0, color: "var(--text)" }}>{tst.title}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
+          )}
 
           {showCat && (
             <div style={{ marginBottom: 13 }}>
@@ -461,8 +551,8 @@ export function AdminForm({
             </div>
           )}
 
-          {/* tier */}
-          {!isUsers && (
+          {/* tier — to'plamlarда tarif tushunchasi yo'q */}
+          {!isUsers && entity !== "collections" && (
             <div style={{ marginBottom: 13 }}>
               <div style={label}>{t(lang, "admin_f_tier")}</div>
               <Seg opts={tierOpts} cur={f.tier} onPick={(k) => set("tier", k)} />

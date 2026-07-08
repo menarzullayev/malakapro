@@ -1,21 +1,19 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 import type { UserDto } from "@malakapro/shared";
 import { Icon } from "../icons";
 import { t } from "../i18n";
 import type { Lang } from "../i18n";
 import { softColor } from "../theme";
-import type { TestListItem } from "../types";
+import type { TestCollectionListItem, TestListItem } from "../types";
+import { getTestCollections } from "../api";
 
 /**
  * Tests tab — .dc.html spec `isTests` (364-427 + vals_tests 3575) uslubida 1:1.
- * Kategoriya chip'lari (segmented) + info banner + test kartalari
- * (ikonka + nom + meta + tier/lock badge). Real getTests(lang) ma'lumoti bilan
- * ishlaydi; premium-gating user.isAdmin||isPremium bo'yicha.
- *
- * ⚠️ Kolleksiyalar (testColls) va sinov/coll-detail spec seed'ida bo'lgan,
- * lekin backend'da endpoint yo'q — shu bois bu bo'lim (collections) hozircha
- * qoldirildi (TODO), tekis testlar ro'yxati render qilinadi.
+ * Kategoriya chip'lari (segmented) + to'plamlar (real GET /test-collections) +
+ * info banner + test kartalari (ikonka + nom + meta + tier/lock badge).
+ * Real getTests(lang) ma'lumoti bilan ishlaydi; premium-gating
+ * user.isAdmin||isPremium bo'yicha.
  */
 
 function isAdmin(user: UserDto | null): boolean {
@@ -39,13 +37,31 @@ export function Tests({
   user,
   tests,
   onStart,
+  onOpenCollection,
 }: {
   lang: Lang;
   user: UserDto | null;
   tests: TestListItem[];
   onStart: (id: string) => void;
+  onOpenCollection: (id: string) => void;
 }) {
   const hasPremium = isAdmin(user) || user?.isPremium === true;
+
+  const [collections, setCollections] = useState<TestCollectionListItem[]>([]);
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      try {
+        const rows = await getTestCollections(lang);
+        if (alive) setCollections(rows);
+      } catch {
+        if (alive) setCollections([]);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [lang]);
 
   const kinds = useMemo(() => {
     const set = new Set<string>();
@@ -64,6 +80,40 @@ export function Tests({
 
   return (
     <div style={{ maxWidth: 640, margin: "0 auto", padding: "4px 16px 24px" }}>
+      {/* To'plamlar — faqat REAL ma'lumot bo'lsa (fabrikatsiya yo'q) */}
+      {collections.length > 0 && (
+        <>
+          <div style={{ fontSize: 13, fontWeight: 800, color: "var(--muted)", margin: "6px 2px 8px", textTransform: "uppercase", letterSpacing: ".03em" }}>
+            {t(lang, "collections_title")}
+          </div>
+          <div style={{ display: "flex", gap: 10, overflowX: "auto", paddingBottom: 4, marginBottom: 16 }} className="noscroll">
+            {collections.map((c) => (
+              <button
+                key={c.id}
+                onClick={() => onOpenCollection(c.id)}
+                style={{
+                  flex: "none",
+                  width: 200,
+                  textAlign: "left",
+                  border: "1px solid var(--border)",
+                  borderRadius: 15,
+                  background: "linear-gradient(135deg, var(--surface), var(--surface-2))",
+                  padding: 14,
+                  cursor: "pointer",
+                  boxShadow: "var(--shadow)",
+                }}
+              >
+                <Icon name="layers" color="var(--brand)" size={22} />
+                <div style={{ fontSize: 13.5, fontWeight: 750, color: "var(--text)", marginTop: 8, lineHeight: 1.3 }}>{c.title}</div>
+                <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4 }}>
+                  {c.testCount} {t(lang, "savol_count_tests")}
+                </div>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+
       {/* Kategoriya chip'lari (segmented) */}
       {cats.length > 1 && (
         <div

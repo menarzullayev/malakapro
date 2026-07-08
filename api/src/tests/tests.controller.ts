@@ -12,6 +12,16 @@ export class TestsController {
     return this.tests.list(lang);
   }
 
+  @Get("test-collections")
+  listCollections(@Query("lang") lang = "uz") {
+    return this.tests.listCollections(lang);
+  }
+
+  @Get("test-collections/:id")
+  getCollection(@Param("id") id: string, @Query("lang") lang = "uz") {
+    return this.tests.getCollection(id, lang);
+  }
+
   @Get("tests/:id")
   get(@Param("id") id: string, @Query("lang") lang = "uz") {
     return this.tests.getTest(id, lang);
