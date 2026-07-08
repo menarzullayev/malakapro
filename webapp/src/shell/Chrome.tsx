@@ -43,6 +43,7 @@ export function Header({
   lang,
   onLang,
   fullscreen,
+  canFullscreen = false,
   onToggleFull,
   theme,
   onToggleTheme,
@@ -55,6 +56,7 @@ export function Header({
   lang: Lang;
   onLang: (l: Lang) => void;
   fullscreen: boolean;
+  canFullscreen?: boolean;
   onToggleFull: () => void;
   theme: "light" | "dark";
   onToggleTheme: () => void;
@@ -69,7 +71,9 @@ export function Header({
         display: "flex",
         alignItems: "center",
         gap: 10,
-        padding: "8px 12px 10px",
+        // [Bot API 8.0] Fullscreen'da Telegram tepa boshqaruvi ostidan tushmaslik uchun
+        // content-safe-area inset (Telegram avtomat --tg-content-safe-area-inset-top beradi).
+        padding: "calc(8px + var(--tg-content-safe-area-inset-top, 0px)) 12px 10px",
         flex: "none",
         background: "var(--header-bg)",
         backdropFilter: "blur(8px)",
@@ -144,6 +148,7 @@ export function Header({
             <LangPill key={code} code={code} active={lang === code} onSel={() => onLang(code)} />
           ))}
         </div>
+        {canFullscreen && (
         <button
           onClick={onToggleFull}
           aria-label="Full ekran"
@@ -171,6 +176,7 @@ export function Header({
             </svg>
           )}
         </button>
+        )}
         <button
           onClick={onToggleTheme}
           aria-label="Tema"
@@ -227,7 +233,7 @@ export function BottomNav({ active, onSelect, lang }: { active: TabId; onSelect:
         zIndex: 4,
         flex: "none",
         display: "flex",
-        padding: "7px 6px calc(7px + env(safe-area-inset-bottom))",
+        padding: "7px 6px calc(7px + var(--tg-safe-area-inset-bottom, env(safe-area-inset-bottom)))",
         background: "var(--nav-bg)",
         backdropFilter: "blur(14px)",
         WebkitBackdropFilter: "blur(14px)",

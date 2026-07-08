@@ -32,19 +32,66 @@ export interface TgHaptic {
   selectionChanged: () => void;
 }
 
+export interface TgInset {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
 export interface TgWebApp {
   initData: string;
   initDataUnsafe: { user?: TgUser; start_param?: string };
   colorScheme: "light" | "dark";
+  version?: string;
   ready: () => void;
   expand: () => void;
   BackButton?: TgBackButton;
   MainButton?: TgMainButton;
   HapticFeedback?: TgHaptic;
+  // [Bot API 8.0] Fullscreen + safe-area
+  isVersionAtLeast?: (version: string) => boolean;
+  isFullscreen?: boolean;
+  requestFullscreen?: () => void;
+  exitFullscreen?: () => void;
+  disableVerticalSwipes?: () => void;
+  enableVerticalSwipes?: () => void;
+  onEvent?: (event: string, cb: (payload?: unknown) => void) => void;
+  offEvent?: (event: string, cb: (payload?: unknown) => void) => void;
+  safeAreaInset?: TgInset;
+  contentSafeAreaInset?: TgInset;
 }
 
 export function getTelegram(): TgWebApp | undefined {
   return (window as unknown as { Telegram?: { WebApp?: TgWebApp } }).Telegram?.WebApp;
+}
+
+/** Fullscreen (Bot API 8.0) qo'llab-quvvatlanadimi — versiya + metod mavjudligi. */
+export function supportsFullscreen(): boolean {
+  const tg = getTelegram();
+  return !!(
+    tg &&
+    typeof tg.requestFullscreen === "function" &&
+    typeof tg.isVersionAtLeast === "function" &&
+    tg.isVersionAtLeast("8.0")
+  );
+}
+
+/** Joriy fullscreen holati. */
+export function isFullscreenNow(): boolean {
+  return !!getTelegram()?.isFullscreen;
+}
+
+/** Fullscreen'ni yoqish/o'chirish — qo'llab-quvvatlanmasa jimgina o'tadi. */
+export function setFullscreen(on: boolean): void {
+  const tg = getTelegram();
+  if (!supportsFullscreen() || !tg) return;
+  try {
+    if (on) tg.requestFullscreen?.();
+    else tg.exitFullscreen?.();
+  } catch {
+    /* qo'llab-quvvatlanmadi — e'tibor bermaymiz */
+  }
 }
 
 /** Haptik javob — qurilma qo'llab-quvvatlamasa jimgina o'tadi. */

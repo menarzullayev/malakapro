@@ -1,6 +1,6 @@
 import { Component, useEffect, useState, type ReactNode } from "react";
 import type { UserDto } from "@malakapro/shared";
-import { getTelegram } from "./telegram";
+import { getTelegram, supportsFullscreen, isFullscreenNow, setFullscreen as tgSetFullscreen } from "./telegram";
 import {
   finishAttempt,
   getCourse,
@@ -290,8 +290,9 @@ function AppInner() {
     });
   }
 
+  // [Bot API 8.0] Haqiqiy Telegram fullscreen — holat `fullscreenChanged` orqali sinxron.
   function toggleFull() {
-    setFullscreen((v) => !v);
+    tgSetFullscreen(!isFullscreenNow());
   }
 
   function setLang(l: Lang) {
@@ -338,9 +339,28 @@ function AppInner() {
     })();
     const initial = normLang(stored ?? tg?.initDataUnsafe?.user?.language_code);
     setLangState(initial);
+    // [Bot API 8.0] Fullscreen holatini Telegram eventidan sinxronlaymiz + swipe'ni o'chiramiz.
+    const onFsChange = () => setFullscreen(isFullscreenNow());
+    const onFsFailed = (payload?: unknown) => {
+      setFullscreen(false);
+      const err =
+        payload && typeof payload === "object" && "error" in payload
+          ? String((payload as { error?: unknown }).error)
+          : "";
+      const msg = err === "UNSUPPORTED" ? t(initial, "fs_unsupported") : t(initial, "fs_failed");
+      if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("mp:api-error", { detail: msg }));
+    };
+    tg?.onEvent?.("fullscreenChanged", onFsChange);
+    tg?.onEvent?.("fullscreenFailed", onFsFailed);
+    tg?.disableVerticalSwipes?.();
+    setFullscreen(isFullscreenNow());
+    const cleanupFs = () => {
+      tg?.offEvent?.("fullscreenChanged", onFsChange);
+      tg?.offEvent?.("fullscreenFailed", onFsFailed);
+    };
     if (!tg || !tg.initData) {
       setPhase("no-tg");
-      return;
+      return cleanupFs;
     }
     void (async () => {
       try {
@@ -370,6 +390,7 @@ function AppInner() {
         setPhase("error");
       }
     })();
+    return cleanupFs;
   }, []);
 
   // [FIX-5] Joriy ekranning "ortga" nishoni — inline onBack'lar bilan bir xil.
@@ -952,6 +973,7 @@ function AppInner() {
           lang={lang}
           onLang={changeLang}
           fullscreen={fullscreen}
+          canFullscreen={supportsFullscreen()}
           onToggleFull={toggleFull}
           theme={theme}
           onToggleTheme={toggleTheme}

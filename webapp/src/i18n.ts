@@ -15,6 +15,8 @@ const dict: Dict = {
   uz: {
     // ── Umumiy / holat ──
     loading: "Yuklanmoqda...",
+    fs_unsupported: "Bu qurilmada to‘liq ekran qo‘llab-quvvatlanmaydi",
+    fs_failed: "To‘liq ekranni ochib bo‘lmadi",
     admin_delete_confirm: "Rostdan o‘chirilsinmi?",
     admin_deleted: "O‘chirildi",
     admin_name_required: "Nom majburiy",
@@ -540,6 +542,8 @@ const dict: Dict = {
   },
   ru: {
     loading: "Загрузка...",
+    fs_unsupported: "Полноэкранный режим не поддерживается на этом устройстве",
+    fs_failed: "Не удалось открыть полноэкранный режим",
     admin_delete_confirm: "Точно удалить?",
     admin_deleted: "Удалено",
     admin_name_required: "Название обязательно",
@@ -1055,6 +1059,8 @@ const dict: Dict = {
   },
   en: {
     loading: "Loading...",
+    fs_unsupported: "Fullscreen isn't supported on this device",
+    fs_failed: "Couldn't enter fullscreen",
     admin_delete_confirm: "Delete for sure?",
     admin_deleted: "Deleted",
     admin_name_required: "Name is required",
