@@ -19,6 +19,7 @@ model User {
   language   String    @default("uz")
   isPremium  Boolean   @default(false) @map("is_premium")
   role       String    @default("user") // user | admin | superadmin
+  isBlocked  Boolean   @default(false) @map("is_blocked") // admin bloklashi — login rad etiladi
   createdAt  DateTime  @default(now()) @map("created_at")
   updatedAt         DateTime           @updatedAt @map("updated_at")
   attempts          Attempt[]
@@ -139,8 +140,48 @@ model Test {
   translations TestTranslation[]
   questions    Question[]
   attempts     Attempt[]
+  collectionItems TestCollectionItem[]
 
   @@map("tests")
+}
+
+// ─────────────── Test to'plamlari (Collections) ───────────────
+model TestCollection {
+  id           String                       @id @default(uuid())
+  order        Int                          @default(0)
+  isActive     Boolean                      @default(true) @map("is_active")
+  isDeleted    Boolean                      @default(false) @map("is_deleted")
+  createdAt    DateTime                     @default(now()) @map("created_at")
+  updatedAt    DateTime                     @updatedAt @map("updated_at")
+  deletedAt    DateTime?                    @map("deleted_at")
+  translations TestCollectionTranslation[]
+  items        TestCollectionItem[]
+
+  @@map("test_collections")
+}
+
+model TestCollectionTranslation {
+  id           String         @id @default(uuid())
+  collectionId String         @map("collection_id")
+  lang         String
+  title        String
+  description  String?
+  collection   TestCollection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+
+  @@unique([collectionId, lang])
+  @@map("test_collection_translations")
+}
+
+model TestCollectionItem {
+  id           String         @id @default(uuid())
+  collectionId String         @map("collection_id")
+  testId       String         @map("test_id")
+  order        Int            @default(0)
+  collection   TestCollection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  test         Test           @relation(fields: [testId], references: [id], onDelete: Cascade)
+
+  @@unique([collectionId, testId])
+  @@map("test_collection_items")
 }
 
 model TestTranslation {
@@ -421,12 +462,13 @@ model Lesson {
 }
 
 model LessonTranslation {
-  id       String @id @default(uuid())
-  lessonId String @map("lesson_id")
-  lang     String
-  title    String
-  body     String // dars mazmuni (markdown/matn)
-  lesson   Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  id        String  @id @default(uuid())
+  lessonId  String  @map("lesson_id")
+  lang      String
+  title     String
+  body      String // dars mazmuni (markdown/matn) — stepsJson bo'lmasa shundan learn qadam quriladi
+  stepsJson String? @map("steps_json") // JSON: interaktiv qadamlar (learn/choice/match/order) — ixtiyoriy
+  lesson    Lesson  @relation(fields: [lessonId], references: [id], onDelete: Cascade)
 
   @@unique([lessonId, lang])
   @@map("lesson_translations")
@@ -451,11 +493,12 @@ model LessonAttempt {
 // Jonli test (real-time Socket.IO) va duel (1v1, bot fallback) [docs/05-domain-model].
 // Savollar M1 Question'lardan JSON id massivi orqali qayta ishlatiladi.
 model LiveTest {
-  id               String                @id @default(uuid())
-  scheduledTime    DateTime?             @map("scheduled_time")
-  questionIds      String                @default("[]") @map("question_ids") // JSON: M1 Question id massivi
-  timeLimitMinutes Int                   @default(0) @map("time_limit_minutes")
-  basePoints       Int                   @default(100) @map("base_points")
+  id                 String                @id @default(uuid())
+  scheduledTime      DateTime?             @map("scheduled_time")
+  questionIds        String                @default("[]") @map("question_ids") // JSON: M1 Question id massivi
+  timeLimitMinutes   Int                   @default(0) @map("time_limit_minutes")
+  perQuestionSeconds Int?                  @map("per_question_seconds") // server-side savol deadline (ixtiyoriy)
+  basePoints         Int                   @default(100) @map("base_points")
   tier             String                @default("free")
   isPremium        Boolean               @default(false) @map("is_premium")
   isActive         Boolean               @default(true) @map("is_active")
@@ -495,12 +538,13 @@ model LiveSession {
 }
 
 model LiveParticipant {
-  id          String      @id @default(uuid())
-  sessionId   String      @map("session_id")
-  userId      String      @map("user_id")
-  score       Int         @default(0)
-  isCompleted Boolean     @default(false) @map("is_completed")
-  joinedAt    DateTime    @default(now()) @map("joined_at")
+  id                String      @id @default(uuid())
+  sessionId         String      @map("session_id")
+  userId            String      @map("user_id")
+  score             Int         @default(0)
+  isCompleted       Boolean     @default(false) @map("is_completed")
+  questionStartedAt DateTime?   @map("question_started_at") // server-side per-savol deadline uchun
+  joinedAt          DateTime    @default(now()) @map("joined_at")
   session     LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   user        User        @relation(fields: [userId], references: [id])
 
@@ -522,6 +566,18 @@ model Duel {
   user2       User?     @relation("DuelUser2", fields: [user2Id], references: [id])
 
   @@map("duels")
+}
+
+// Real 1v1 matchmaking navbati — real o'yinchi topilsa Duel yaratiladi (user2Id=real),
+// topilmasa (timeout) frontend halol botga o'tadi. Bitta user faqat bitta navbatda.
+model DuelQueue {
+  id            String    @id @default(uuid())
+  userId        String    @unique @map("user_id")
+  lang          String    @default("uz")
+  matchedDuelId String?   @map("matched_duel_id")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  @@map("duel_queue")
 }
 
 // ─────────────── Materiallar (M5) ───────────────
