@@ -6,7 +6,7 @@ import { haptic } from "../telegram";
 import { getSocket } from "../socket";
 import { finishDuel } from "../api";
 import type { DuelStart, DuelResult } from "../types";
-import { botOpponent } from "./DuelSearch";
+import { opponentFromDuel } from "./DuelSearch";
 
 /**
  * Duel play — .dc.html spec `vals_duel_play` / `isDuelPlay` (1529-1573, 4070-4100)
@@ -21,9 +21,14 @@ import { botOpponent } from "./DuelSearch";
  *   • 6s watchdog (natija yo'qolsa qayta urinishga ruxsat)
  *   • haptic to'g'ri/xato
  * MENING ballim server tomonда hisoblanadi (r.score); yakuniy natija
- * finishDuel(duelId) → DuelResult (winner server tomonда). Raqibning jonli
- * ball/javobi faqat dekorativ simulyatsiya (bot) — raqib halol umumiy
- * "bot" sifatida ko'rsatiladi (soxta shaxs/shahar YO'Q).
+ * finishDuel(duelId) → DuelResult (winner server tomonда).
+ *
+ * INTEGRITY: BOT duel'да raqibning jonli ball/javobi faqat dekorativ
+ * simulyatsiya (haqiqiy shaxs yo'q — zararsiz). REAL (vsBot=false) duel'да
+ * esa serverdan real-vaqtda raqib holati kelmaydi (har ikki tomon mustaqil
+ * o'z sur'atida o'ynaydi) — shu bois soxta javob/ball KO'RSATILMAYDI;
+ * raqib nomi HAQIQIY, progress esa halol "—"/bo'sh holatda qoladi, yakuniy
+ * (real) natija faqat finishDuel() orqali ochiladi.
  */
 
 const TOTAL = 5;
@@ -40,6 +45,7 @@ const fill: CSSProperties = {
 };
 
 type PipState = "win" | "lose" | "neutral" | "empty";
+type RoundResult = { you: boolean; foe: boolean | null }; // foe=null → real duel'да noma'lum (halol)
 
 function pipColor(st: PipState): string {
   return st === "win" ? "#22c55e" : st === "lose" ? "#ef4444" : st === "neutral" ? "#94a3b8" : "var(--surface-2)";
@@ -64,10 +70,11 @@ export function DuelPlay({
   const [foeCorrect, setFoeCorrect] = useState(false);
   const [foeGain, setFoeGain] = useState(0);
   const [foeScore, setFoeScore] = useState(0);
-  const [rounds, setRounds] = useState<{ you: boolean; foe: boolean }[]>([]);
+  const [rounds, setRounds] = useState<RoundResult[]>([]);
   const [elapsed, setElapsed] = useState(0);
 
-  const foe = botOpponent(lang); // halol umumiy raqib (bot) — soxta shaxs emas
+  const isReal = !start.vsBot; // real raqib — dekorativ simulyatsiya taqiqlanadi
+  const foe = opponentFromDuel(start, lang); // real bo'lsa HAQIQIY ism, aks holda halol bot
   const q = start.questions[i];
 
   const socketRef = useRef(getSocket());
@@ -81,9 +88,10 @@ export function DuelPlay({
   const foeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const qStartRef = useRef(Date.now());
 
-  // Raqib javobi (dekorativ simulyatsiya) — spec `duelFoeAnswer` (3741-3746).
+  // Raqib javobi (BOT'да dekorativ simulyatsiya) — spec `duelFoeAnswer` (3741-3746).
+  // Real duel'да chaqirilmaydi (isReal — pastda tekshiriladi), soxta ball ko'rsatilmaydi.
   function foeAnswer() {
-    if (foeAnsweredRef.current) return;
+    if (isReal || foeAnsweredRef.current) return;
     const correct = Math.random() < 0.62;
     const frac = Math.max(0, Math.min(1, 1 - (Date.now() - qStartRef.current) / WINDOW));
     const g = correct ? +(10 + 5 * frac).toFixed(1) : 0;
@@ -122,8 +130,10 @@ export function DuelPlay({
       if (feedbackRef.current !== null) return;
       setElapsed(Math.min(WINDOW, Date.now() - qStartRef.current));
     }, 100);
-    const foeTime = 1500 + Math.random() * 3000;
-    foeTimerRef.current = setTimeout(foeAnswer, foeTime);
+    if (!isReal) {
+      const foeTime = 1500 + Math.random() * 3000;
+      foeTimerRef.current = setTimeout(foeAnswer, foeTime);
+    }
     return () => {
       clearInterval(tick);
       if (foeTimerRef.current) clearTimeout(foeTimerRef.current);
@@ -142,15 +152,15 @@ export function DuelPlay({
     });
     // Xavfsizlik: natija yo'qolsa 6s dan keyin qayta urinishga ruxsat.
     setTimeout(() => setBusy(false), 6000);
-    // Raqib hali javob bermagan bo'lsa — tezroq javob berishга undash (spec 3755).
-    if (!foeAnsweredRef.current) {
+    // Raqib hali javob bermagan bo'lsa — tezroq javob berishга undash (spec 3755). Faqat BOT'да.
+    if (!isReal && !foeAnsweredRef.current) {
       if (foeTimerRef.current) clearTimeout(foeTimerRef.current);
       foeTimerRef.current = setTimeout(foeAnswer, 700 + Math.random() * 900);
     }
   }
 
   async function next() {
-    const round = { you: feedback === true, foe: foeCorrect };
+    const round: RoundResult = { you: feedback === true, foe: isReal ? null : foeCorrect };
     setRounds((r) => r.concat([round]));
     setFeedback(null);
     setPicked(null);
@@ -177,20 +187,21 @@ export function DuelPlay({
   }
 
   const answered = feedback !== null;
-  const bothDone = answered && foeAnswered;
+  // Real duel'да raqib holati noma'lum — foydalanuvchi o'z sur'atida davom etadi.
+  const bothDone = isReal ? answered : answered && foeAnswered;
   const frac = Math.max(0, Math.min(1, 1 - elapsed / WINDOW));
   const tcol = frac > 0.5 ? "#22c55e" : frac > 0.25 ? "#f59e0b" : "#ef4444";
 
-  // Pip qatorlari (5 raund) — spec 4080-4085.
+  // Pip qatorlari (5 raund) — spec 4080-4085. Real duel'да raqib pip'lari halol "empty" (noma'lum).
   const youPips: PipState[] = [];
   const foePips: PipState[] = [];
   for (let r = 0; r < TOTAL; r++) {
     if (r < rounds.length) {
       youPips.push(rounds[r].you ? "win" : "lose");
-      foePips.push(rounds[r].foe ? "win" : "lose");
+      foePips.push(rounds[r].foe === null ? "empty" : rounds[r].foe ? "win" : "lose");
     } else if (r === i) {
       youPips.push(answered ? (feedback ? "win" : "lose") : "empty");
-      foePips.push(foeAnswered ? (answered ? (foeCorrect ? "win" : "lose") : "neutral") : "empty");
+      foePips.push(!isReal && foeAnswered ? (answered ? (foeCorrect ? "win" : "lose") : "neutral") : "empty");
     } else {
       youPips.push("empty");
       foePips.push("empty");
@@ -221,12 +232,13 @@ export function DuelPlay({
     </div>
   );
 
+  // Real duel'да raqibning shu lahzadagi holati noma'lum — soxta "javob berdi/kutmoqda" ko'rsatilmaydi.
   let foeStatus = "";
   let foeStatusShow = false;
-  if (!answered && foeAnswered) {
+  if (!isReal && !answered && foeAnswered) {
     foeStatus = `✓ ${foe.name.split(" ")[0]} ${t(lang, "duel_answered")}`;
     foeStatusShow = true;
-  } else if (answered && !foeAnswered) {
+  } else if (!isReal && answered && !foeAnswered) {
     foeStatus = `⏳ ${t(lang, "duel_foe_answering")}`;
     foeStatusShow = true;
   }
@@ -313,7 +325,7 @@ export function DuelPlay({
                     {foe.name}
                   </div>
                   <div style={{ fontSize: 19, fontWeight: 850, color: "#8b5cf6", lineHeight: 1 }}>
-                    {foeScore.toFixed(1)}
+                    {isReal ? "—" : foeScore.toFixed(1)}
                   </div>
                 </div>
                 <div

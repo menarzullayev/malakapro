@@ -29,8 +29,14 @@ export function botOpponent(lang: Lang): DuelOpponent {
   return { name: t(lang, "duel_bot_name"), ini: "🤖", av: "#8b5cf6" };
 }
 
-function realOpponent(name: string): DuelOpponent {
+/** Real raqib (haqiqiy ism serverdan). */
+export function realOpponent(name: string): DuelOpponent {
   return { name, ini: name.trim().charAt(0).toUpperCase() || "?", av: "#8b5cf6" };
+}
+
+/** `DuelStart`dan to'g'ri raqib (real ismi bilan yoki halol bot) — bir joyda, ikkala ekran ishlatadi. */
+export function opponentFromDuel(start: { vsBot: boolean; opponentName?: string | null }, lang: Lang): DuelOpponent {
+  return !start.vsBot && start.opponentName ? realOpponent(start.opponentName) : botOpponent(lang);
 }
 
 const QUEUE_POLL_MS = 1500;
@@ -66,12 +72,9 @@ export function DuelSearch({
     let matchedTimer: ReturnType<typeof setTimeout> | null = null;
     const deadline = Date.now() + QUEUE_TIMEOUT_MS;
 
-    const opponentFromStart = (start: DuelStart): DuelOpponent =>
-      !start.vsBot && start.opponentName ? realOpponent(start.opponentName) : botOpponent(lang);
-
     const reveal = (start: DuelStart) => {
       if (cancelled) return;
-      setFoe(opponentFromStart(start));
+      setFoe(opponentFromDuel(start, lang));
       setMatched(true);
       haptic("success");
       matchedTimer = setTimeout(() => {
