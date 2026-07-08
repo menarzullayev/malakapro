@@ -127,6 +127,15 @@ export class SimulatorService {
       where: { id: simulatorId, isDeleted: false },
     });
     if (!sim) throw new NotFoundException("Simulyator topilmadi");
+    // [FIX-1] Paywall — server fail-closed
+    if (sim.tier !== "free" && !sim.isDemo) {
+      const u = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { isPremium: true, role: true },
+      });
+      const allowed = u?.role === "admin" || u?.role === "superadmin" || u?.isPremium === true;
+      if (!allowed) throw new ForbiddenException("Bu simulyator premium — tarifni yangilang");
+    }
     const statDefs = parseJson<StatDef[]>(sim.stats, []);
     const initial = initStats(statDefs);
     const attempt = await this.prisma.simulatorAttempt.create({

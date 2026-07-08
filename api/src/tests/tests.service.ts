@@ -83,6 +83,15 @@ export class TestsService {
   async startAttempt(userId: string, testId: string, lang: string) {
     const test = await this.prisma.test.findFirst({ where: { id: testId, isDeleted: false } });
     if (!test) throw new NotFoundException("Test topilmadi");
+    // [FIX-1] Paywall — server fail-closed: pullik (demo bo'lmagan) testga faqat premium/admin
+    if (test.tier !== "free" && !test.isDemo) {
+      const u = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { isPremium: true, role: true },
+      });
+      const allowed = u?.role === "admin" || u?.role === "superadmin" || u?.isPremium === true;
+      if (!allowed) throw new ForbiddenException("Bu test premium — tarifni yangilang");
+    }
     const attempt = await this.prisma.attempt.create({
       data: { userId, testId, kind: test.kind, status: "in_progress" },
     });

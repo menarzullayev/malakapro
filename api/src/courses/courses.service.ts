@@ -93,6 +93,15 @@ export class CoursesService {
       include: { translations: true },
     });
     if (!lesson) throw new NotFoundException("Dars topilmadi");
+    // [FIX-1] Paywall — server fail-closed
+    if (lesson.tier !== "free") {
+      const u = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { isPremium: true, role: true },
+      });
+      const allowed = u?.role === "admin" || u?.role === "superadmin" || u?.isPremium === true;
+      if (!allowed) throw new ForbiddenException("Bu dars premium — tarifni yangilang");
+    }
     const attempt = await this.prisma.lessonAttempt.findUnique({
       where: { userId_lessonId: { userId, lessonId: id } },
     });
