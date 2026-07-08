@@ -1,9 +1,8 @@
-import { Component, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { Component, useEffect, useState, type ChangeEvent, type ReactNode } from "react";
 import type { UserDto } from "@malakapro/shared";
-import { getTelegram, haptic } from "./telegram";
+import { getTelegram } from "./telegram";
 import {
   finishAttempt,
-  finishDuel,
   getCourse,
   getCourses,
   getLesson,
@@ -67,7 +66,6 @@ import type {
   AdminAnalytics,
   AdminPaymentRequest,
 } from "./types";
-import { getSocket } from "./socket";
 import { t, normLang, LANGS, LANG_LABEL, type Lang } from "./i18n";
 import { colors, page, card, primary, iconBtn, btn, navCard, iconBadge, pill, sectionTitle, radius } from "./theme";
 import { ProgressRing, Badge, HeroHeader } from "./ui";
@@ -91,6 +89,11 @@ import { FileViewer } from "./screens/FileViewer";
 import { LiveList } from "./screens/LiveList";
 import { LiveDetail } from "./screens/LiveDetail";
 import { LivePlay } from "./screens/LivePlay";
+import { Interaktiv } from "./screens/Interaktiv";
+import { DuelIntro } from "./screens/DuelIntro";
+import { DuelSearch } from "./screens/DuelSearch";
+import { DuelPlay } from "./screens/DuelPlay";
+import { DuelResult as DuelResultScreen } from "./screens/DuelResult";
 
 const LANG_KEY = "malakapro_lang";
 
@@ -101,6 +104,7 @@ type Screen =
   | { name: "test"; attempt: AttemptStart }
   | { name: "result"; result: FinishResult }
   | { name: "attempt"; result: FinishResult }
+  | { name: "interaktiv" }
   | { name: "sim-list" }
   | { name: "sim-intro"; sim: SimulatorListItem }
   | { name: "sim-run"; start: SimulatorStart; simLang: string }
@@ -115,6 +119,8 @@ type Screen =
   | { name: "live-list" }
   | { name: "live-detail"; test: LiveTestDetail }
   | { name: "live-play"; test: LiveTestDetail; join: LiveJoinResult }
+  | { name: "duel-intro" }
+  | { name: "duel-search"; start: DuelStart }
   | { name: "duel-play"; start: DuelStart }
   | { name: "duel-result"; result: DuelResult }
   | { name: "premium" }
@@ -369,9 +375,13 @@ function AppInner() {
         break;
       case "live-detail":
       case "live-play":
+        setScreen({ name: "live-list" });
+        break;
+      case "duel-intro":
+      case "duel-search":
       case "duel-play":
       case "duel-result":
-        setScreen({ name: "live-list" });
+        setScreen({ name: "interaktiv" });
         break;
       case "attempt":
         setScreen({ name: "result", result: screen.result });
@@ -389,7 +399,7 @@ function AppInner() {
   useEffect(() => {
     const bb = getTelegram()?.BackButton;
     if (!bb) return;
-    if (screen.name === "list") {
+    if (screen.name === "list" || screen.name === "interaktiv") {
       bb.hide();
       return;
     }
@@ -428,6 +438,8 @@ function AppInner() {
         return { immersive: false, brand: true, back: false, tab: "home", title: "Malaka Pro", sub: t(lang, "h_home_sub") };
       case "tests":
         return { immersive: false, brand: true, back: false, tab: "tests", title: t(lang, "tab_tests"), sub: t(lang, "h_home_sub") };
+      case "interaktiv":
+        return { immersive: false, brand: true, back: false, tab: "interaktiv", title: t(lang, "navb_interaktiv"), sub: t(lang, "ia_hub_sub") };
       case "sim-list":
         return { immersive: false, brand: false, back: true, tab: "interaktiv", title: t(lang, "simulators_title") };
       case "course-list":
@@ -462,7 +474,7 @@ function AppInner() {
         setScreen({ name: "material-list" });
         break;
       case "interaktiv":
-        setScreen({ name: "sim-list" }); // TODO: kelgusi run — interaktiv hub (duel/kurs/sim)
+        setScreen({ name: "interaktiv" });
         break;
       case "live":
         setScreen({ name: "live-list" });
@@ -644,10 +656,7 @@ function AppInner() {
           const test = await getLiveTest(id, lang);
           setScreen({ name: "live-detail", test });
         }}
-        onDuel={async () => {
-          const start = await startDuel(lang);
-          setScreen({ name: "duel-play", start });
-        }}
+        onDuel={() => setScreen({ name: "duel-intro" })}
       />
     );
   }
@@ -674,6 +683,40 @@ function AppInner() {
       />
     );
   }
+  if (screen.name === "interaktiv") {
+    return (
+      <Interaktiv
+        lang={lang}
+        onGoCourses={() => setScreen({ name: "course-list" })}
+        onGoSim={() => setScreen({ name: "sim-list" })}
+        onGoDuel={() => setScreen({ name: "duel-intro" })}
+        coursesCount={courses.length}
+        simsCount={simulators.length}
+      />
+    );
+  }
+  if (screen.name === "duel-intro") {
+    return (
+      <DuelIntro
+        lang={lang}
+        onBack={() => setScreen({ name: "interaktiv" })}
+        onStart={async () => {
+          const start = await startDuel(lang);
+          setScreen({ name: "duel-search", start });
+        }}
+      />
+    );
+  }
+  if (screen.name === "duel-search") {
+    return (
+      <DuelSearch
+        lang={lang}
+        start={screen.start}
+        onReady={() => setScreen({ name: "duel-play", start: screen.start })}
+        onCancel={() => setScreen({ name: "interaktiv" })}
+      />
+    );
+  }
   if (screen.name === "duel-play") {
     return (
       <DuelPlay
@@ -684,7 +727,7 @@ function AppInner() {
     );
   }
   if (screen.name === "duel-result") {
-    return <DuelResultView lang={lang} result={screen.result} onBack={() => setScreen({ name: "live-list" })} />;
+    return <DuelResultScreen lang={lang} result={screen.result} onBack={() => setScreen({ name: "interaktiv" })} />;
   }
   if (screen.name === "premium") {
     return <PremiumScreen lang={lang} user={user} onBack={() => setScreen({ name: "list" })} />;
@@ -729,7 +772,7 @@ function AppInner() {
       onGoCourses={() => setScreen({ name: "course-list" })}
       onGoMaterials={() => setScreen({ name: "material-list" })}
       onGoLive={() => setScreen({ name: "live-list" })}
-      onGoDuel={() => setScreen({ name: "live-list" })}
+      onGoDuel={() => setScreen({ name: "duel-intro" })}
       onGoReyting={() => setScreen({ name: "leaderboard" })}
       onGoPremium={() => setScreen({ name: "premium" })}
     />
@@ -948,130 +991,6 @@ function MaterialDetailView({
       ))}
       <BackButton lang={lang} onClick={onBack} label={t(lang, "back_to_materials")} />
     </div>
-  );
-}
-
-// ─────────────── Live + Duel (M4) ───────────────
-function DuelPlay({
-  lang,
-  start,
-  onDone,
-}: {
-  lang: Lang;
-  start: DuelStart;
-  onDone: (r: DuelResult) => void;
-}) {
-  const [i, setI] = useState(0);
-  const [feedback, setFeedback] = useState<boolean | null>(null);
-  const [score, setScore] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const q = start.questions[i];
-  const socketRef = useRef(getSocket());
-  const qIdRef = useRef<string | undefined>(q?.id);
-  qIdRef.current = q?.id; // [FIX-6] joriy savol id
-
-  useEffect(() => {
-    const socket = socketRef.current;
-    const onResult = (r: { isCorrect: boolean; score: number; questionId?: string }) => {
-      if (r.questionId && qIdRef.current && r.questionId !== qIdRef.current) return; // [FIX-6]
-      setBusy(false);
-      setFeedback(r.isCorrect);
-      setScore(r.score);
-      haptic(r.isCorrect ? "success" : "error");
-    };
-    socket.on("duel_answer_result", onResult);
-    return () => {
-      socket.off("duel_answer_result", onResult);
-    };
-  }, []);
-
-  function pick(optId: string) {
-    if (busy || feedback !== null || !q) return;
-    setBusy(true); // [FIX-6] natija kelguncha bloklangan
-    socketRef.current.emit("duel_answer", {
-      duelId: start.duelId,
-      questionId: q.id,
-      optionId: optId,
-    });
-    setTimeout(() => setBusy(false), 6000); // xavfsizlik watchdog
-  }
-
-  async function next() {
-    setFeedback(null);
-    if (i + 1 < start.questions.length) {
-      setI(i + 1);
-    } else {
-      onDone(await finishDuel(start.duelId));
-    }
-  }
-
-  if (!q) {
-    return (
-      <div style={page}>
-        <p style={{ opacity: 0.6 }}>{t(lang, "no_question")}</p>
-      </div>
-    );
-  }
-
-  return (
-    <div style={page}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <p style={{ opacity: 0.6, margin: 0 }}>
-          ⚔️ {i + 1} / {start.questions.length} {start.vsBot ? "· 🤖" : ""}
-        </p>
-        <b style={{ color: colors.purple }}>{score}</b>
-      </div>
-      <h3 style={{ marginTop: 8 }}>{q.content}</h3>
-      {q.options.map((o) => (
-        <button key={o.id} onClick={() => pick(o.id)} disabled={busy || feedback !== null} style={card}>
-          {o.text}
-        </button>
-      ))}
-      {feedback !== null && (
-        <div style={{ marginTop: 14 }}>
-          <p style={{ fontWeight: 600 }}>{feedback ? `✅ ${t(lang, "correct")}` : `❌ ${t(lang, "wrong")}`}</p>
-          <button onClick={next} style={btn(colors.purple)}>
-            {i + 1 < start.questions.length ? t(lang, "next") : t(lang, "finish")}
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function DuelResultView({
-  lang,
-  result,
-  onBack,
-}: {
-  lang: Lang;
-  result: DuelResult;
-  onBack: () => void;
-}) {
-  const youWon = result.winner === "user1";
-  const draw = result.winner === "draw";
-  return (
-    <Center>
-      <h2 style={{ margin: 0 }}>⚔️ {t(lang, "duel_result")}</h2>
-      <div style={{ fontSize: 56 }}>{draw ? "🤝" : youWon ? "🏆" : "😔"}</div>
-      <div style={{ fontSize: 22, fontWeight: 700 }}>
-        {draw ? t(lang, "duel_draw") : youWon ? t(lang, "duel_win") : t(lang, "duel_lose")}
-      </div>
-      <div style={{ display: "flex", gap: 24, marginTop: 12 }}>
-        <div>
-          <div style={{ opacity: 0.6, fontSize: 13 }}>{result.user1.fullName}</div>
-          <div style={{ fontSize: 28, fontWeight: 700 }}>{result.score1}</div>
-        </div>
-        <div style={{ fontSize: 24, alignSelf: "center" }}>vs</div>
-        <div>
-          <div style={{ opacity: 0.6, fontSize: 13 }}>{result.user2.fullName}</div>
-          <div style={{ fontSize: 28, fontWeight: 700 }}>{result.score2}</div>
-        </div>
-      </div>
-      <button onClick={onBack} style={btn(colors.primary, { marginTop: 16 })}>
-        ← {t(lang, "back")}
-      </button>
-    </Center>
   );
 }
 
