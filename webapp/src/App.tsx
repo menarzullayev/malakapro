@@ -50,6 +50,7 @@ import { ProgressRing, Badge, HeroHeader } from "./ui";
 import { Shell, Header, BottomNav } from "./shell/Chrome";
 import type { TabId } from "./shell/Chrome";
 import { Home } from "./screens/Home";
+import Onboarding from "./screens/Onboarding";
 import { Tests } from "./screens/Tests";
 import { TestRun } from "./screens/TestRun";
 import { TestResult } from "./screens/TestResult";
@@ -223,6 +224,14 @@ function AppInner() {
   const [lang, setLangState] = useState<Lang>("uz");
   const [user, setUser] = useState<UserDto | null>(null);
   const [phase, setPhase] = useState<Phase>("loading");
+  // [Spec] Onboarding faqat birinchi ochilishда (mp_onboarded bayrog'i).
+  const [onboarded, setOnboarded] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("mp_onboarded") === "1";
+    } catch {
+      return true;
+    }
+  });
   const [err, setErr] = useState("");
   const [tests, setTests] = useState<TestListItem[]>([]);
   const [simulators, setSimulators] = useState<SimulatorListItem[]>([]);
@@ -462,6 +471,25 @@ function AppInner() {
         <b>{t(lang, "error")}</b>
         <p style={{ opacity: 0.6, fontSize: 13 }}>{err}</p>
       </Center>
+    );
+
+  // [Spec] Birinchi ochilishда onboarding (auth→til→welcome). Qaytgan foydalanuvchi
+  // to'g'ridan-to'g'ri home'ga o'tadi (mp_onboarded). Auth avtomat (Telegram) — bloklamaydi.
+  if (!onboarded)
+    return (
+      <Onboarding
+        lang={lang}
+        user={user}
+        onChangeLang={changeLang}
+        onDone={() => {
+          try {
+            localStorage.setItem("mp_onboarded", "1");
+          } catch {
+            /* localStorage yo'q — e'tibor bermaymiz */
+          }
+          setOnboarded(true);
+        }}
+      />
     );
 
   // [Spec] Har ekran uchun chrome meta: immersive (header/nav yashirin), brand/back, tab, sarlavha.
@@ -980,109 +1008,6 @@ function LangSwitcher({
   );
 }
 
-function TestList({
-  lang,
-  user,
-  tests,
-  onStart,
-  onGoSimulator,
-  onGoCourses,
-  onGoMaterials,
-  onGoLive,
-  onGoPremium,
-  onGoLeaderboard,
-  onGoCertificates,
-  onGoProfile,
-  onGoAdmin,
-  onChangeLang,
-}: {
-  lang: Lang;
-  user: UserDto | null;
-  tests: TestListItem[];
-  onStart: (id: string) => void;
-  onGoSimulator: () => void;
-  onGoCourses: () => void;
-  onGoMaterials: () => void;
-  onGoLive: () => void;
-  onGoPremium: () => void;
-  onGoLeaderboard: () => void;
-  onGoCertificates: () => void;
-  onGoProfile: () => void;
-  onGoAdmin: () => void;
-  onChangeLang: (l: Lang) => void;
-}) {
-  const hasPremium = isAdmin(user) || user?.isPremium === true;
-  const nav: { icon: string; label: string; tone: string; on: () => void }[] = [
-    { icon: "🎭", label: t(lang, "nav_simulators"), tone: "purple", on: onGoSimulator },
-    { icon: "📚", label: t(lang, "nav_courses"), tone: "brand", on: onGoCourses },
-    { icon: "📁", label: t(lang, "nav_materials"), tone: "indigo", on: onGoMaterials },
-    { icon: "⚡", label: t(lang, "nav_live"), tone: "live", on: onGoLive },
-    { icon: "🏆", label: t(lang, "nav_leaderboard"), tone: "gold", on: onGoLeaderboard },
-    { icon: "🎓", label: t(lang, "nav_certificates"), tone: "green", on: onGoCertificates },
-    { icon: "💎", label: t(lang, "nav_premium"), tone: "purple", on: onGoPremium },
-  ];
-  if (isAdmin(user)) nav.push({ icon: "⚙️", label: t(lang, "nav_admin"), tone: "slate", on: onGoAdmin });
-
-  return (
-    <div style={page}>
-      <HeroHeader
-        title={<>Malaka Pro{user?.isPremium ? " 💎" : ""}</>}
-        subtitle={user?.fullName}
-        right={
-          <>
-            <LangSwitcher lang={lang} onChange={onChangeLang} compact />
-            <button
-              onClick={onGoProfile}
-              style={{ ...iconBtn, background: "rgba(255,255,255,.18)", border: "none", color: "#fff" }}
-              title={t(lang, "nav_profile")}
-            >
-              👤
-            </button>
-          </>
-        }
-      />
-
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 12 }}>
-        {nav.map((n) => (
-          <button key={n.label} onClick={n.on} style={{ ...navCard(n.tone), margin: 0 }}>
-            <span style={iconBadge(n.tone)}>{n.icon}</span>
-            <span style={{ lineHeight: 1.15 }}>{n.label}</span>
-          </button>
-        ))}
-      </div>
-
-      <div style={sectionTitle}>
-        📝 {t(lang, "tab_tests")}
-        {tests.length > 0 && <span style={pill(colors.surfaceAlt, colors.muted)}>{tests.length}</span>}
-      </div>
-      {tests.length === 0 && <p style={{ opacity: 0.6 }}>{t(lang, "no_tests")}</p>}
-      {tests.map((t2) => {
-        const locked = t2.tier !== "free" && !t2.isDemo && !hasPremium;
-        return (
-          <button key={t2.id} onClick={() => onStart(t2.id)} style={locked ? { ...card, opacity: 0.9 } : card}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", gap: 8 }}>
-              <b style={{ fontSize: 15 }}>
-                {locked ? "🔒 " : ""}
-                {t2.title}
-              </b>
-              {locked ? (
-                <Badge text={`💎 ${t(lang, "premium_locked")}`} tone="locked" />
-              ) : t2.isDemo ? (
-                <Badge text={t(lang, "demo")} tone="success" />
-              ) : (
-                <Badge text={t2.tier} tone={t2.tier} />
-              )}
-            </div>
-            <span style={{ opacity: 0.6, fontSize: 12, marginTop: 2 }}>
-              📋 {t2.questionCount} {t(lang, "questions_count")}
-              {t2.timeLimit ? ` · ⏱ ${t2.timeLimit} ${t(lang, "minutes_short")}` : ""}
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 // ─────────────── Materiallar (M5) ───────────────
 // [Group D] Materiallar ro'yxati (Materials), mavzu (MaterialTopic) va fayl
