@@ -33,6 +33,7 @@ import type {
   CourseDetail,
   CourseListItem,
   DailyChallenge,
+  DuelQueueResult,
   DuelResult,
   DuelStart,
   FileDownload,
@@ -236,6 +237,15 @@ export function startDuel(lang: string, liveTestId?: string): Promise<DuelStart>
 }
 export function finishDuel(duelId: string): Promise<DuelResult> {
   return req<DuelResult>(`/duels/${duelId}/finish`, { method: "POST" });
+}
+export function joinDuelQueue(lang: string): Promise<DuelQueueResult> {
+  return req<DuelQueueResult>("/duels/queue", jsonPost({ lang }));
+}
+export function getDuelQueueStatus(lang: string): Promise<DuelQueueResult> {
+  return req<DuelQueueResult>(`/duels/queue/status?lang=${lang}`);
+}
+export function leaveDuelQueue(): Promise<{ left: boolean }> {
+  return req<{ left: boolean }>("/duels/queue", del());
 }
 
 // ─────────────── Materiallar (M5) ───────────────

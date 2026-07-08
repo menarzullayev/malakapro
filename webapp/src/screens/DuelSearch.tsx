@@ -1,19 +1,21 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Icon } from "../icons";
 import { t } from "../i18n";
 import type { Lang } from "../i18n";
 import { haptic } from "../telegram";
+import { getDuelQueueStatus, joinDuelQueue, leaveDuelQueue, startDuel } from "../api";
 import type { DuelStart } from "../types";
 
 /**
  * Duel — raqib qidirish ekrani. Immersive full-screen.
  *
- * Oqim: `searching` (mpPulse) → qisqa timer'дан keyin `matched` (raqib reveal) →
- * qisqa pauza → `onReady()` (App duel-play'ga o'tadi).
+ * Oqim: real navbatga qo'shiladi (joinDuelQueue) → darhol yoki poll orqali
+ * (~1.5s) haqiqiy raqib topilsa uning ismi bilan reveal → `onReady(start)`.
+ * ~20s ichida hech kim topilmasa — halol BOT bilan davom etadi (mavjud
+ * startDuel yo'li, o'zgarishsiz).
  *
- * INTEGRITY: real duel BOT bilan (backend startDuel → vsBot). Shu bois raqib
- * SOXTA ism/shahar bilan emas, halol umumiy "bot/challenger" sifatida ko'rsatiladi.
- * Yakuniy natija (DuelResult) esa serverning user2 (bot) ma'lumotidan.
+ * INTEGRITY: raqib real bo'lsa server'dan kelgan HAQIQIY ismi ko'rsatiladi;
+ * faqat bot-fallback holatida umumiy "bot" nomi ishlatiladi (soxta shaxs yo'q).
  */
 
 export interface DuelOpponent {
@@ -26,6 +28,13 @@ export interface DuelOpponent {
 export function botOpponent(lang: Lang): DuelOpponent {
   return { name: t(lang, "duel_bot_name"), ini: "🤖", av: "#8b5cf6" };
 }
+
+function realOpponent(name: string): DuelOpponent {
+  return { name, ini: name.trim().charAt(0).toUpperCase() || "?", av: "#8b5cf6" };
+}
+
+const QUEUE_POLL_MS = 1500;
+const QUEUE_TIMEOUT_MS = 20000;
 
 const fill: CSSProperties = {
   position: "fixed",
@@ -43,22 +52,81 @@ export function DuelSearch({
   onCancel,
 }: {
   lang: Lang;
-  start?: DuelStart;
-  onReady: () => void;
+  onReady: (start: DuelStart) => void;
   onCancel: () => void;
 }) {
   const [matched, setMatched] = useState(false);
-  const foe = botOpponent(lang);
+  const [foe, setFoe] = useState<DuelOpponent>(botOpponent(lang));
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
 
   useEffect(() => {
-    const toMatched = setTimeout(() => {
+    let cancelled = false;
+    let pollTimer: ReturnType<typeof setTimeout> | null = null;
+    let matchedTimer: ReturnType<typeof setTimeout> | null = null;
+    const deadline = Date.now() + QUEUE_TIMEOUT_MS;
+
+    const opponentFromStart = (start: DuelStart): DuelOpponent =>
+      !start.vsBot && start.opponentName ? realOpponent(start.opponentName) : botOpponent(lang);
+
+    const reveal = (start: DuelStart) => {
+      if (cancelled) return;
+      setFoe(opponentFromStart(start));
       setMatched(true);
       haptic("success");
-    }, 1800);
-    const toReady = setTimeout(() => onReady(), 2900);
+      matchedTimer = setTimeout(() => {
+        if (!cancelled) onReadyRef.current(start);
+      }, 1100);
+    };
+
+    const fallbackToBot = async () => {
+      void leaveDuelQueue();
+      try {
+        const start = await startDuel(lang);
+        reveal(start);
+      } catch {
+        if (!cancelled) onCancel();
+      }
+    };
+
+    const poll = () => {
+      pollTimer = setTimeout(async () => {
+        if (cancelled) return;
+        try {
+          const res = await getDuelQueueStatus(lang);
+          if (res.matched) {
+            reveal(res.duel);
+            return;
+          }
+        } catch {
+          // tarmoq xatosi — keyingi urinishda davom etamiz
+        }
+        if (Date.now() >= deadline) {
+          await fallbackToBot();
+        } else {
+          poll();
+        }
+      }, QUEUE_POLL_MS);
+    };
+
+    (async () => {
+      try {
+        const res = await joinDuelQueue(lang);
+        if (res.matched) {
+          reveal(res.duel);
+        } else {
+          poll();
+        }
+      } catch {
+        await fallbackToBot();
+      }
+    })();
+
     return () => {
-      clearTimeout(toMatched);
-      clearTimeout(toReady);
+      cancelled = true;
+      if (pollTimer) clearTimeout(pollTimer);
+      if (matchedTimer) clearTimeout(matchedTimer);
+      void leaveDuelQueue();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

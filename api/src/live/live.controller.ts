@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Post, Query, Req, UseGuards } from "@nestjs/common";
 import { JwtGuard } from "../auth/jwt.guard";
 import { LiveService } from "./live.service";
 import { DuelService } from "./duel.service";
@@ -67,5 +67,21 @@ export class LiveController {
   @Get("duels/:id/result")
   duelResult(@Req() req: { user: { sub: string } }, @Param("id") id: string) {
     return this.duel.result(req.user.sub, id);
+  }
+
+  // ─────────────── Duel matchmaking (real raqib navbati) ───────────────
+  @Post("duels/queue")
+  joinDuelQueue(@Req() req: { user: { sub: string } }, @Body() b: { lang?: string }) {
+    return this.duel.joinQueue(req.user.sub, b?.lang ?? "uz");
+  }
+
+  @Get("duels/queue/status")
+  duelQueueStatus(@Req() req: { user: { sub: string } }, @Query("lang") lang = "uz") {
+    return this.duel.queueStatus(req.user.sub, lang);
+  }
+
+  @Delete("duels/queue")
+  leaveDuelQueue(@Req() req: { user: { sub: string } }) {
+    return this.duel.leaveQueue(req.user.sub);
   }
 }

@@ -322,6 +322,7 @@ export interface DuelStart {
   duelId: string;
   vsBot: boolean;
   opponentId: string | null;
+  opponentName?: string | null;
   status: string;
   basePoints: number;
   questions: LiveQuestion[];
@@ -331,6 +332,10 @@ export interface DuelAnswerResult {
   isCorrect: boolean;
   score: number;
 }
+
+export type DuelQueueResult =
+  | { matched: true; duel: DuelStart }
+  | { matched: false; queued: boolean };
 
 export interface DuelResult {
   duelId: string;

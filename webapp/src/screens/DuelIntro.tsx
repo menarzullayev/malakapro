@@ -8,7 +8,7 @@ import type { Lang } from "../i18n";
  * Immersive full-screen. Gradient (pushti→binafsha) hero karta: duel ikonka,
  * sarlavha, format tavsifi, 2 chip (5 savol · 8:00) va katta "Raqib topish" CTA.
  *
- * CTA `onStart()` App.tsx'да startDuel(lang) chaqiradi va duel-search'ga o'tadi.
+ * CTA `onStart()` App.tsx'да duel-search'ga o'tadi (real navbat + bot-fallback shu yerda).
  */
 
 const fill: CSSProperties = {

@@ -17,7 +17,6 @@ import {
   getTests,
   login,
   startAttempt,
-  startDuel,
   startSimulator,
   submitAnswer,
 } from "./api";
@@ -115,7 +114,7 @@ type Screen =
   | { name: "live-detail"; test: LiveTestDetail }
   | { name: "live-play"; test: LiveTestDetail; join: LiveJoinResult }
   | { name: "duel-intro" }
-  | { name: "duel-search"; start: DuelStart }
+  | { name: "duel-search" }
   | { name: "duel-play"; start: DuelStart }
   | { name: "duel-result"; result: DuelResult }
   | { name: "premium" }
@@ -826,10 +825,7 @@ function AppInner() {
       <DuelIntro
         lang={lang}
         onBack={() => setScreen({ name: "interaktiv" })}
-        onStart={async () => {
-          const start = await startDuel(lang);
-          setScreen({ name: "duel-search", start });
-        }}
+        onStart={() => setScreen({ name: "duel-search" })}
       />
     );
   }
@@ -837,8 +833,7 @@ function AppInner() {
     return (
       <DuelSearch
         lang={lang}
-        start={screen.start}
-        onReady={() => setScreen({ name: "duel-play", start: screen.start })}
+        onReady={(start) => setScreen({ name: "duel-play", start })}
         onCancel={() => setScreen({ name: "interaktiv" })}
       />
     );

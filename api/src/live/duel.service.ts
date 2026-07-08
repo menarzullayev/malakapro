@@ -71,6 +71,96 @@ export class DuelService {
     };
   }
 
+  /**
+   * Real 1v1 matchmaking navbatiga qo'shiladi. Boshqa kutayotgan (topilmagan)
+   * foydalanuvchi bo'lsa — DARHOL Duel yaratiladi (haqiqiy raqib, score2
+   * BOT kabi oldindan hisoblanmaydi — har ikki tomon o'z answer() chaqiruvi
+   * bilan yangilaydi). Topilmasa — navbatga qo'shiladi, keyin queueStatus
+   * orqali poll qilinadi. Frontend timeout'da halol botga o'tadi (startDuel).
+   */
+  async joinQueue(userId: string, lang: string) {
+    const existing = await this.prisma.duelQueue.findUnique({ where: { userId } });
+    if (existing) {
+      if (existing.matchedDuelId) {
+        const dto = await this.buildDuelStartFor(existing.matchedDuelId, userId, lang);
+        await this.prisma.duelQueue.deleteMany({ where: { userId } });
+        return { matched: true, duel: dto };
+      }
+      return { matched: false, queued: true };
+    }
+
+    const other = await this.prisma.duelQueue.findFirst({
+      where: { userId: { not: userId }, matchedDuelId: null },
+      orderBy: { createdAt: "asc" },
+    });
+
+    if (other) {
+      const questionIds = await this.pickQuestionIds();
+      if (questionIds.length === 0) throw new BadRequestException("Duel uchun savol yo'q");
+      const duel = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.duel.create({
+          data: {
+            user1Id: userId,
+            user2Id: other.userId,
+            questionIds: JSON.stringify(questionIds),
+            status: "active",
+          },
+        });
+        await tx.duelQueue.updateMany({
+          where: { userId: other.userId, matchedDuelId: null },
+          data: { matchedDuelId: created.id },
+        });
+        return created;
+      });
+      const dto = await this.buildDuelStartFor(duel.id, userId, lang);
+      return { matched: true, duel: dto };
+    }
+
+    await this.prisma.duelQueue.create({ data: { userId, lang } });
+    return { matched: false, queued: true };
+  }
+
+  /** Navbat holatini so'raydi (poll) — boshqa user topib, Duel yaratsa shu yerdan bilinadi. */
+  async queueStatus(userId: string, lang: string) {
+    const row = await this.prisma.duelQueue.findUnique({ where: { userId } });
+    if (!row) return { matched: false, queued: false };
+    if (row.matchedDuelId) {
+      const dto = await this.buildDuelStartFor(row.matchedDuelId, userId, lang);
+      await this.prisma.duelQueue.deleteMany({ where: { userId } });
+      return { matched: true, duel: dto };
+    }
+    return { matched: false, queued: true };
+  }
+
+  /** Navbatdan chiqish (bekor qilish/timeout/unmount) — halol tozalash. */
+  async leaveQueue(userId: string): Promise<{ left: boolean }> {
+    await this.prisma.duelQueue.deleteMany({ where: { userId } });
+    return { left: true };
+  }
+
+  /** DuelStart DTO'ni CHAQIRUVCHI nuqtai nazaridan quradi (opponentId/ism tomonga qarab farqlanadi). */
+  private async buildDuelStartFor(duelId: string, forUserId: string, lang: string) {
+    const duel = await this.prisma.duel.findUnique({
+      where: { id: duelId },
+      include: { user1: true, user2: true },
+    });
+    if (!duel) throw new NotFoundException("Duel topilmadi");
+    const questionIds = parseIds(duel.questionIds);
+    const questions = await this.loadQuestions(questionIds, lang);
+    const isUser1 = duel.user1Id === forUserId;
+    const opponentId = isUser1 ? duel.user2Id : duel.user1Id;
+    const opponentName = isUser1 ? (duel.user2?.fullName ?? null) : duel.user1.fullName;
+    return {
+      duelId: duel.id,
+      vsBot: false,
+      opponentId,
+      opponentName,
+      status: duel.status,
+      basePoints: DUEL_BASE_POINTS,
+      questions,
+    };
+  }
+
   /** Duel javobini server-side baholaydi va user1 (chaqiruvchi) balini yangilaydi. */
   async answer(userId: string, duelId: string, questionId: string, optionId: string) {
     const duel = await this.prisma.duel.findUnique({ where: { id: duelId } });
