@@ -82,10 +82,23 @@ export function softColor(hex: string, alpha: number): string {
   return `rgba(${r},${g},${b},${alpha})`;
 }
 
-// Body fonini tema'ga moslash — loading/error/Center ekranlari ko'rinadigan bo'lsin.
+// [Spec] data-theme'ни root'ga qo'yamiz — styles.css CSS o'zgaruvchilari (dark/light)
+// shu orqali ishlaydi. Zichlik (density) standart "comfortable".
 if (typeof document !== "undefined") {
-  document.body.style.background = colors.bg;
+  document.documentElement.dataset.theme = _dark ? "dark" : "light";
   document.body.style.color = colors.text;
+}
+
+/** Mingliklarni probel bilan formatlash (spec fmt). */
+export function fmt(n: number | string): string {
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+}
+
+/** Soniya → m:ss (spec mm). */
+export function mm(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}:${s < 10 ? "0" : ""}${s}`;
 }
 
 export const page: CSSProperties = {
