@@ -13,8 +13,6 @@ import {
   getMaterials,
   getMaterialModule,
   getMaterialTopic,
-  getFileDownload,
-  fileStreamUrl,
   getProfile,
   getSimulators,
   getTests,
@@ -87,6 +85,9 @@ import { SimResult } from "./screens/SimResult";
 import { CourseList } from "./screens/CourseList";
 import { CourseDetail as CourseDetailScreen } from "./screens/CourseDetail";
 import { Lesson } from "./screens/Lesson";
+import { Materials } from "./screens/Materials";
+import { MaterialTopic } from "./screens/MaterialTopic";
+import { FileViewer } from "./screens/FileViewer";
 
 const LANG_KEY = "malakapro_lang";
 
@@ -107,6 +108,7 @@ type Screen =
   | { name: "material-list" }
   | { name: "material-detail"; module: MaterialModuleDetail }
   | { name: "material-topic"; topic: MaterialTopicDetail }
+  | { name: "file-viewer"; file: MaterialFileRef; topic: MaterialTopicDetail }
   | { name: "live-list" }
   | { name: "live-play"; test: LiveTestDetail; join: LiveJoinResult }
   | { name: "duel-play"; start: DuelStart }
@@ -358,6 +360,9 @@ function AppInner() {
         setScreen({ name: "material-detail", module: m });
         break;
       }
+      case "file-viewer":
+        setScreen({ name: "material-topic", topic: screen.topic });
+        break;
       case "live-play":
       case "duel-play":
       case "duel-result":
@@ -576,11 +581,10 @@ function AppInner() {
   }
   if (screen.name === "material-list") {
     return (
-      <MaterialList
+      <Materials
         lang={lang}
         user={user}
         materials={materials}
-        onBack={() => setScreen({ name: "list" })}
         onOpen={async (id) => {
           const m = await getMaterialModule(id, lang);
           setScreen({ name: "material-detail", module: m });
@@ -603,13 +607,24 @@ function AppInner() {
   }
   if (screen.name === "material-topic") {
     return (
-      <MaterialTopicView
+      <MaterialTopic
         lang={lang}
         topic={screen.topic}
         onBack={async (moduleId) => {
           const m = await getMaterialModule(moduleId, lang);
           setScreen({ name: "material-detail", module: m });
         }}
+        onOpenFile={(file) => setScreen({ name: "file-viewer", file, topic: screen.topic })}
+        onGoTests={() => setScreen({ name: "tests" })}
+      />
+    );
+  }
+  if (screen.name === "file-viewer") {
+    return (
+      <FileViewer
+        lang={lang}
+        file={screen.file}
+        onBack={() => setScreen({ name: "material-topic", topic: screen.topic })}
       />
     );
   }
@@ -880,55 +895,9 @@ function TestList({
 }
 
 // ─────────────── Materiallar (M5) ───────────────
-function fmtSize(bytes: number): string {
-  if (bytes <= 0) return "";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function fileIcon(type: string): string {
-  return type === "pdf" ? "📄" : type === "audio" ? "🎧" : type === "video" ? "🎬" : "📎";
-}
-
-function MaterialList({
-  lang,
-  user,
-  materials,
-  onOpen,
-  onBack,
-}: {
-  lang: Lang;
-  user: UserDto | null;
-  materials: MaterialModuleListItem[];
-  onOpen: (id: string) => void;
-  onBack: () => void;
-}) {
-  return (
-    <div style={page}>
-      <div style={{ marginBottom: 16 }}>
-        <h2 style={{ margin: 0 }}>📁 {t(lang, "materials_title")}</h2>
-        <p style={{ margin: 0, opacity: 0.6, fontSize: 13 }}>{user?.fullName}</p>
-      </div>
-      {materials.length === 0 && <p style={{ opacity: 0.6 }}>{t(lang, "no_materials")}</p>}
-      {materials.map((m) => (
-        <button key={m.id} onClick={() => onOpen(m.id)} style={card}>
-          <b>
-            {m.hasAccess ? "" : "🔒 "}
-            {m.name}
-          </b>
-          {m.description && <span style={{ opacity: 0.7, fontSize: 13 }}>{m.description}</span>}
-          <span style={{ opacity: 0.6, fontSize: 12 }}>
-            {m.topicsCount} {t(lang, "topics_count")} · {m.filesCount} {t(lang, "files_count")} ·{" "}
-            {m.isDemo ? t(lang, "demo") : m.tier}
-          </span>
-        </button>
-      ))}
-      <BackButton lang={lang} onClick={onBack} />
-    </div>
-  );
-}
-
+// [Group D] Materiallar ro'yxati (Materials), mavzu (MaterialTopic) va fayl
+// ko'ruvchi (FileViewer) alohida screens/ fayllarga ko'chirildi (spec 1:1).
+// Bu yerda faqat oraliq qadam — modul detali (mavzular ro'yxati) qoladi.
 function MaterialDetailView({
   lang,
   module,
@@ -960,93 +929,6 @@ function MaterialDetailView({
         </button>
       ))}
       <BackButton lang={lang} onClick={onBack} label={t(lang, "back_to_materials")} />
-    </div>
-  );
-}
-
-function MaterialTopicView({
-  lang,
-  topic,
-  onBack,
-}: {
-  lang: Lang;
-  topic: MaterialTopicDetail;
-  onBack: (moduleId: string) => void;
-}) {
-  const [active, setActive] = useState<MaterialFileRef | null>(null);
-
-  async function openFile(f: MaterialFileRef) {
-    let signed = f.downloadUrl;
-    if (!signed) {
-      const dl = await getFileDownload(f.id);
-      signed = dl.url;
-    }
-    setActive({ ...f, downloadUrl: fileStreamUrl(signed) });
-  }
-
-  return (
-    <div style={page}>
-      <h2 style={{ margin: 0 }}>{topic.name}</h2>
-      {!topic.hasAccess && (
-        <p style={{ color: colors.warn, fontSize: 13, margin: "6px 0 0" }}>🔒 {t(lang, "premium_locked")}</p>
-      )}
-      <h3 style={{ margin: "16px 0 8px" }}>{t(lang, "files_title")}</h3>
-      {topic.files.length === 0 && <p style={{ opacity: 0.6 }}>{t(lang, "no_files")}</p>}
-      {topic.files.map((f) => (
-        <button
-          key={f.id}
-          onClick={() => topic.hasAccess && void openFile(f)}
-          disabled={!topic.hasAccess}
-          style={{ ...card, opacity: topic.hasAccess ? 1 : 0.5 }}
-        >
-          <b>
-            {fileIcon(f.type)} {f.name}
-          </b>
-          <span style={{ opacity: 0.6, fontSize: 12 }}>
-            {f.type}
-            {fmtSize(f.sizeBytes) ? ` · ${fmtSize(f.sizeBytes)}` : ""}
-          </span>
-        </button>
-      ))}
-
-      {active && active.downloadUrl && (
-        <div style={{ marginTop: 16 }}>
-          <h3 style={{ margin: "0 0 8px" }}>{active.name}</h3>
-          {active.type === "audio" && <audio controls src={active.downloadUrl} style={{ width: "100%" }} />}
-          {active.type === "video" && (
-            <video controls src={active.downloadUrl} style={{ width: "100%", borderRadius: 8 }} />
-          )}
-          {active.type === "pdf" && (
-            <>
-              <iframe
-                title={active.name}
-                src={active.downloadUrl}
-                style={{ width: "100%", height: 420, border: `1px solid ${colors.border}`, borderRadius: 8 }}
-              />
-              <a
-                href={active.downloadUrl}
-                target="_blank"
-                rel="noreferrer"
-                style={{ display: "inline-block", marginTop: 8, color: colors.link }}
-              >
-                {t(lang, "open_new_tab")} ↗
-              </a>
-            </>
-          )}
-          {active.type !== "audio" && active.type !== "video" && active.type !== "pdf" && (
-            <a href={active.downloadUrl} target="_blank" rel="noreferrer" style={{ color: colors.link }}>
-              {t(lang, "download")} ↗
-            </a>
-          )}
-        </div>
-      )}
-
-      <button
-        onClick={() => onBack(topic.moduleId)}
-        style={btn(colors.slate, { width: "100%", marginTop: 16 })}
-      >
-        ← {t(lang, "back_to_topics")}
-      </button>
     </div>
   );
 }
