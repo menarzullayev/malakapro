@@ -178,11 +178,49 @@ export interface CourseDetail {
   lessons: CourseLessonRef[];
 }
 
+// ─────────────── Dars interaktiv qadamlari (ixtiyoriy — admin JSON orqali yozadi) ───────────────
+export type LessonBlock =
+  | { type: "p"; text: string }
+  | { type: "quote"; text: string }
+  | { type: "label"; text: string }
+  | { type: "call"; n: string; title: string; text: string }
+  | { type: "cards"; items: { title: string; sub: string }[] }
+  | { type: "acc"; items: { n: string; title: string; body: string }[] };
+
+export type LessonLearnStep = { k: "l"; t: string; blocks: LessonBlock[] };
+export type LessonChoiceStep = {
+  k: "c";
+  t: string;
+  sit: string;
+  q: string;
+  opts: { text: string; ok: boolean }[];
+  fb: string;
+};
+export type LessonMatchStep = {
+  k: "m";
+  t: string;
+  prompt: string;
+  left: string[];
+  right: { key: string; label: string }[];
+  ans: Record<number, string>;
+  fb: string[];
+};
+export type LessonOrderStep = {
+  k: "o";
+  t: string;
+  prompt: string;
+  items: { key: string; label: string }[];
+  ans: string[];
+  expl: { key: string; title: string; body: string }[];
+};
+export type LessonStep = LessonLearnStep | LessonChoiceStep | LessonMatchStep | LessonOrderStep;
+
 export interface LessonDetail {
   id: string;
   courseId: string;
   title: string;
   body: string;
+  steps?: LessonStep[]; // ixtiyoriy real strukturaviy qadamlar (bo'lsa — 1:1 render)
   order: number;
   tier: string;
   status: string | null;

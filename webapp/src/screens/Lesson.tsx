@@ -6,7 +6,15 @@ import type { Lang } from "../i18n";
 import { softColor } from "../theme";
 import { haptic } from "../telegram";
 import { startLesson, completeLesson } from "../api";
-import type { LessonDetail } from "../types";
+import type {
+  LessonDetail,
+  LessonStep as Step,
+  LessonLearnStep as LearnStep,
+  LessonChoiceStep as ChoiceStep,
+  LessonMatchStep as MatchStep,
+  LessonOrderStep as OrderStep,
+  LessonBlock as LearnBlock,
+} from "../types";
 import { courseAccent } from "./CourseList";
 import { LessonResult } from "./LessonResult";
 
@@ -15,46 +23,14 @@ import { LessonResult } from "./LessonResult";
  * Qadam nuqtalari + progress + 4 qadam turi renderer'i: learn (matn bloklari),
  * choice (variant→tekshir→oshkorlash→feedback), match (juftlash), order (tartiblash).
  *
- * MA'LUMOT-BO'SHLIG'I (muhim): real backend LessonDetail faqat `body` MATN beradi —
- * strukturalangan choice/match/order qadamlar YO'Q. Shu bois:
- *  - Butun vizual karkas 1:1 quriladi (4 renderer ham mavjud va ishlaydi).
- *  - `learn` qadam real `lesson.body`'дан bloklarga bo'linadi.
- *  - Agar body strukturalangan qadamlarга bo'linsa — 1:1 render (kelgusiga tayyor);
- *    aks holda YAGONA learn qadam + "Yakunlash" → startLesson→completeLesson.
- *  - Soxta test kontenti O'YLAB TOPILMAYDI — halol vizual qobiq, toza degradatsiya.
+ * [Faza 4a] Backend endi ixtiyoriy `lesson.steps` (LessonTranslation.stepsJson,
+ * admin PATCH /admin/lessons/:id orqali yozadi) qaytarishi mumkin — bo'lsa 1:1
+ * interaktiv render (barcha 4 renderer real ishlaydi). Bo'lmasa (hozircha aksar
+ * darslar) — halol fallback: `body`'дан learn bloklar + "Yakunlash". Soxta test
+ * kontenti O'YLAB TOPILMAYDI.
  *
  * Immersive full-screen (SimRun/SimIntro naqshi): o'zining fixed konteyneri.
  */
-
-// ─────────────── Qadam modeli (spec seed shakli bilan bir xil) ───────────────
-type LearnBlock =
-  | { type: "p"; text: string }
-  | { type: "quote"; text: string }
-  | { type: "label"; text: string }
-  | { type: "call"; n: string; title: string; text: string }
-  | { type: "cards"; items: { title: string; sub: string }[] }
-  | { type: "acc"; items: { n: string; title: string; body: string }[] };
-
-type LearnStep = { k: "l"; t: string; blocks: LearnBlock[] };
-type ChoiceStep = { k: "c"; t: string; sit: string; q: string; opts: { text: string; ok: boolean }[]; fb: string };
-type MatchStep = {
-  k: "m";
-  t: string;
-  prompt: string;
-  left: string[];
-  right: { key: string; label: string }[];
-  ans: Record<number, string>;
-  fb: string[];
-};
-type OrderStep = {
-  k: "o";
-  t: string;
-  prompt: string;
-  items: { key: string; label: string }[];
-  ans: string[];
-  expl: { key: string; title: string; body: string }[];
-};
-type Step = LearnStep | ChoiceStep | MatchStep | OrderStep;
 
 const GOOD = "#16a34a";
 const BAD = "#ef4444";
@@ -113,7 +89,24 @@ function parseBody(body: string): LearnBlock[] {
 }
 
 /** Real lessondan qadamlar quriladi. Body faqat matn → yagona learn qadam. */
+/** Server'dan kelgan qadamning shakli haqiqiy Step'ga mosligini tekshiradi
+ * (admin qo'lda JSON yozgani uchun himoya — yaroqsiz bo'lsa halol fallback). */
+function isValidStep(x: unknown): x is Step {
+  if (!x || typeof x !== "object") return false;
+  const s = x as Record<string, unknown>;
+  if (s.k === "l") return Array.isArray(s.blocks);
+  if (s.k === "c") return Array.isArray(s.opts) && typeof s.q === "string";
+  if (s.k === "m") return Array.isArray(s.left) && Array.isArray(s.right) && typeof s.ans === "object" && s.ans !== null;
+  if (s.k === "o") return Array.isArray(s.items) && Array.isArray(s.ans);
+  return false;
+}
+
+/** [Faza 4a] Server strukturaviy qadamlar bersa (real, admin-authored) 1:1 ishlatiladi;
+ * bo'lmasa/yaroqsiz bo'lsa halol fallback — body'дан yagona learn qadam. */
 function buildSteps(lesson: LessonDetail): Step[] {
+  if (Array.isArray(lesson.steps) && lesson.steps.length > 0 && lesson.steps.every(isValidStep)) {
+    return lesson.steps;
+  }
   const blocks = parseBody(lesson.body);
   const learn: LearnStep = {
     k: "l",

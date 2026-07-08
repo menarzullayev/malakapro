@@ -105,11 +105,22 @@ export class CoursesService {
     const attempt = await this.prisma.lessonAttempt.findUnique({
       where: { userId_lessonId: { userId, lessonId: id } },
     });
+    const translation = tr(lesson.translations, lang);
+    let steps: unknown[] | undefined;
+    if (translation?.stepsJson) {
+      try {
+        const parsed = JSON.parse(translation.stepsJson);
+        if (Array.isArray(parsed) && parsed.length > 0) steps = parsed;
+      } catch {
+        steps = undefined; // yaroqsiz JSON — halol fallback (frontend body'дан learn quradi)
+      }
+    }
     return {
       id: lesson.id,
       courseId: lesson.courseId,
-      title: tr(lesson.translations, lang)?.title ?? "",
-      body: tr(lesson.translations, lang)?.body ?? "",
+      title: translation?.title ?? "",
+      body: translation?.body ?? "",
+      steps, // ixtiyoriy — bo'lsa frontend 1:1 interaktiv qadamlarni render qiladi
       order: lesson.order,
       tier: lesson.tier,
       status: attempt?.status ?? null,

@@ -134,6 +134,19 @@ interface UpdateCourseDto {
   isActive?: boolean;
 }
 
+interface AddLessonDto {
+  order?: number;
+  tier?: string;
+  translations: { lang: string; title: string; body: string; stepsJson?: string }[];
+}
+
+interface UpdateLessonDto {
+  order?: number;
+  tier?: string;
+  isActive?: boolean;
+  translations?: { lang: string; title: string; body: string; stepsJson?: string }[];
+}
+
 interface CreateCollectionDto {
   order?: number;
   translations: { lang: string; title: string; description?: string }[];
@@ -571,6 +584,53 @@ export class AdminService {
       where: { id },
       data: { isDeleted: true, deletedAt: new Date() },
     });
+    return { id, deleted: true };
+  }
+
+  // ─────────────── Dars CRUD (mavjud kursga) ───────────────
+  /** Mavjud kursga yangi dars qo'shadi — translations ichida ixtiyoriy stepsJson
+   * (interaktiv qadamlar: learn/choice/match/order, frontend Step shape'iga mos JSON string). */
+  async addLesson(courseId: string, dto: AddLessonDto) {
+    const course = await this.prisma.course.findUnique({ where: { id: courseId } });
+    if (!course) throw new NotFoundException("Kurs topilmadi");
+    const lesson = await this.prisma.lesson.create({
+      data: {
+        courseId,
+        order: dto.order ?? 0,
+        tier: dto.tier ?? "free",
+        translations: { create: dto.translations },
+      },
+    });
+    return { id: lesson.id };
+  }
+
+  async updateLesson(id: string, dto: UpdateLessonDto) {
+    const lesson = await this.prisma.lesson.findUnique({ where: { id } });
+    if (!lesson) throw new NotFoundException("Dars topilmadi");
+    await this.prisma.lesson.update({
+      where: { id },
+      data: {
+        order: dto.order ?? undefined,
+        tier: dto.tier ?? undefined,
+        isActive: dto.isActive ?? undefined,
+      },
+    });
+    if (dto.translations) {
+      for (const t of dto.translations) {
+        await this.prisma.lessonTranslation.upsert({
+          where: { lessonId_lang: { lessonId: id, lang: t.lang } },
+          create: { lessonId: id, lang: t.lang, title: t.title, body: t.body, stepsJson: t.stepsJson ?? null },
+          update: { title: t.title, body: t.body, stepsJson: t.stepsJson ?? null },
+        });
+      }
+    }
+    return { id, updated: true };
+  }
+
+  async softDeleteLesson(id: string) {
+    const lesson = await this.prisma.lesson.findUnique({ where: { id } });
+    if (!lesson) throw new NotFoundException("Dars topilmadi");
+    await this.prisma.lesson.update({ where: { id }, data: { isDeleted: true, deletedAt: new Date() } });
     return { id, deleted: true };
   }
 

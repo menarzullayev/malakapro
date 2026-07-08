@@ -114,6 +114,22 @@ export class AdminController {
     return this.admin.softDeleteCourse(id);
   }
 
+  // ─────────────── Dars CRUD (mavjud kursga) ───────────────
+  @Post("courses/:id/lessons")
+  addLesson(@Param("id") id: string, @Body() dto: Parameters<AdminService["addLesson"]>[1]) {
+    return this.admin.addLesson(id, dto);
+  }
+
+  @Patch("lessons/:id")
+  updateLesson(@Param("id") id: string, @Body() dto: Parameters<AdminService["updateLesson"]>[1]) {
+    return this.admin.updateLesson(id, dto);
+  }
+
+  @Delete("lessons/:id")
+  removeLesson(@Param("id") id: string) {
+    return this.admin.softDeleteLesson(id);
+  }
+
   // ─────────────── Test to'plamlari (Collections) ───────────────
   @Post("test-collections")
   createCollection(@Body() dto: Parameters<AdminService["createCollection"]>[0]) {
