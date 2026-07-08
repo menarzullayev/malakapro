@@ -1,4 +1,4 @@
-import { Component, useEffect, useState, type ChangeEvent, type ReactNode } from "react";
+import { Component, useEffect, useState, type ReactNode } from "react";
 import type { UserDto } from "@malakapro/shared";
 import { getTelegram } from "./telegram";
 import {
@@ -20,19 +20,12 @@ import {
   startDuel,
   startSimulator,
   submitAnswer,
-  getTiers,
-  getPaymentInstructions,
-  getSubscriptionStatus,
-  submitPaymentRequest,
-  getMyPaymentRequests,
-  getMyCertificates,
   getReferral,
   getLeaderboard,
   getUserStats,
   getAdminAnalytics,
   getAdminPaymentRequests,
   reviewAdminPaymentRequest,
-  apiUrl,
 } from "./api";
 import type {
   AttemptStart,
@@ -55,10 +48,6 @@ import type {
   SimulatorListItem,
   SimulatorStart,
   TestListItem,
-  TierInfo,
-  PaymentInstructions,
-  PaymentRequestItem,
-  SubscriptionStatus,
   CertificateItem,
   ReferralInfo,
   ProfileStats,
@@ -94,6 +83,11 @@ import { DuelIntro } from "./screens/DuelIntro";
 import { DuelSearch } from "./screens/DuelSearch";
 import { DuelPlay } from "./screens/DuelPlay";
 import { DuelResult as DuelResultScreen } from "./screens/DuelResult";
+import { Premium } from "./screens/Premium";
+import { Payment } from "./screens/Payment";
+import { Certificates } from "./screens/Certificates";
+import { CertificateView } from "./screens/CertificateView";
+import { Verify } from "./screens/Verify";
 
 const LANG_KEY = "malakapro_lang";
 
@@ -124,8 +118,11 @@ type Screen =
   | { name: "duel-play"; start: DuelStart }
   | { name: "duel-result"; result: DuelResult }
   | { name: "premium" }
+  | { name: "payment"; tier: string }
   | { name: "leaderboard" }
   | { name: "certificates" }
+  | { name: "certificate-view"; cert: CertificateItem }
+  | { name: "verify"; code?: string }
   | { name: "profile" }
   | { name: "admin" };
 
@@ -390,6 +387,13 @@ function AppInner() {
       case "test":
         setScreen({ name: "tests" });
         break;
+      case "payment":
+        setScreen({ name: "premium" });
+        break;
+      case "certificate-view":
+      case "verify":
+        setScreen({ name: "certificates" });
+        break;
       default:
         setScreen({ name: "list" });
     }
@@ -452,10 +456,16 @@ function AppInner() {
         return { immersive: false, brand: true, back: false, tab: "natijalar", title: t(lang, "nav_leaderboard") };
       case "certificates":
         return { immersive: false, brand: false, back: true, tab: "profile", title: t(lang, "certificates_title") };
+      case "certificate-view":
+        return { immersive: false, brand: false, back: true, tab: "profile", title: t(lang, "certificates_title") };
+      case "verify":
+        return { immersive: false, brand: false, back: true, tab: "profile", title: t(lang, "verify_title") };
       case "profile":
         return { immersive: false, brand: true, back: false, tab: "profile", title: t(lang, "profile_title") };
       case "premium":
         return { immersive: false, brand: false, back: true, tab: "home", title: t(lang, "premium_title") };
+      case "payment":
+        return { immersive: false, brand: false, back: true, tab: "home", title: t(lang, "pay_title") };
       default:
         return { immersive: true, brand: false, back: true, tab: "home", title: "" };
     }
@@ -730,13 +740,42 @@ function AppInner() {
     return <DuelResultScreen lang={lang} result={screen.result} onBack={() => setScreen({ name: "interaktiv" })} />;
   }
   if (screen.name === "premium") {
-    return <PremiumScreen lang={lang} user={user} onBack={() => setScreen({ name: "list" })} />;
+    return (
+      <Premium
+        lang={lang}
+        user={user}
+        onChoose={(tier) => setScreen({ name: "payment", tier })}
+        onContact={() => isAdmin(user) && setScreen({ name: "admin" })}
+      />
+    );
+  }
+  if (screen.name === "payment") {
+    return <Payment lang={lang} tier={screen.tier} />;
   }
   if (screen.name === "leaderboard") {
     return <LeaderboardScreen lang={lang} onBack={() => setScreen({ name: "list" })} />;
   }
   if (screen.name === "certificates") {
-    return <CertificatesScreen lang={lang} onBack={() => setScreen({ name: "list" })} />;
+    return (
+      <Certificates
+        lang={lang}
+        onView={(cert) => setScreen({ name: "certificate-view", cert })}
+        onVerify={(code) => setScreen({ name: "verify", code })}
+      />
+    );
+  }
+  if (screen.name === "certificate-view") {
+    return (
+      <CertificateView
+        lang={lang}
+        cert={screen.cert}
+        holderName={user?.fullName}
+        onVerify={(code) => setScreen({ name: "verify", code })}
+      />
+    );
+  }
+  if (screen.name === "verify") {
+    return <Verify lang={lang} code={screen.code} />;
   }
   if (screen.name === "profile") {
     return (
@@ -994,161 +1033,6 @@ function MaterialDetailView({
   );
 }
 
-// ─────────────── Premium / To'lov / Sertifikat / Profil (M6) ───────────────
-function fmtSum(lang: string, amount: number): string {
-  if (!amount) return "—";
-  return `${amount.toLocaleString("ru-RU")} ${t(lang, "sum_currency")}`;
-}
-
-function PremiumScreen({ lang, user, onBack }: { lang: Lang; user: UserDto | null; onBack: () => void }) {
-  const [tiers, setTiers] = useState<TierInfo[]>([]);
-  const [status, setStatus] = useState<SubscriptionStatus | null>(null);
-  const [requests, setRequests] = useState<PaymentRequestItem[]>([]);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [instr, setInstr] = useState<PaymentInstructions | null>(null);
-  const [receipt, setReceipt] = useState<{ base64: string; ext: string; mime: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState("");
-
-  async function refresh() {
-    const [t2, st, rq] = await Promise.all([getTiers(lang), getSubscriptionStatus(), getMyPaymentRequests()]);
-    setTiers(t2);
-    setStatus(st);
-    setRequests(rq);
-  }
-
-  useEffect(() => {
-    void refresh();
-  }, []);
-
-  async function choose(tier: string) {
-    setSelected(tier);
-    setMsg("");
-    setReceipt(null);
-    setInstr(await getPaymentInstructions(tier, lang));
-  }
-
-  function onFile(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const res = String(reader.result);
-      const base64 = res.includes(",") ? res.split(",")[1] : res;
-      const ext = file.name.split(".").pop() || "jpg";
-      setReceipt({ base64, ext, mime: file.type || "image/jpeg" });
-    };
-    reader.readAsDataURL(file);
-  }
-
-  async function submit() {
-    if (!selected || busy) return;
-    setBusy(true);
-    setMsg("");
-    try {
-      await submitPaymentRequest({ tier: selected, ...(receipt ?? {}) });
-      setMsg(`✅ ${t(lang, "request_sent")}`);
-      setSelected(null);
-      setInstr(null);
-      setReceipt(null);
-      await refresh();
-    } catch (e) {
-      setMsg("⚠️ " + (e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div style={page}>
-      <h2 style={{ margin: 0 }}>💎 {t(lang, "premium_title")}</h2>
-      {status && (
-        <p style={{ opacity: 0.7, fontSize: 13, margin: "6px 0" }}>
-          {t(lang, "current_plan")}: <b>{status.tier}</b>
-          {status.expiresAt
-            ? ` · ${new Date(status.expiresAt).toISOString().slice(0, 10)} ${t(lang, "until_date")}`
-            : ""}
-          {user?.isPremium ? " 💎" : ""}
-        </p>
-      )}
-
-      {tiers.map((t2) => (
-        <div key={t2.tier} style={{ ...card, cursor: "default" }}>
-          <b>
-            {t2.tier === "pro" ? "🏆 " : t2.tier === "standart" ? "⭐ " : ""}
-            {t2.name} — {t2.price ? fmtSum(lang, t2.price) : t(lang, "free")}
-          </b>
-          <ul style={{ margin: "6px 0", paddingLeft: 18, opacity: 0.75, fontSize: 13 }}>
-            {t2.features.map((f, i) => (
-              <li key={i}>{f}</li>
-            ))}
-          </ul>
-          {t2.tier !== "free" && (
-            <button onClick={() => void choose(t2.tier)} style={btn(colors.purple, { marginTop: 4 })}>
-              {t(lang, "pay")}
-            </button>
-          )}
-        </div>
-      ))}
-
-      {instr && selected && (
-        <div style={{ ...card, cursor: "default", background: colors.surfaceSoft }}>
-          <b>
-            {t(lang, "pay_instructions")} ({selected})
-          </b>
-          <p style={{ margin: "6px 0", fontSize: 14 }}>
-            {t(lang, "amount")}: <b>{fmtSum(lang, instr.instructions.amount)}</b>
-          </p>
-          {instr.instructions.cardNumber && (
-            <p style={{ margin: "2px 0", fontSize: 14 }}>
-              {t(lang, "card")}: <b>{instr.instructions.cardNumber}</b>
-            </p>
-          )}
-          {instr.instructions.cardHolder && (
-            <p style={{ margin: "2px 0", fontSize: 14 }}>
-              {t(lang, "card_holder")}: {instr.instructions.cardHolder}
-            </p>
-          )}
-          {instr.instructions.instructions && (
-            <p style={{ margin: "6px 0", fontSize: 13, opacity: 0.75 }}>{instr.instructions.instructions}</p>
-          )}
-          <label style={{ fontSize: 13, opacity: 0.75, marginTop: 6 }}>{t(lang, "upload_receipt")}</label>
-          <input type="file" accept="image/*" onChange={onFile} style={{ margin: "6px 0" }} />
-          {receipt && <p style={{ fontSize: 12, color: colors.greenDark }}>✅ {t(lang, "receipt_selected")}</p>}
-          <button onClick={submit} disabled={busy} style={btn(colors.green, { marginTop: 6, width: "100%" })}>
-            {t(lang, "send_request")}
-          </button>
-        </div>
-      )}
-
-      {msg && <p style={{ fontSize: 14, margin: "8px 0" }}>{msg}</p>}
-
-      {requests.length > 0 && (
-        <>
-          <h3 style={{ margin: "16px 0 8px" }}>{t(lang, "my_requests")}</h3>
-          {requests.map((r) => (
-            <div key={r.id} style={{ ...card, cursor: "default" }}>
-              <b>
-                {r.tier} · {fmtSum(lang, r.amount)}
-              </b>
-              <span style={{ fontSize: 13, opacity: 0.7 }}>
-                {r.status === "approved"
-                  ? `✅ ${t(lang, "req_approved")}`
-                  : r.status === "rejected"
-                    ? `❌ ${t(lang, "req_rejected")}`
-                    : `⏳ ${t(lang, "req_pending")}`}
-                {r.note ? ` · ${r.note}` : ""}
-              </span>
-            </div>
-          ))}
-        </>
-      )}
-
-      <BackButton lang={lang} onClick={onBack} />
-    </div>
-  );
-}
-
 // ─────────────── Admin panel (M7 · MP-081) ───────────────
 function StatTile({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
   return (
@@ -1353,40 +1237,6 @@ function LeaderboardScreen({ lang, onBack }: { lang: Lang; onBack: () => void })
           </div>
         ))
       )}
-      <BackButton lang={lang} onClick={onBack} />
-    </div>
-  );
-}
-
-function CertificatesScreen({ lang, onBack }: { lang: Lang; onBack: () => void }) {
-  const [certs, setCerts] = useState<CertificateItem[]>([]);
-
-  useEffect(() => {
-    void (async () => setCerts(await getMyCertificates()))();
-  }, []);
-
-  return (
-    <div style={page}>
-      <h2 style={{ margin: 0 }}>🎓 {t(lang, "certificates_title")}</h2>
-      {certs.length === 0 && <p style={{ opacity: 0.6, marginTop: 12 }}>{t(lang, "no_certificates")}</p>}
-      {certs.map((c) => (
-        <div key={c.id} style={{ ...card, cursor: "default" }}>
-          <b>{c.title}</b>
-          <span style={{ fontSize: 12, opacity: 0.6 }}>
-            {c.code} · {new Date(c.issuedAt).toISOString().slice(0, 10)}
-          </span>
-          <div style={{ display: "flex", gap: 12, marginTop: 6 }}>
-            {c.pdfUrl && (
-              <a href={apiUrl(c.pdfUrl)} target="_blank" rel="noreferrer" style={{ color: colors.link, fontSize: 14 }}>
-                {t(lang, "cert_pdf")} ↗
-              </a>
-            )}
-            <a href={c.verifyPath} target="_blank" rel="noreferrer" style={{ color: colors.success, fontSize: 14 }}>
-              {t(lang, "cert_verify")} ↗
-            </a>
-          </div>
-        </div>
-      ))}
       <BackButton lang={lang} onClick={onBack} />
     </div>
   );

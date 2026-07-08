@@ -101,6 +101,50 @@ export function mm(sec: number): string {
   return `${m}:${s < 10 ? "0" : ""}${s}`;
 }
 
+/**
+ * Pseudo-QR naqsh (spec `qrStyle`) — data-URI SVG fon sifatida CSS uslub.
+ * Sertifikat diplomasi va tekshiruv ekranida ishlatiladi. `seed` bo'yicha
+ * naqsh o'zgaradi (default 7 — spec bilan aynan); kod hash'ini bersangiz
+ * har sertifikatga xos naqsh chiqadi.
+ */
+export function qrStyle(px: number, seed = 7): CSSProperties {
+  const n = 25;
+  const cell = 100 / n;
+  let rects = "";
+  const fp = (x: number, y: number) => {
+    rects +=
+      `<rect x='${x * cell}' y='${y * cell}' width='${7 * cell}' height='${7 * cell}' fill='#0f172a'/>` +
+      `<rect x='${(x + 1) * cell}' y='${(y + 1) * cell}' width='${5 * cell}' height='${5 * cell}' fill='#fff'/>` +
+      `<rect x='${(x + 2) * cell}' y='${(y + 2) * cell}' width='${3 * cell}' height='${3 * cell}' fill='#0f172a'/>`;
+  };
+  fp(0, 0);
+  fp(n - 7, 0);
+  fp(0, n - 7);
+  let s = Math.trunc(seed) || 7;
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      if ((x < 8 && y < 8) || (x > n - 9 && y < 8) || (x < 8 && y > n - 9)) continue;
+      s = (s * 1103515245 + 12345) & 0x7fffffff;
+      if ((s >> 8) % 100 < 45)
+        rects += `<rect x='${x * cell}' y='${y * cell}' width='${cell}' height='${cell}' fill='#0f172a'/>`;
+    }
+  const svg =
+    `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='#fff'/>${rects}</svg>`;
+  return {
+    width: px,
+    height: px,
+    borderRadius: 8,
+    background: `#fff url("data:image/svg+xml,${encodeURIComponent(svg)}") center/contain no-repeat`,
+  };
+}
+
+/** Matn → barqaror musbat seed (qrStyle uchun). */
+export function seedFrom(str: string): number {
+  let h = 7;
+  for (let i = 0; i < str.length; i++) h = (h * 31 + (str.codePointAt(i) ?? 0)) & 0x7fffffff;
+  return h || 7;
+}
+
 export const page: CSSProperties = {
   fontFamily: "system-ui, -apple-system, 'SF Pro Display', Segoe UI, sans-serif",
   padding: "18px 16px 28px",
