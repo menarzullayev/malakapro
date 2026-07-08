@@ -1,41 +1,184 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Icon } from "../icons";
 import { t, type Lang } from "../i18n";
 import { softColor } from "../theme";
 import { getDraftQuestions, setDraftQuestions, type DraftQuestion } from "./adminDraft";
+import {
+  adminGetTestDetail,
+  adminAddQuestion,
+  adminUpdateQuestion,
+  adminDeleteQuestion,
+  adminAddOption,
+  adminUpdateOption,
+  adminDeleteOption,
+} from "../api";
 
 /**
  * Admin — savol quruvchi. Vizual builder: savol matni, variantlar (2..6),
  * to'g'ri javobni belgilash, qo'shish/o'chirish, izoh.
- * Savollar adminDraft store orqali AdminForm bilan bo'lishiladi va TEST bilan birga
- * REAL saqlanadi (POST /admin/tests `questions`). "Tayyor" → qoralamani saqlab formaga
- * qaytaradi (ma'lumot yo'qolmaydi). Alohida savol CRUD endpoint'i yo'q — shu bois
- * savollar faqat test yaratish paytida saqlanadi (halol cheklov).
+ *
+ * IKKI OQIM:
+ *  - CREATE (testId YO'Q): savollar adminDraft store orqali AdminForm bilan
+ *    bo'lishiladi, test bilan birga REAL saqlanadi (POST /admin/tests `questions`).
+ *  - EDIT (testId BOR): mavjud savollar REAL backend'дан (GET /admin/tests/:id,
+ *    admin-only, isCorrect bilan) yuklanadi; "Tayyor" bosilganda o'zgarishlar
+ *    real CRUD orqali (add/update/delete savol+variant) SERVERGA yoziladi —
+ *    hech narsa yo'qolib qolmaydi/soxta saqlanmaydi.
  */
 
-type Q = DraftQuestion;
+interface EditOpt {
+  id?: string;
+  text: string;
+}
+interface EditQ {
+  id?: string;
+  text: string;
+  opts: EditOpt[];
+  correct: number;
+  points: number;
+  order: number;
+}
 
 const LETTERS = "ABCDEF";
 
-export function AdminQuestions({ lang, onDone }: { lang: Lang; onDone: () => void }) {
-  const [qs, setQs] = useState<Q[]>(() => getDraftQuestions().map((q) => ({ ...q, opts: [...q.opts] })));
-  const [open, setOpen] = useState<number | null>(null);
+function fromDraft(qs: DraftQuestion[]): EditQ[] {
+  return qs.map((q, i) => ({ text: q.text, opts: q.opts.map((o) => ({ text: o })), correct: q.correct, points: 1, order: i + 1 }));
+}
+function toDraft(qs: EditQ[]): DraftQuestion[] {
+  return qs.map((q) => ({ text: q.text, opts: q.opts.map((o) => o.text), correct: q.correct, exp: "" }));
+}
 
-  function done() {
-    setDraftQuestions(qs);
-    onDone();
+export function AdminQuestions({ lang, testId, onDone }: { lang: Lang; testId?: string; onDone: () => void }) {
+  const [qs, setQs] = useState<EditQ[]>(() => (testId ? [] : fromDraft(getDraftQuestions())));
+  const [original, setOriginal] = useState<EditQ[]>([]);
+  const [open, setOpen] = useState<number | null>(null);
+  const [loading, setLoading] = useState(!!testId);
+  const [saving, setSaving] = useState(false);
+  const [toast, setToast] = useState("");
+
+  useEffect(() => {
+    if (!testId) return;
+    let alive = true;
+    setLoading(true);
+    void (async () => {
+      try {
+        const detail = await adminGetTestDetail(testId);
+        const loaded: EditQ[] = detail.questions.map((q) => ({
+          id: q.id,
+          text: q.content,
+          points: q.points,
+          order: q.order,
+          opts: q.options.map((o) => ({ id: o.id, text: o.text })),
+          correct: Math.max(0, q.options.findIndex((o) => o.isCorrect)),
+        }));
+        if (alive) {
+          setQs(loaded.map((q) => ({ ...q, opts: q.opts.map((o) => ({ ...o })) })));
+          setOriginal(loaded.map((q) => ({ ...q, opts: q.opts.map((o) => ({ ...o })) })));
+        }
+      } catch {
+        /* xato toast api.ts orqali */
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [testId]);
+
+  function flash(msg: string) {
+    setToast(msg);
+    setTimeout(() => setToast(""), 2400);
   }
 
-  const mut = (fn: (list: Q[]) => Q[]) => setQs((p) => fn(p.map((q) => ({ ...q, opts: [...q.opts] }))));
+  async function done() {
+    if (!testId) {
+      setDraftQuestions(toDraft(qs));
+      onDone();
+      return;
+    }
+    if (saving) return;
+    setSaving(true);
+    try {
+      const originalIds = new Set(original.map((q) => q.id).filter(Boolean) as string[]);
+      const currentIds = new Set(qs.map((q) => q.id).filter(Boolean) as string[]);
+
+      // O'chirilgan savollar (asl ro'yxatda bor, joriyда yo'q).
+      for (const oq of original) {
+        if (oq.id && !currentIds.has(oq.id)) await adminDeleteQuestion(oq.id);
+      }
+
+      for (const [qi, q] of qs.entries()) {
+        const text = q.text.trim();
+        const validOpts = q.opts.filter((o) => o.text.trim());
+        if (!text || validOpts.length < 2) continue; // to'liqsiz savol — o'tkazib yuboriladi
+
+        if (!q.id) {
+          // Yangi savol — variantlar bilan birga qo'shiladi.
+          await adminAddQuestion(testId, {
+            order: qi + 1,
+            points: q.points || 1,
+            translations: [{ lang: "uz", content: text }],
+            options: validOpts.map((o, oi) => ({
+              order: oi + 1,
+              isCorrect: oi === q.correct,
+              translations: [{ lang: "uz", text: o.text.trim() }],
+            })),
+          });
+          continue;
+        }
+
+        const orig = original.find((o) => o.id === q.id);
+        const changed = !orig || orig.text !== text || orig.order !== qi + 1 || orig.points !== q.points;
+        if (changed) {
+          await adminUpdateQuestion(q.id, {
+            order: qi + 1,
+            points: q.points || 1,
+            translations: [{ lang: "uz", content: text }],
+          });
+        }
+
+        // Variantlar reconciliation.
+        const origOptIds = new Set((orig?.opts ?? []).map((o) => o.id).filter(Boolean) as string[]);
+        const curOptIds = new Set(q.opts.map((o) => o.id).filter(Boolean) as string[]);
+        for (const oo of orig?.opts ?? []) {
+          if (oo.id && !curOptIds.has(oo.id)) await adminDeleteOption(oo.id);
+        }
+        for (const [oi, o] of q.opts.entries()) {
+          const ot = o.text.trim();
+          if (!ot) continue;
+          const isCorrect = oi === q.correct;
+          if (!o.id) {
+            await adminAddOption(q.id, { order: oi + 1, isCorrect, translations: [{ lang: "uz", text: ot }] });
+            continue;
+          }
+          const origOpt = orig?.opts.find((x) => x.id === o.id);
+          if (!origOpt || origOpt.text !== ot || !origOptIds.has(o.id)) {
+            await adminUpdateOption(o.id, { order: oi + 1, isCorrect, translations: [{ lang: "uz", text: ot }] });
+          } else {
+            // Matn o'zgarmagan bo'lsa ham to'g'ri-javob belgisi o'zgargan bo'lishi mumkin.
+            await adminUpdateOption(o.id, { order: oi + 1, isCorrect });
+          }
+        }
+      }
+      onDone();
+    } catch {
+      flash(t(lang, "admin_q_save_error"));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const mut = (fn: (list: EditQ[]) => EditQ[]) => setQs((p) => fn(p.map((q) => ({ ...q, opts: q.opts.map((o) => ({ ...o })) }))));
 
   function addQuestion() {
-    setQs((p) => [...p, { text: "", opts: ["", ""], correct: 0, exp: "" }]);
+    setQs((p) => [...p, { text: "", opts: [{ text: "" }, { text: "" }], correct: 0, points: 1, order: p.length + 1 }]);
     setOpen(qs.length);
   }
-  const setField = (i: number, k: "text" | "exp", v: string) => mut((l) => (l[i] = { ...l[i], [k]: v }, l));
-  const setCorrect = (i: number, oi: number) => mut((l) => (l[i] = { ...l[i], correct: oi }, l));
-  const setOpt = (i: number, oi: number, v: string) => mut((l) => (l[i].opts[oi] = v, l));
-  const addOpt = (i: number) => mut((l) => (l[i].opts.length < 6 && l[i].opts.push(""), l));
+  const setField = (i: number, v: string) => mut((l) => ((l[i] = { ...l[i], text: v }), l));
+  const setCorrect = (i: number, oi: number) => mut((l) => ((l[i] = { ...l[i], correct: oi }), l));
+  const setOpt = (i: number, oi: number, v: string) => mut((l) => ((l[i].opts[oi] = { ...l[i].opts[oi], text: v }), l));
+  const addOpt = (i: number) => mut((l) => (l[i].opts.length < 6 && l[i].opts.push({ text: "" }), l));
   const delOpt = (i: number, oi: number) =>
     mut((l) => {
       if (l[i].opts.length > 2) {
@@ -49,6 +192,14 @@ export function AdminQuestions({ lang, onDone }: { lang: Lang; onDone: () => voi
     setOpen(null);
   };
 
+  if (loading) {
+    return (
+      <div style={{ maxWidth: 560, margin: "0 auto", padding: "40px 20px", textAlign: "center", color: "var(--faint)", fontSize: 13 }}>
+        {t(lang, "loading")}
+      </div>
+    );
+  }
+
   return (
     <div style={{ maxWidth: 560, margin: "0 auto", padding: "8px 16px 96px" }}>
       <div style={{ marginBottom: 13 }}>
@@ -58,10 +209,11 @@ export function AdminQuestions({ lang, onDone }: { lang: Lang; onDone: () => voi
         </div>
       </div>
 
-      {/* info: savollar test bilan birga saqlanadi (alohida endpoint yo'q) */}
       <div style={{ display: "flex", alignItems: "flex-start", gap: 9, background: softColor("#2AABEE", 0.1), border: `1px solid ${softColor("#2AABEE", 0.28)}`, borderRadius: 13, padding: "12px 13px", marginBottom: 14 }}>
         <Icon name="checkCircle" color="#2AABEE" size={17} />
-        <span style={{ fontSize: 12, color: "var(--text)", lineHeight: 1.4 }}>{t(lang, "admin_q_saved_with_test")}</span>
+        <span style={{ fontSize: 12, color: "var(--text)", lineHeight: 1.4 }}>
+          {t(lang, testId ? "admin_q_saved_real" : "admin_q_saved_with_test")}
+        </span>
       </div>
 
       {qs.length === 0 && (
@@ -86,7 +238,7 @@ export function AdminQuestions({ lang, onDone }: { lang: Lang; onDone: () => voi
             {isOpen && (
               <div style={{ padding: "0 13px 14px" }}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", margin: "2px 0 6px" }}>{t(lang, "admin_q_text_label")}</div>
-                <input value={q.text} onChange={(e) => setField(i, "text", e.target.value)} placeholder={t(lang, "admin_q_text_ph")} style={{ width: "100%", border: "1px solid var(--border)", borderRadius: 10, padding: "12px 11px", fontSize: 13, background: "var(--surface-2)", color: "var(--text)", outline: "none", fontFamily: "inherit", lineHeight: 1.4 }} />
+                <input value={q.text} onChange={(e) => setField(i, e.target.value)} placeholder={t(lang, "admin_q_text_ph")} style={{ width: "100%", border: "1px solid var(--border)", borderRadius: 10, padding: "12px 11px", fontSize: 13, background: "var(--surface-2)", color: "var(--text)", outline: "none", fontFamily: "inherit", lineHeight: 1.4 }} />
 
                 <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", margin: "12px 0 4px" }}>{t(lang, "admin_q_correct_hint")}</div>
                 {q.opts.map((o, oi) => {
@@ -100,7 +252,7 @@ export function AdminQuestions({ lang, onDone }: { lang: Lang; onDone: () => voi
                         {LETTERS[oi]}
                       </button>
                       <input
-                        value={o}
+                        value={o.text}
                         onChange={(e) => setOpt(i, oi, e.target.value)}
                         placeholder={t(lang, "admin_q_opt_ph")}
                         style={{ flex: 1, minWidth: 0, border: `1px solid ${correct ? softColor("#16a34a", 0.5) : "var(--border)"}`, borderRadius: 9, padding: "9px 10px", fontSize: 13, background: "var(--surface-2)", color: "var(--text)", outline: "none", fontFamily: "inherit" }}
@@ -120,10 +272,7 @@ export function AdminQuestions({ lang, onDone }: { lang: Lang; onDone: () => voi
                   </button>
                 )}
 
-                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", margin: "14px 0 6px" }}>{t(lang, "admin_q_exp_label")}</div>
-                <input value={q.exp} onChange={(e) => setField(i, "exp", e.target.value)} placeholder={t(lang, "admin_q_exp_ph")} style={{ width: "100%", border: "1px solid var(--border)", borderRadius: 10, padding: 11, fontSize: 12.5, background: "var(--surface-2)", color: "var(--text)", outline: "none", fontFamily: "inherit", lineHeight: 1.4 }} />
-
-                <button onClick={() => delQuestion(i)} style={{ marginTop: 12, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 7, border: "none", borderRadius: 10, background: "var(--wrong-bg)", color: "#ef4444", fontWeight: 750, fontSize: 12.5, padding: 10, cursor: "pointer", fontFamily: "inherit" }}>
+                <button onClick={() => delQuestion(i)} style={{ marginTop: 14, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 7, border: "none", borderRadius: 10, background: "var(--wrong-bg)", color: "#ef4444", fontWeight: 750, fontSize: 12.5, padding: 10, cursor: "pointer", fontFamily: "inherit" }}>
                   <Icon name="trash" color="#ef4444" size={15} />
                   {t(lang, "admin_q_delete")}
                 </button>
@@ -137,9 +286,15 @@ export function AdminQuestions({ lang, onDone }: { lang: Lang; onDone: () => voi
         <Icon name="plus" color="var(--brand)" size={18} />
         {t(lang, "admin_q_add")}
       </button>
-      <button onClick={done} style={{ width: "100%", border: "none", borderRadius: 14, background: "var(--brand)", color: "#fff", fontWeight: 800, fontSize: 15, padding: 14, cursor: "pointer", boxShadow: "0 8px 22px rgba(42,171,238,.28)", fontFamily: "inherit" }}>
-        {t(lang, "admin_q_done")}
+      <button onClick={() => void done()} disabled={saving} style={{ width: "100%", border: "none", borderRadius: 14, background: "var(--brand)", color: "#fff", fontWeight: 800, fontSize: 15, padding: 14, cursor: saving ? "default" : "pointer", opacity: saving ? 0.7 : 1, boxShadow: "0 8px 22px rgba(42,171,238,.28)", fontFamily: "inherit" }}>
+        {saving ? t(lang, "loading") : t(lang, "admin_q_done")}
       </button>
+
+      {toast && (
+        <div style={{ position: "fixed", left: "50%", bottom: 96, transform: "translateX(-50%)", zIndex: 30, background: "var(--text)", color: "var(--surface)", fontSize: 12.5, fontWeight: 700, padding: "10px 18px", borderRadius: 999, boxShadow: "0 10px 30px rgba(0,0,0,.28)", maxWidth: "82%", textAlign: "center" }}>
+          {toast}
+        </div>
+      )}
     </div>
   );
 }

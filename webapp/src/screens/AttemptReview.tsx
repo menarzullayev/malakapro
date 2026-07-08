@@ -1,19 +1,21 @@
+import { useEffect, useState } from "react";
 import { Icon } from "../icons";
 import { t } from "../i18n";
 import type { Lang } from "../i18n";
-import type { FinishResult } from "../types";
+import type { AttemptReviewResult, FinishResult } from "../types";
+import { getAttemptReview } from "../api";
+import { softColor } from "../theme";
 
 /**
  * Attempt review — .dc.html spec `isAttempt` (639-702) uslubida.
- * Xulosa hero-kartasi (halqa + verdict + 4 stat + ball chizig'i) 1:1.
- *
- * ⚠️ Backend hozircha savol-bazasidagi to'liq tahlilni (per-question review:
- * to'g'ri variant, foydalanuvchi tanlovi, izoh) qaytarmaydi — shu bois
- * savollar kartalari o'rniga xulosa + izoh ko'rsatiladi. Ma'lumot ulanishi
- * paydo bo'lганда `review` massivini shu uslubda render qilish yetarli.
+ * Xulosa hero-kartasi (halqa + verdict + 4 stat + ball chizig'i) 1:1 + real
+ * per-savol tahlil (GET /attempts/:id/review — server AnswerLog'дан quradi,
+ * FAQAT status==="completed" bo'lganda, adolat qoidasiga mos).
  */
 
 const RING_CIRC = 339; // r=54
+const GOOD = "#16a34a";
+const BAD = "#ef4444";
 
 export function AttemptReview({
   lang,
@@ -24,16 +26,40 @@ export function AttemptReview({
   result: FinishResult;
   onBack: () => void;
 }) {
+  const [review, setReview] = useState<AttemptReviewResult | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    void (async () => {
+      try {
+        const r = await getAttemptReview(result.attemptId, lang);
+        if (alive) setReview(r);
+      } catch {
+        if (alive) setReview(null);
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [result.attemptId, lang]);
+
   const pct = Math.max(0, Math.min(100, Math.round(result.percentage)));
   const pass = /pass|o.?t/i.test(result.status || "") || pct >= 60;
   const color = pct >= 80 ? "#22c55e" : pct >= 60 ? "#f59e0b" : "#ef4444";
-  const wrong = Math.max(0, result.total - result.score);
+  const skipped = review ? review.questions.filter((q) => q.skipped).length : 0;
+  const wrong = review
+    ? review.questions.filter((q) => !q.skipped && !q.isCorrect).length
+    : Math.max(0, result.total - result.score);
 
   const stats = [
     { n: result.total, l: t(lang, "st_total"), c: "var(--text)" },
     { n: result.score, l: t(lang, "st_correct"), c: "#22c55e" },
     { n: wrong, l: t(lang, "st_wrong"), c: "#ef4444" },
-    { n: 0, l: t(lang, "st_skip"), c: "var(--muted)" },
+    { n: skipped, l: t(lang, "st_skip"), c: "var(--muted)" },
   ];
 
   return (
@@ -122,22 +148,85 @@ export function AttemptReview({
           <span style={{ fontSize: 18, fontWeight: 800 }}>{t(lang, "analysis_hdr")}</span>
         </div>
 
-        {/* Per-question ma'lumot yo'q — izoh */}
-        <div
-          style={{
-            background: "var(--surface)",
-            border: "1px solid var(--border)",
-            borderRadius: 16,
-            padding: "18px 16px",
-            boxShadow: "var(--shadow)",
-            display: "flex",
-            gap: 12,
-            alignItems: "flex-start",
-          }}
-        >
-          <Icon name="help" color="var(--brand)" size={22} />
-          <div style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.55 }}>{t(lang, "review_unavailable")}</div>
-        </div>
+        {loading && (
+          <div style={{ textAlign: "center", padding: "30px 20px", color: "var(--faint)", fontSize: 13 }}>{t(lang, "loading")}</div>
+        )}
+
+        {/* Real per-savol kartalar */}
+        {!loading && review && review.questions.length > 0 && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {review.questions.map((q) => {
+              const state = q.skipped ? "skip" : q.isCorrect ? "ok" : "bad";
+              const accent = state === "ok" ? GOOD : state === "bad" ? BAD : "var(--faint)";
+              return (
+                <div
+                  key={q.questionId}
+                  style={{
+                    background: "var(--surface)",
+                    border: `1px solid ${state === "skip" ? "var(--border)" : softColor(accent, 0.35)}`,
+                    borderRadius: 15,
+                    padding: 14,
+                    boxShadow: "var(--shadow)",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+                    <span
+                      style={{
+                        width: 24,
+                        height: 24,
+                        flex: "none",
+                        borderRadius: 999,
+                        background: state === "skip" ? "var(--surface-2)" : accent,
+                        color: state === "skip" ? "var(--muted)" : "#fff",
+                        display: "grid",
+                        placeItems: "center",
+                        fontSize: 12,
+                        fontWeight: 800,
+                      }}
+                    >
+                      {q.order}
+                    </span>
+                    <div style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: 700, lineHeight: 1.4 }}>{q.content}</div>
+                    <Icon name={state === "ok" ? "checkCircle" : state === "bad" ? "xCircle" : "help"} color={accent} size={19} />
+                  </div>
+                  {q.skipped ? (
+                    <div style={{ marginTop: 8, fontSize: 12, color: "var(--muted)" }}>{t(lang, "review_skipped")}</div>
+                  ) : (
+                    <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 4 }}>
+                      <div style={{ fontSize: 12, color: state === "bad" ? BAD : "var(--muted)" }}>
+                        {t(lang, "your_answer")}: {q.yourText}
+                      </div>
+                      {state === "bad" && (
+                        <div style={{ fontSize: 12, color: GOOD }}>
+                          {t(lang, "correct")}: {q.correctText}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Ma'lumot yo'q (tugallanmagan yoki xato) — halol izoh */}
+        {!loading && (!review || review.questions.length === 0) && (
+          <div
+            style={{
+              background: "var(--surface)",
+              border: "1px solid var(--border)",
+              borderRadius: 16,
+              padding: "18px 16px",
+              boxShadow: "var(--shadow)",
+              display: "flex",
+              gap: 12,
+              alignItems: "flex-start",
+            }}
+          >
+            <Icon name="help" color="var(--brand)" size={22} />
+            <div style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.55 }}>{t(lang, "review_unavailable")}</div>
+          </div>
+        )}
 
         {/* Ortga */}
         <button

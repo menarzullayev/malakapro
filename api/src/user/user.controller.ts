@@ -35,4 +35,11 @@ export class UserController {
     const p = period === "week" ? "week" : "all";
     return this.users.leaderboard(p);
   }
+
+  /** Joriy foydalanuvchining aniq o'rni — top-N kesishidan mustaqil. */
+  @Get("user/rank")
+  async myRank(@Req() req: { user: { sub: string } }, @Query("period") period?: string) {
+    const p = period === "week" ? "week" : "all";
+    return { rank: await this.users.myRank(req.user.sub, p) };
+  }
 }

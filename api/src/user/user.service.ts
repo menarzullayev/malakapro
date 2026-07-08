@@ -138,6 +138,31 @@ export class UserService {
     return { period, leaderboard: ranked };
   }
 
+  /**
+   * Joriy foydalanuvchining aniq o'rni — top-N kesishidan qat'i nazar TO'LIQ
+   * ro'yxat bo'yicha hisoblanadi (leaderboard() top-limit'га kesadi, shu bois
+   * 50+ o'rindagi foydalanuvchi "rank" ko'rmay qolardi).
+   */
+  async myRank(userId: string, period: "week" | "all"): Promise<number | null> {
+    const since =
+      period === "week" ? new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) : null;
+    const attempts = await this.prisma.attempt.findMany({
+      where: {
+        status: "completed",
+        ...(since ? { finishedAt: { gte: since } } : {}),
+      },
+      select: { userId: true, score: true },
+    });
+    const totals = new Map<string, number>();
+    for (const a of attempts) {
+      totals.set(a.userId, (totals.get(a.userId) ?? 0) + a.score);
+    }
+    if (!totals.has(userId)) return null;
+    const rows = [...totals.entries()].map(([id, totalScore]) => ({ userId: id, totalScore }));
+    const ranked = rankUsers(rows);
+    return ranked.find((r) => r.userId === userId)?.rank ?? null;
+  }
+
   /** Profil statistikasi — yakunlangan test soni, o'rtacha va eng yaxshi foiz. */
   async stats(userId: string) {
     const attempts = await this.prisma.attempt.findMany({

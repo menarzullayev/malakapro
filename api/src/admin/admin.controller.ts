@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, UseGuards } from "@nestjs/common";
 import { JwtGuard } from "../auth/jwt.guard";
 import { RolesGuard } from "../auth/roles.guard";
 import { Roles } from "../auth/roles.decorator";
@@ -20,9 +20,50 @@ export class AdminController {
     return this.admin.listTests();
   }
 
+  @Get("tests/:id")
+  getOne(@Param("id") id: string) {
+    return this.admin.getTestDetail(id);
+  }
+
+  @Patch("tests/:id")
+  update(@Param("id") id: string, @Body() dto: Parameters<AdminService["updateTest"]>[1]) {
+    return this.admin.updateTest(id, dto);
+  }
+
   @Delete("tests/:id")
   remove(@Param("id") id: string) {
     return this.admin.softDelete(id);
+  }
+
+  // ─────────────── Savol / Variant CRUD (mavjud testga) ───────────────
+  @Post("tests/:id/questions")
+  addQuestion(@Param("id") id: string, @Body() dto: Parameters<AdminService["addQuestion"]>[1]) {
+    return this.admin.addQuestion(id, dto);
+  }
+
+  @Patch("questions/:id")
+  updateQuestion(@Param("id") id: string, @Body() dto: Parameters<AdminService["updateQuestion"]>[1]) {
+    return this.admin.updateQuestion(id, dto);
+  }
+
+  @Delete("questions/:id")
+  removeQuestion(@Param("id") id: string) {
+    return this.admin.softDeleteQuestion(id);
+  }
+
+  @Post("questions/:id/options")
+  addOption(@Param("id") id: string, @Body() dto: Parameters<AdminService["addOption"]>[1]) {
+    return this.admin.addOption(id, dto);
+  }
+
+  @Patch("options/:id")
+  updateOption(@Param("id") id: string, @Body() dto: Parameters<AdminService["updateOption"]>[1]) {
+    return this.admin.updateOption(id, dto);
+  }
+
+  @Delete("options/:id")
+  removeOption(@Param("id") id: string) {
+    return this.admin.softDeleteOption(id);
   }
 
   // ─────────────── Simulyator (M2) ───────────────
@@ -71,5 +112,31 @@ export class AdminController {
   @Delete("courses/:id")
   removeCourse(@Param("id") id: string) {
     return this.admin.softDeleteCourse(id);
+  }
+
+  // ─────────────── Foydalanuvchilar ───────────────
+  @Get("users")
+  listUsers(
+    @Query("search") search?: string,
+    @Query("role") role?: string,
+    @Query("page") page?: string,
+    @Query("pageSize") pageSize?: string,
+  ) {
+    return this.admin.listUsers({
+      search,
+      role,
+      page: page ? Number(page) : undefined,
+      pageSize: pageSize ? Number(pageSize) : undefined,
+    });
+  }
+
+  /** Rolni FAQAT superadmin o'zgartira oladi (imtiyoz eskalatsiyasidan himoya). */
+  @Patch("users/:id")
+  updateUser(
+    @Req() req: { user: { role: string } },
+    @Param("id") id: string,
+    @Body() dto: Parameters<AdminService["updateUser"]>[1],
+  ) {
+    return this.admin.updateUser(id, dto, req.user.role === "superadmin");
   }
 }

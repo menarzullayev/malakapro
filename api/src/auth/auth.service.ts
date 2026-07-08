@@ -63,6 +63,7 @@ export class AuthService {
         ...(isSuper ? { role: "superadmin" } : {}),
       },
     });
+    if (user.isBlocked) throw new UnauthorizedException("Hisob bloklangan");
     return this.issue(user);
   }
 
@@ -92,6 +93,7 @@ export class AuthService {
 
     const user = await this.prisma.user.findUnique({ where: { id: decoded.sub } });
     if (!user) throw new UnauthorizedException("refresh: user topilmadi");
+    if (user.isBlocked) throw new UnauthorizedException("Hisob bloklangan");
 
     // Eski tokenni bekor qilamiz (rotatsiya) — endi qayta ishlatilmaydi.
     await this.prisma.refreshToken.update({

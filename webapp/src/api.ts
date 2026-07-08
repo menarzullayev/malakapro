@@ -1,5 +1,7 @@
 import type { ApiEnvelope, AuthResponse, UserDto } from "@malakapro/shared";
 import type {
+  AdminAddOptionDto,
+  AdminAddQuestionDto,
   AdminAnalytics,
   AdminCreateCourseDto,
   AdminCreateLiveTestDto,
@@ -8,12 +10,20 @@ import type {
   AdminCreateTestDto,
   AdminMutationResult,
   AdminPaymentRequest,
+  AdminTestDetail,
   AdminUpdateCourseDto,
   AdminUpdateLiveTestDto,
   AdminUpdateModuleDto,
+  AdminUpdateOptionDto,
+  AdminUpdateQuestionDto,
   AdminUpdateSimulatorDto,
+  AdminUpdateTestDto,
+  AdminUpdateUserDto,
+  AdminUserRow,
+  AdminUsersList,
   AnswerResult,
   AttemptHistoryItem,
+  AttemptReviewResult,
   AttemptStart,
   SimulatorAttemptHistoryItem,
   CertificateItem,
@@ -156,6 +166,9 @@ export function submitAnswer(attemptId: string, questionId: string, optionId: st
 export function finishAttempt(attemptId: string): Promise<FinishResult> {
   return req<FinishResult>(`/attempts/${attemptId}/finish`, { method: "POST" });
 }
+export function getAttemptReview(attemptId: string, lang: string): Promise<AttemptReviewResult> {
+  return req<AttemptReviewResult>(`/attempts/${attemptId}/review?lang=${lang}`);
+}
 
 // ─────────────── Simulyator (M2) ───────────────
 export function getSimulators(lang: string): Promise<SimulatorListItem[]> {
@@ -283,6 +296,10 @@ export function getLeaderboard(period: "week" | "all"): Promise<UserLeaderboard>
 export function getUserStats(): Promise<ProfileStats> {
   return req<ProfileStats>("/user/stats");
 }
+/** Joriy foydalanuvchining aniq o'rni — top-N kesishidan mustaqil (server hisoblaydi). */
+export function getMyRank(period: "week" | "all"): Promise<{ rank: number | null }> {
+  return req(`/user/rank?period=${period}`);
+}
 
 // ─────────────── Urinishlar tarixi (backend mavjud: GET /attempts, /simulator-attempts) ───────────────
 export function getMyAttempts(): Promise<AttemptHistoryItem[]> {
@@ -326,8 +343,46 @@ const del = (): RequestInit => ({ method: "DELETE" });
 export function adminCreateTest(dto: AdminCreateTestDto): Promise<AdminMutationResult> {
   return req<AdminMutationResult>("/admin/tests", jsonPost(dto));
 }
+export function adminGetTestDetail(id: string): Promise<AdminTestDetail> {
+  return req<AdminTestDetail>(`/admin/tests/${id}`);
+}
+export function adminUpdateTest(id: string, dto: AdminUpdateTestDto): Promise<AdminMutationResult> {
+  return req<AdminMutationResult>(`/admin/tests/${id}`, jsonPatch(dto));
+}
 export function adminDeleteTest(id: string): Promise<AdminMutationResult> {
   return req<AdminMutationResult>(`/admin/tests/${id}`, del());
+}
+export function adminAddQuestion(testId: string, dto: AdminAddQuestionDto): Promise<AdminMutationResult> {
+  return req<AdminMutationResult>(`/admin/tests/${testId}/questions`, jsonPost(dto));
+}
+export function adminUpdateQuestion(id: string, dto: AdminUpdateQuestionDto): Promise<AdminMutationResult> {
+  return req<AdminMutationResult>(`/admin/questions/${id}`, jsonPatch(dto));
+}
+export function adminDeleteQuestion(id: string): Promise<AdminMutationResult> {
+  return req<AdminMutationResult>(`/admin/questions/${id}`, del());
+}
+export function adminAddOption(questionId: string, dto: AdminAddOptionDto): Promise<AdminMutationResult> {
+  return req<AdminMutationResult>(`/admin/questions/${questionId}/options`, jsonPost(dto));
+}
+export function adminUpdateOption(id: string, dto: AdminUpdateOptionDto): Promise<AdminMutationResult> {
+  return req<AdminMutationResult>(`/admin/options/${id}`, jsonPatch(dto));
+}
+export function adminDeleteOption(id: string): Promise<AdminMutationResult> {
+  return req<AdminMutationResult>(`/admin/options/${id}`, del());
+}
+
+// ─────────────── Admin — Foydalanuvchilar ───────────────
+export function adminListUsers(opts: { search?: string; role?: string; page?: number; pageSize?: number } = {}): Promise<AdminUsersList> {
+  const q = new URLSearchParams();
+  if (opts.search) q.set("search", opts.search);
+  if (opts.role) q.set("role", opts.role);
+  if (opts.page) q.set("page", String(opts.page));
+  if (opts.pageSize) q.set("pageSize", String(opts.pageSize));
+  const qs = q.toString();
+  return req<AdminUsersList>(`/admin/users${qs ? `?${qs}` : ""}`);
+}
+export function adminUpdateUser(id: string, dto: AdminUpdateUserDto): Promise<AdminUserRow> {
+  return req<AdminUserRow>(`/admin/users/${id}`, jsonPatch(dto));
 }
 
 export function adminCreateSimulator(dto: AdminCreateSimulatorDto): Promise<AdminMutationResult> {

@@ -41,6 +41,11 @@ export class TestsController {
     return this.tests.result(req.user.sub, id);
   }
 
+  @Get("attempts/:id/review")
+  review(@Req() req: { user: { sub: string } }, @Param("id") id: string, @Query("lang") lang = "uz") {
+    return this.tests.reviewAttempt(req.user.sub, id, lang);
+  }
+
   @Get("attempts")
   mine(@Req() req: { user: { sub: string } }) {
     return this.tests.myAttempts(req.user.sub);

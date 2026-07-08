@@ -11,6 +11,7 @@ import {
   getMaterials,
   getLiveTests,
   adminCreateTest,
+  adminUpdateTest,
   adminDeleteTest,
   adminCreateSimulator,
   adminUpdateSimulator,
@@ -24,21 +25,26 @@ import {
   adminCreateLiveTest,
   adminUpdateLiveTest,
   adminDeleteLiveTest,
+  adminListUsers,
+  adminUpdateUser,
 } from "../api";
 import { getDraftQuestions, resetDraftQuestions } from "./adminDraft";
 
 /**
  * Admin — qo'shish/tahrirlash formasi.
  * REAL backend CRUD'ga ulangan (api/src/admin, materials/live-admin controllerlari):
- *   • tests   — CREATE (savollar bilan) + DELETE (UPDATE endpoint YO'Q → tahrir o'chirilgan, halol)
- *   • sims    — CREATE + UPDATE(meta: tier/isDemo/isActive) + DELETE
+ *   • tests   — CREATE (savollar bilan) + UPDATE(meta: vaqt/tier/isActive — sarlavha
+ *     tarjima-update endpoint yo'qligi sabab CREATE'da belgilanadi, EDIT'da o'zgarmas) + DELETE
+ *   • sims    — CREATE + UPDATE(meta) + DELETE
  *   • courses — CREATE + UPDATE(meta) + DELETE
  *   • materials — CREATE(modul) + UPDATE(meta) + DELETE
- *   • live    — CREATE + UPDATE(meta: tier/isPremium/basePoints/isActive) + DELETE
- *   • users   — backend CRUD YO'Q → halol "hali mavjud emas" (fabrikatsiya qilinmaydi)
+ *   • live    — CREATE + UPDATE(meta) + DELETE
+ *   • users   — CREATE/DELETE YO'Q (Telegram orqali yaratiladi, halol o'chirilmaydi) —
+ *     faqat EDIT: rol (FAQAT superadmin), Premium, Bloklash (real backend PATCH /admin/users/:id)
  *
  * EDIT rejimida mavjud element real GET (list) orqali yuklab, forma to'ldiriladi.
- * Savollar test bilan birga (adminDraft store → POST /admin/tests) saqlanadi.
+ * Savollar test bilan birga (adminDraft store → POST /admin/tests) saqlanadi (CREATE);
+ * mavjud testga savol qo'shish/tahrirlash AdminQuestions'da real CRUD orqali.
  */
 
 interface Draft {
@@ -56,37 +62,42 @@ interface Draft {
   ball?: string;
   livetime?: string;
   pub?: boolean;
+  isPremium?: boolean;
+  isBlocked?: boolean;
 }
 
 const label: CSSProperties = { fontSize: 12, fontWeight: 700, color: "var(--muted)", marginBottom: 6 };
 const field: CSSProperties = { width: "100%", border: "1px solid var(--border)", borderRadius: 12, padding: "12px 13px", fontSize: 14, background: "var(--surface)", color: "var(--text)", outline: "none", fontFamily: "inherit" };
 
 /** Backend'da UPDATE (PATCH meta) qo'llab-quvvatlanadigan entity'lar. */
-const SUPPORTS_UPDATE: AdminEntity[] = ["sims", "courses", "materials", "live"];
+const SUPPORTS_UPDATE: AdminEntity[] = ["tests", "sims", "courses", "materials", "live"];
 
 export function AdminForm({
   lang,
   entity,
   id,
+  currentUserRole,
   onQuestions,
   onCancel,
 }: {
   lang: Lang;
   entity: AdminEntity;
   id?: string;
+  currentUserRole?: string;
   onQuestions: () => void;
   onCancel: () => void;
 }) {
   const m = ADMIN_META[entity];
   const editing = !!id;
+  const isUsers = entity === "users";
+  const isSuperadmin = currentUserRole === "superadmin";
   const [f, setF] = useState<Draft>({ pub: true });
   const [toast, setToast] = useState("");
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(editing);
 
-  const noBackend = entity === "users"; // CRUD endpoint yo'q
-  const cannotEdit = editing && entity === "tests"; // test UPDATE endpoint yo'q
-  const canSave = !noBackend && !cannotEdit;
+  const usersCannotCreate = isUsers && !editing; // foydalanuvchi faqat Telegram orqali yaratiladi
+  const canSave = !usersCannotCreate;
 
   const set = (k: keyof Draft, v: string | boolean) => setF((p) => ({ ...p, [k]: v }));
   const num = (k: keyof Draft, v: string) => set(k, v.replace(/[^0-9]/g, ""));
@@ -96,7 +107,7 @@ export function AdminForm({
     setTimeout(() => setToast(""), 2200);
   }
 
-  // ── EDIT: mavjud elementni real GET (list) orqali yuklab forma to'ldirish ──
+  // ── EDIT: mavjud elementni real GET orqali yuklab forma to'ldirish ──
   useEffect(() => {
     if (!editing) return;
     let alive = true;
@@ -105,19 +116,32 @@ export function AdminForm({
       try {
         if (entity === "tests") {
           const x = (await getTests(lang)).find((r) => r.id === id);
-          if (x && alive) setF((p) => ({ ...p, title: x.title, tier: x.tier, time: String(x.timeLimit || "") }));
+          if (x && alive) setF((p) => ({ ...p, title: x.title, tier: x.isDemo ? "demo" : x.tier, time: String(x.timeLimit || "") }));
         } else if (entity === "sims") {
           const x = (await getSimulators(lang)).find((r) => r.id === id);
-          if (x && alive) setF((p) => ({ ...p, name: x.name, desc: x.description, tier: x.tier }));
+          if (x && alive) setF((p) => ({ ...p, name: x.name, desc: x.description, tier: x.isDemo ? "demo" : x.tier }));
         } else if (entity === "courses") {
           const x = (await getCourses(lang)).find((r) => r.id === id);
-          if (x && alive) setF((p) => ({ ...p, title: x.title, desc: x.description, cat: x.category, tier: x.tier }));
+          if (x && alive) setF((p) => ({ ...p, title: x.title, desc: x.description, cat: x.category, tier: x.isDemo ? "demo" : x.tier }));
         } else if (entity === "materials") {
           const x = (await getMaterials(lang)).find((r) => r.id === id);
-          if (x && alive) setF((p) => ({ ...p, name: x.name, desc: x.description, cat: x.category, tier: x.tier }));
+          if (x && alive) setF((p) => ({ ...p, name: x.name, desc: x.description, cat: x.category, tier: x.isDemo ? "demo" : x.tier }));
         } else if (entity === "live") {
           const x = (await getLiveTests(lang)).find((r) => r.id === id);
           if (x && alive) setF((p) => ({ ...p, name: x.name, tier: x.isPremium ? "premium" : "free", ball: String(x.basePoints || "") }));
+        } else if (isUsers) {
+          const { rows } = await adminListUsers({ pageSize: 100 });
+          const x = rows.find((r) => r.id === id);
+          if (x && alive) {
+            setF((p) => ({
+              ...p,
+              name: x.fullName,
+              username: x.username ?? "",
+              role: x.role,
+              isPremium: x.isPremium,
+              isBlocked: x.isBlocked,
+            }));
+          }
         }
       } catch {
         /* xato toast api.ts orqali */
@@ -128,38 +152,48 @@ export function AdminForm({
     return () => {
       alive = false;
     };
-  }, [editing, entity, id, lang]);
+  }, [editing, entity, id, lang, isUsers]);
 
   async function save() {
     if (!canSave || saving) return;
-    // minimal validatsiya
-    const primary = (entity === "tests" || entity === "courses" ? f.title : f.name) ?? "";
-    if (!primary.trim()) {
-      flash(t(lang, "admin_name_required"));
-      return;
+    if (!isUsers) {
+      const primary = (entity === "tests" || entity === "courses" ? f.title : f.name) ?? "";
+      if (!editing && !primary.trim()) {
+        flash(t(lang, "admin_name_required"));
+        return;
+      }
     }
     setSaving(true);
     try {
       if (entity === "tests") {
-        const questions = getDraftQuestions()
-          .filter((q) => q.text.trim() && q.opts.some((o) => o.trim()))
-          .map((q, qi) => ({
-            order: qi + 1,
-            translations: [{ lang: "uz", content: q.text.trim() }],
-            options: q.opts.map((o, oi) => ({
-              order: oi + 1,
-              isCorrect: oi === q.correct,
-              translations: [{ lang: "uz", text: o.trim() }],
-            })),
-          }));
-        await adminCreateTest({
-          timeLimit: Number(f.time) || 0,
-          tier: f.tier || "free",
-          isDemo: f.tier === "demo",
-          translations: [{ lang: "uz", title: f.title!.trim() }],
-          questions,
-        });
-        resetDraftQuestions();
+        if (editing) {
+          await adminUpdateTest(id!, {
+            timeLimit: Number(f.time) || 0,
+            tier: f.tier,
+            isDemo: f.tier === "demo",
+            isActive: f.pub,
+          });
+        } else {
+          const questions = getDraftQuestions()
+            .filter((q) => q.text.trim() && q.opts.some((o) => o.trim()))
+            .map((q, qi) => ({
+              order: qi + 1,
+              translations: [{ lang: "uz", content: q.text.trim() }],
+              options: q.opts.map((o, oi) => ({
+                order: oi + 1,
+                isCorrect: oi === q.correct,
+                translations: [{ lang: "uz", text: o.trim() }],
+              })),
+            }));
+          await adminCreateTest({
+            timeLimit: Number(f.time) || 0,
+            tier: f.tier || "free",
+            isDemo: f.tier === "demo",
+            translations: [{ lang: "uz", title: f.title!.trim() }],
+            questions,
+          });
+          resetDraftQuestions();
+        }
       } else if (entity === "sims") {
         if (editing) {
           await adminUpdateSimulator(id!, { tier: f.tier, isDemo: f.tier === "demo", isActive: f.pub });
@@ -210,6 +244,12 @@ export function AdminForm({
             questionIds: [],
           });
         }
+      } else if (isUsers && editing) {
+        await adminUpdateUser(id!, {
+          role: isSuperadmin ? f.role : undefined,
+          isPremium: f.isPremium,
+          isBlocked: f.isBlocked,
+        });
       }
       onCancel(); // ro'yxatga qaytish (qayta yuklanadi)
     } catch {
@@ -220,7 +260,7 @@ export function AdminForm({
   }
 
   async function del() {
-    if (!id || saving) return;
+    if (!id || saving || isUsers) return; // users — halol o'chirilmaydi (bloklash bor)
     if (typeof window !== "undefined" && !window.confirm(t(lang, "admin_delete_confirm"))) return;
     setSaving(true);
     try {
@@ -244,23 +284,22 @@ export function AdminForm({
   const tierOpts =
     entity === "live"
       ? [{ k: "free", l: "Bepul" }, { k: "premium", l: "Premium" }]
-      : entity === "users"
-        ? [{ k: "free", l: "Bepul" }, { k: "standart", l: "Standart" }, { k: "pro", l: "Pro" }]
-        : [{ k: "demo", l: "Demo" }, { k: "standart", l: "Standart" }, { k: "pro", l: "Pro" }];
+      : [{ k: "demo", l: "Demo" }, { k: "standart", l: "Standart" }, { k: "pro", l: "Pro" }];
   const roleOpts = [
-    { k: "user", l: t(lang, "admin_role_user") },
-    { k: "moderator", l: t(lang, "admin_role_mod") },
-    { k: "admin", l: t(lang, "admin_role_admin") },
+    { k: "user", l: t(lang, "role_user") },
+    { k: "admin", l: t(lang, "role_admin") },
+    { k: "superadmin", l: t(lang, "role_superadmin") },
   ];
 
-  const Seg = ({ opts, cur, onPick }: { opts: { k: string; l: string }[]; cur?: string; onPick: (k: string) => void }) => (
-    <div style={{ display: "flex", gap: 7 }}>
+  const Seg = ({ opts, cur, onPick, disabled }: { opts: { k: string; l: string }[]; cur?: string; onPick: (k: string) => void; disabled?: boolean }) => (
+    <div style={{ display: "flex", gap: 7, opacity: disabled ? 0.5 : 1 }}>
       {opts.map((o) => {
         const active = cur === o.k;
         return (
           <button
             key={o.k}
-            onClick={() => onPick(o.k)}
+            onClick={() => !disabled && onPick(o.k)}
+            disabled={disabled}
             style={{
               flex: 1,
               border: "none",
@@ -268,7 +307,7 @@ export function AdminForm({
               padding: "10px 6px",
               fontSize: 12.5,
               fontWeight: 750,
-              cursor: "pointer",
+              cursor: disabled ? "default" : "pointer",
               fontFamily: "inherit",
               transition: ".15s",
               background: active ? m.color : "var(--surface-2)",
@@ -283,9 +322,25 @@ export function AdminForm({
     </div>
   );
 
+  const Toggle = ({ on, onClick, titleKey, subKey }: { on: boolean; onClick: () => void; titleKey: string; subKey: string }) => (
+    <div style={{ display: "flex", alignItems: "center", gap: 12, border: "1px solid var(--border)", borderRadius: 14, background: "var(--surface)", padding: 14, boxShadow: "var(--shadow)", marginBottom: 12 }}>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 13.5, fontWeight: 750, color: "var(--text)" }}>{t(lang, titleKey)}</div>
+        <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 2 }}>{t(lang, subKey)}</div>
+      </div>
+      <button
+        onClick={onClick}
+        style={{ width: 46, height: 27, borderRadius: 999, flex: "none", position: "relative", transition: ".2s", cursor: "pointer", background: on ? m.color : "var(--surface-2)", border: `1px solid ${on ? m.color : "var(--border)"}` }}
+      >
+        <span style={{ position: "absolute", top: 2, left: on ? 21 : 2, width: 21, height: 21, borderRadius: "50%", background: "#fff", transition: ".2s", boxShadow: "0 2px 5px rgba(0,0,0,.25)" }} />
+      </button>
+    </div>
+  );
+
   const showCat = entity === "tests" || entity === "materials" || entity === "courses";
   const showPub = editing && SUPPORTS_UPDATE.includes(entity); // publish (isActive) faqat UPDATE mavjud entity'да
-  const showQuestions = entity === "tests" && !editing; // savollar faqat CREATE oqimida saqlanadi
+  const showQuestions = entity === "tests"; // savollar CREATE'да draft, EDIT'da real CRUD (AdminQuestions)
+  const showTitleField = !isUsers && (entity !== "tests" || !editing); // test sarlavhasi EDIT'da o'zgarmas (backend qo'llamaydi)
 
   return (
     <div style={{ maxWidth: 560, margin: "0 auto", padding: "8px 16px 96px" }}>
@@ -299,16 +354,16 @@ export function AdminForm({
       </div>
 
       {/* halol ogohlantirishlar — faqat backend cheklovi bo'lgan holatlarда */}
-      {noBackend && (
+      {usersCannotCreate && (
         <div style={{ display: "flex", alignItems: "flex-start", gap: 9, background: softColor("#f59e0b", 0.12), border: `1px solid ${softColor("#f59e0b", 0.3)}`, borderRadius: 13, padding: "12px 13px", marginBottom: 14 }}>
           <Icon name="alert" color="#f59e0b" size={17} />
-          <span style={{ fontSize: 12, color: "var(--text)", lineHeight: 1.4 }}>{t(lang, "admin_users_gap")}</span>
+          <span style={{ fontSize: 12, color: "var(--text)", lineHeight: 1.4 }}>{t(lang, "admin_users_no_create")}</span>
         </div>
       )}
-      {cannotEdit && (
-        <div style={{ display: "flex", alignItems: "flex-start", gap: 9, background: softColor("#f59e0b", 0.12), border: `1px solid ${softColor("#f59e0b", 0.3)}`, borderRadius: 13, padding: "12px 13px", marginBottom: 14 }}>
-          <Icon name="alert" color="#f59e0b" size={17} />
-          <span style={{ fontSize: 12, color: "var(--text)", lineHeight: 1.4 }}>{t(lang, "admin_test_no_edit")}</span>
+      {entity === "tests" && editing && (
+        <div style={{ display: "flex", alignItems: "flex-start", gap: 9, background: softColor("#2AABEE", 0.1), border: `1px solid ${softColor("#2AABEE", 0.28)}`, borderRadius: 13, padding: "12px 13px", marginBottom: 14 }}>
+          <Icon name="checkCircle" color="#2AABEE" size={17} />
+          <span style={{ fontSize: 12, color: "var(--text)", lineHeight: 1.4 }}>{t(lang, "admin_test_title_locked")}</span>
         </div>
       )}
 
@@ -317,23 +372,27 @@ export function AdminForm({
       ) : (
         <>
           {/* entity fields */}
-          {entity === "users" && (
+          {isUsers && (
             <>
               <div style={{ marginBottom: 13 }}>
                 <div style={label}>{t(lang, "admin_f_title")}</div>
-                <input value={f.name || ""} onChange={(e) => set("name", e.target.value)} placeholder={t(lang, "admin_ph_fullname")} style={field} />
+                <input value={f.name || ""} disabled style={{ ...field, opacity: 0.65 }} />
               </div>
               <div style={{ marginBottom: 13 }}>
                 <div style={label}>{t(lang, "admin_f_username")}</div>
-                <input value={f.username || ""} onChange={(e) => set("username", e.target.value)} placeholder="username" style={field} />
+                <input value={f.username || ""} disabled style={{ ...field, opacity: 0.65 }} />
               </div>
               <div style={{ marginBottom: 13 }}>
-                <div style={label}>{t(lang, "admin_f_role")}</div>
-                <Seg opts={roleOpts} cur={f.role} onPick={(k) => set("role", k)} />
+                <div style={label}>
+                  {t(lang, "admin_f_role")} {!isSuperadmin && `(${t(lang, "admin_role_superadmin_only")})`}
+                </div>
+                <Seg opts={roleOpts} cur={f.role} onPick={(k) => set("role", k)} disabled={!isSuperadmin} />
               </div>
+              <Toggle on={!!f.isPremium} onClick={() => set("isPremium", !f.isPremium)} titleKey="admin_u_premium" subKey="admin_u_premium_sub" />
+              <Toggle on={!!f.isBlocked} onClick={() => set("isBlocked", !f.isBlocked)} titleKey="admin_u_blocked" subKey="admin_u_blocked_sub" />
             </>
           )}
-          {entity === "tests" && (
+          {showTitleField && entity === "tests" && (
             <div style={{ marginBottom: 13 }}>
               <div style={label}>{t(lang, "admin_f_title")}</div>
               <input value={f.title || ""} onChange={(e) => set("title", e.target.value)} placeholder={t(lang, "admin_ph_test")} style={field} />
@@ -403,14 +462,14 @@ export function AdminForm({
           )}
 
           {/* tier */}
-          {!noBackend && (
+          {!isUsers && (
             <div style={{ marginBottom: 13 }}>
               <div style={label}>{t(lang, "admin_f_tier")}</div>
               <Seg opts={tierOpts} cur={f.tier} onPick={(k) => set("tier", k)} />
             </div>
           )}
 
-          {/* questions (tests, create only) */}
+          {/* questions (tests) — CREATE: draft; EDIT: real CRUD (AdminQuestions) */}
           {showQuestions && (
             <button
               onClick={onQuestions}
@@ -457,7 +516,7 @@ export function AdminForm({
           <button onClick={onCancel} style={{ width: "100%", marginTop: 9, border: "none", borderRadius: 14, background: "var(--surface-2)", color: "var(--text)", fontWeight: 700, fontSize: 14, padding: 13, cursor: "pointer", fontFamily: "inherit" }}>
             {t(lang, "admin_cancel")}
           </button>
-          {editing && !noBackend && (
+          {editing && !isUsers && (
             <button onClick={() => void del()} disabled={saving} style={{ width: "100%", marginTop: 9, border: "none", borderRadius: 14, background: "none", color: "#ef4444", fontWeight: 750, fontSize: 13.5, padding: 12, cursor: saving ? "default" : "pointer", fontFamily: "inherit" }}>
               {t(lang, "admin_delete")}
             </button>

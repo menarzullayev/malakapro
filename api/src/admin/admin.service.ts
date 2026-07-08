@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 
 interface TrIn {
@@ -23,6 +23,43 @@ interface CreateTestDto {
     translations: { lang: string; content: string }[];
     options: { order?: number; isCorrect: boolean; translations: { lang: string; text: string }[] }[];
   }[];
+}
+
+interface UpdateTestDto {
+  moduleId?: string;
+  timeLimit?: number;
+  tier?: string;
+  isDemo?: boolean;
+  kind?: string;
+  isActive?: boolean;
+}
+
+interface AddQuestionDto {
+  type?: string;
+  points?: number;
+  order?: number;
+  translations: { lang: string; content: string }[];
+  options: { order?: number; isCorrect: boolean; translations: { lang: string; text: string }[] }[];
+}
+
+interface UpdateQuestionDto {
+  type?: string;
+  points?: number;
+  order?: number;
+  isActive?: boolean;
+  translations?: { lang: string; content: string }[];
+}
+
+interface AddOptionDto {
+  order?: number;
+  isCorrect: boolean;
+  translations: { lang: string; text: string }[];
+}
+
+interface UpdateOptionDto {
+  order?: number;
+  isCorrect?: boolean;
+  translations?: { lang: string; text: string }[];
 }
 
 interface StatDef {
@@ -97,6 +134,12 @@ interface UpdateCourseDto {
   isActive?: boolean;
 }
 
+interface UpdateUserDto {
+  role?: string; // faqat superadmin o'zgartira oladi (controllerda tekshiriladi)
+  isPremium?: boolean;
+  isBlocked?: boolean;
+}
+
 @Injectable()
 export class AdminService {
   constructor(private readonly prisma: PrismaService) {}
@@ -153,6 +196,165 @@ export class AdminService {
       where: { id },
       data: { isDeleted: true, deletedAt: new Date() },
     });
+    return { id, deleted: true };
+  }
+
+  /** Admin-only to'liq test detali — options.isCorrect BILAN (tahrirlash uchun). */
+  async getTestDetail(id: string) {
+    const test = await this.prisma.test.findFirst({
+      where: { id, isDeleted: false },
+      include: {
+        translations: true,
+        questions: {
+          where: { isDeleted: false },
+          orderBy: { order: "asc" },
+          include: {
+            translations: true,
+            options: {
+              where: { isDeleted: false },
+              orderBy: { order: "asc" },
+              include: { translations: true },
+            },
+          },
+        },
+      },
+    });
+    if (!test) throw new NotFoundException("Test topilmadi");
+    return {
+      id: test.id,
+      title: test.translations.find((x) => x.lang === "uz")?.title ?? test.translations[0]?.title ?? "",
+      timeLimit: test.timeLimit,
+      tier: test.tier,
+      isDemo: test.isDemo,
+      kind: test.kind,
+      isActive: test.isActive,
+      questions: test.questions.map((q) => ({
+        id: q.id,
+        content: q.translations.find((x) => x.lang === "uz")?.content ?? q.translations[0]?.content ?? "",
+        points: q.points,
+        order: q.order,
+        options: q.options.map((o) => ({
+          id: o.id,
+          text: o.translations.find((x) => x.lang === "uz")?.text ?? o.translations[0]?.text ?? "",
+          isCorrect: o.isCorrect,
+          order: o.order,
+        })),
+      })),
+    };
+  }
+
+  async updateTest(id: string, dto: UpdateTestDto) {
+    const test = await this.prisma.test.findUnique({ where: { id } });
+    if (!test) throw new NotFoundException("Test topilmadi");
+    const updated = await this.prisma.test.update({
+      where: { id },
+      data: {
+        moduleId: dto.moduleId ?? undefined,
+        timeLimit: dto.timeLimit ?? undefined,
+        tier: dto.tier ?? undefined,
+        isDemo: dto.isDemo ?? undefined,
+        kind: dto.kind ?? undefined,
+        isActive: dto.isActive ?? undefined,
+      },
+    });
+    return { id: updated.id, updated: true };
+  }
+
+  // ─────────────── Savol / Variant CRUD (mavjud testga) ───────────────
+  async addQuestion(testId: string, dto: AddQuestionDto) {
+    const test = await this.prisma.test.findUnique({ where: { id: testId } });
+    if (!test) throw new NotFoundException("Test topilmadi");
+    const question = await this.prisma.question.create({
+      data: {
+        testId,
+        type: dto.type ?? "single_choice",
+        points: dto.points ?? 1,
+        order: dto.order ?? 0,
+        translations: { create: dto.translations },
+        options: {
+          create: dto.options.map((o, oi) => ({
+            order: o.order ?? oi + 1,
+            isCorrect: o.isCorrect,
+            translations: { create: o.translations },
+          })),
+        },
+      },
+      include: { _count: { select: { options: true } } },
+    });
+    return { id: question.id, optionCount: question._count.options };
+  }
+
+  async updateQuestion(id: string, dto: UpdateQuestionDto) {
+    const q = await this.prisma.question.findUnique({ where: { id } });
+    if (!q) throw new NotFoundException("Savol topilmadi");
+    await this.prisma.question.update({
+      where: { id },
+      data: {
+        type: dto.type ?? undefined,
+        points: dto.points ?? undefined,
+        order: dto.order ?? undefined,
+        isActive: dto.isActive ?? undefined,
+      },
+    });
+    if (dto.translations) {
+      for (const t of dto.translations) {
+        await this.prisma.questionTranslation.upsert({
+          where: { questionId_lang: { questionId: id, lang: t.lang } },
+          create: { questionId: id, lang: t.lang, content: t.content },
+          update: { content: t.content },
+        });
+      }
+    }
+    return { id, updated: true };
+  }
+
+  async softDeleteQuestion(id: string) {
+    const q = await this.prisma.question.findUnique({ where: { id } });
+    if (!q) throw new NotFoundException("Savol topilmadi");
+    await this.prisma.question.update({ where: { id }, data: { isDeleted: true } });
+    return { id, deleted: true };
+  }
+
+  async addOption(questionId: string, dto: AddOptionDto) {
+    const q = await this.prisma.question.findUnique({ where: { id: questionId } });
+    if (!q) throw new NotFoundException("Savol topilmadi");
+    const option = await this.prisma.option.create({
+      data: {
+        questionId,
+        order: dto.order ?? 0,
+        isCorrect: dto.isCorrect,
+        translations: { create: dto.translations },
+      },
+    });
+    return { id: option.id };
+  }
+
+  async updateOption(id: string, dto: UpdateOptionDto) {
+    const o = await this.prisma.option.findUnique({ where: { id } });
+    if (!o) throw new NotFoundException("Variant topilmadi");
+    await this.prisma.option.update({
+      where: { id },
+      data: {
+        order: dto.order ?? undefined,
+        isCorrect: dto.isCorrect ?? undefined,
+      },
+    });
+    if (dto.translations) {
+      for (const t of dto.translations) {
+        await this.prisma.optionTranslation.upsert({
+          where: { optionId_lang: { optionId: id, lang: t.lang } },
+          create: { optionId: id, lang: t.lang, text: t.text },
+          update: { text: t.text },
+        });
+      }
+    }
+    return { id, updated: true };
+  }
+
+  async softDeleteOption(id: string) {
+    const o = await this.prisma.option.findUnique({ where: { id } });
+    if (!o) throw new NotFoundException("Variant topilmadi");
+    await this.prisma.option.update({ where: { id }, data: { isDeleted: true } });
     return { id, deleted: true };
   }
 
@@ -301,5 +503,66 @@ export class AdminService {
       data: { isDeleted: true, deletedAt: new Date() },
     });
     return { id, deleted: true };
+  }
+
+  // ─────────────── Foydalanuvchilar ───────────────
+  /** Ro'yxat — qidiruv (ism/username/telegramId) + rol filtri + sahifalash. */
+  async listUsers(opts: { search?: string; role?: string; page?: number; pageSize?: number }) {
+    const page = Math.max(1, opts.page ?? 1);
+    const pageSize = Math.min(100, Math.max(1, opts.pageSize ?? 20));
+    const where = {
+      ...(opts.role ? { role: opts.role } : {}),
+      ...(opts.search
+        ? {
+            OR: [
+              { fullName: { contains: opts.search } },
+              { username: { contains: opts.search } },
+              { telegramId: { contains: opts.search } },
+            ],
+          }
+        : {}),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.user.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        select: {
+          id: true,
+          telegramId: true,
+          fullName: true,
+          username: true,
+          role: true,
+          isPremium: true,
+          isBlocked: true,
+          createdAt: true,
+        },
+      }),
+      this.prisma.user.count({ where }),
+    ]);
+    return { rows, total, page, pageSize };
+  }
+
+  /**
+   * Foydalanuvchini tahrirlash — `role` MAYDONI faqat `allowRoleChange=true`
+   * (chaqiruvchi superadmin) bo'lsa qabul qilinadi — imtiyoz eskalatsiyasidan himoya.
+   */
+  async updateUser(id: string, dto: UpdateUserDto, allowRoleChange: boolean) {
+    const user = await this.prisma.user.findUnique({ where: { id } });
+    if (!user) throw new NotFoundException("Foydalanuvchi topilmadi");
+    if (dto.role && !allowRoleChange) {
+      throw new ForbiddenException("Faqat superadmin rolni o'zgartira oladi");
+    }
+    const updated = await this.prisma.user.update({
+      where: { id },
+      data: {
+        role: allowRoleChange ? (dto.role ?? undefined) : undefined,
+        isPremium: dto.isPremium ?? undefined,
+        isBlocked: dto.isBlocked ?? undefined,
+      },
+      select: { id: true, role: true, isPremium: true, isBlocked: true },
+    });
+    return updated;
   }
 }

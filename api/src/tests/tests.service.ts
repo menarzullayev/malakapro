@@ -144,6 +144,70 @@ export class TestsService {
     };
   }
 
+  /**
+   * Urinishni per-savol ko'rib chiqish — savol matni + tanlagan variant + to'g'ri
+   * variant + qoldirilgan (skipped) holati. FAQAT `status==="completed"` bo'lganda
+   * (adolat: to'g'ri javob faqat tugagandan keyin oshkor — xuddi answer() kabi).
+   */
+  async reviewAttempt(userId: string, attemptId: string, lang: string) {
+    const attempt = await this.prisma.attempt.findUnique({
+      where: { id: attemptId },
+      include: {
+        answers: true,
+        test: {
+          include: {
+            translations: true,
+            questions: {
+              where: { isDeleted: false },
+              orderBy: { order: "asc" },
+              include: {
+                translations: true,
+                options: {
+                  where: { isDeleted: false },
+                  orderBy: { order: "asc" },
+                  include: { translations: true },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!attempt || attempt.userId !== userId) throw new ForbiddenException();
+    if (attempt.status !== "completed") {
+      throw new BadRequestException("Urinish hali yakunlanmagan");
+    }
+    // Har savol bo'yicha oxirgi javob (bir savolga bir necha marta javob berilishi
+    // nazariy jihatdan mumkin — oxirgisi hisobga olinadi, xuddi finish() kabi).
+    const lastByQuestion = new Map<string, (typeof attempt.answers)[number]>();
+    for (const a of attempt.answers) {
+      const prev = lastByQuestion.get(a.questionId);
+      if (!prev || a.answeredAt > prev.answeredAt) lastByQuestion.set(a.questionId, a);
+    }
+    const questions = (attempt.test?.questions ?? []).map((q) => {
+      const log = lastByQuestion.get(q.id);
+      const yourOption = log?.optionId ? q.options.find((o) => o.id === log.optionId) : undefined;
+      const correctOption = q.options.find((o) => o.isCorrect);
+      return {
+        questionId: q.id,
+        content: tr(q.translations, lang)?.content ?? "",
+        order: q.order,
+        points: q.points,
+        skipped: !log,
+        yourOptionId: log?.optionId ?? null,
+        yourText: yourOption ? tr(yourOption.translations, lang)?.text ?? "" : null,
+        isCorrect: log?.isCorrect ?? false,
+        correctOptionId: correctOption?.id ?? null,
+        correctText: correctOption ? tr(correctOption.translations, lang)?.text ?? "" : null,
+      };
+    });
+    return {
+      attemptId: attempt.id,
+      testTitle: tr(attempt.test?.translations ?? [], lang)?.title ?? "",
+      questions,
+    };
+  }
+
   async myAttempts(userId: string) {
     const attempts = await this.prisma.attempt.findMany({
       where: { userId },

@@ -13,6 +13,7 @@ import {
   adminDeleteCourse,
   adminDeleteMaterialModule,
   adminDeleteLiveTest,
+  adminListUsers,
 } from "../api";
 import { ADMIN_META, tierLabel, tierCol, type AdminEntity } from "./Admin";
 
@@ -20,10 +21,9 @@ import { ADMIN_META, tierLabel, tierCol, type AdminEntity } from "./Admin";
  * Admin — kontent ro'yxati.
  * REAL kontent ko'rsatiladi (getTests/getSimulators/getCourses/getMaterials/getLiveTests).
  * O'chirish REAL backend DELETE endpoint'lariga ulangan (admin/*, materials/live-admin).
- * Publish/active holati list endpoint'larida qaytmaydi — shu bois soxta "E'lon"
- * belgisi OLIB TASHLANDI (holatni bilib bo'lmaydi → yolg'on ko'rsatilmaydi).
- * `users` uchun backend ro'yxat endpoint'i yo'q — halol "hali ulanmagan" holati.
- * Edit → admin-form; Yangi → admin-form.
+ * `users` — REAL ro'yxat (GET /admin/users). Yaratish/o'chirish YO'Q (Telegram orqali
+ * yaratiladi, halol o'chirilmaydi — bloklash AdminForm'da); faqat "tahrirlash" (pensil).
+ * Edit → admin-form; Yangi → admin-form (users'да yashirin).
  */
 
 interface Row {
@@ -71,7 +71,13 @@ export function AdminList({
           const items = await getLiveTests(lang);
           r = items.map((x) => ({ id: x.id, title: x.name, meta: `${x.scheduledTime ? new Date(x.scheduledTime).toLocaleString() : "—"} · ${x.questionCount} ${t(lang, "admin_word_questions")} · ${x.basePoints} ${t(lang, "admin_word_points")}`, tier: x.tier }));
         } else {
-          r = []; // users — endpoint yo'q
+          const { rows: users } = await adminListUsers({ pageSize: 100 });
+          r = users.map((x) => ({
+            id: x.id,
+            title: x.fullName,
+            meta: `${x.username ? "@" + x.username : "—"} · ${x.isPremium ? t(lang, "admin_u_premium") : t(lang, "free")}${x.isBlocked ? " · " + t(lang, "admin_u_blocked") : ""}`,
+            tier: x.role,
+          }));
         }
       } catch {
         r = [];
@@ -108,7 +114,7 @@ export function AdminList({
 
   const q = query.trim().toLowerCase();
   const filtered = (rows || []).filter((x) => !q || (x.title + " " + x.meta).toLowerCase().includes(q));
-  const usersGap = entity === "users";
+  const isUsers = entity === "users"; // yaratish/o'chirish yo'q — faqat tahrirlash
 
   return (
     <div style={{ maxWidth: 560, margin: "0 auto", padding: "8px 16px 96px" }}>
@@ -136,28 +142,22 @@ export function AdminList({
         />
       </div>
 
-      {/* new */}
-      <button
-        onClick={onNew}
-        style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, border: "none", borderRadius: 13, background: "var(--brand)", color: "#fff", fontWeight: 800, fontSize: 14, padding: 13, cursor: "pointer", boxShadow: "0 8px 20px rgba(42,171,238,.28)", marginBottom: 14, fontFamily: "inherit" }}
-      >
-        <Icon name="plus" color="#fff" size={18} />
-        {t(lang, "admin_new")}
-      </button>
-
-      {/* users data-gap notice */}
-      {usersGap && (
-        <div style={{ display: "flex", alignItems: "flex-start", gap: 9, background: softColor("#f59e0b", 0.12), border: `1px solid ${softColor("#f59e0b", 0.3)}`, borderRadius: 13, padding: "12px 13px", marginBottom: 12 }}>
-          <Icon name="alert" color="#f59e0b" size={17} />
-          <span style={{ fontSize: 12, color: "var(--text)", lineHeight: 1.4 }}>{t(lang, "admin_users_gap")}</span>
-        </div>
+      {/* new — users'да yashirin (Telegram orqali yaratiladi) */}
+      {!isUsers && (
+        <button
+          onClick={onNew}
+          style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, border: "none", borderRadius: 13, background: "var(--brand)", color: "#fff", fontWeight: 800, fontSize: 14, padding: 13, cursor: "pointer", boxShadow: "0 8px 20px rgba(42,171,238,.28)", marginBottom: 14, fontFamily: "inherit" }}
+        >
+          <Icon name="plus" color="#fff" size={18} />
+          {t(lang, "admin_new")}
+        </button>
       )}
 
       {/* rows */}
       {rows === null ? (
         <div style={{ textAlign: "center", padding: "40px 20px", color: "var(--faint)", fontSize: 13 }}>{t(lang, "loading")}</div>
       ) : filtered.length === 0 ? (
-        !usersGap && <div style={{ textAlign: "center", padding: "40px 20px", color: "var(--faint)", fontSize: 13 }}>{q ? t(lang, "admin_not_found") : t(lang, "admin_empty")}</div>
+        <div style={{ textAlign: "center", padding: "40px 20px", color: "var(--faint)", fontSize: 13 }}>{q ? t(lang, "admin_not_found") : t(lang, "admin_empty")}</div>
       ) : (
         filtered.map((r) => (
           <div key={r.id} style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 15, padding: "12px 13px", marginBottom: 9, boxShadow: "var(--shadow)" }}>
@@ -176,13 +176,15 @@ export function AdminList({
               <button onClick={() => onEdit(r.id)} style={{ width: 34, height: 34, border: "1px solid var(--border)", borderRadius: 9, background: "var(--surface-2)", display: "grid", placeItems: "center", cursor: "pointer" }}>
                 <Icon name="pencil" color="var(--muted)" size={16} />
               </button>
-              <button
-                onClick={() => void deleteRow(r.id)}
-                disabled={busyId === r.id}
-                style={{ width: 34, height: 34, border: `1px solid ${softColor(m.color, 0.12)}`, borderRadius: 9, background: "var(--surface-2)", display: "grid", placeItems: "center", cursor: busyId === r.id ? "default" : "pointer", opacity: busyId === r.id ? 0.5 : 1 }}
-              >
-                <Icon name="trash" color="#ef4444" size={16} />
-              </button>
+              {!isUsers && (
+                <button
+                  onClick={() => void deleteRow(r.id)}
+                  disabled={busyId === r.id}
+                  style={{ width: 34, height: 34, border: `1px solid ${softColor(m.color, 0.12)}`, borderRadius: 9, background: "var(--surface-2)", display: "grid", placeItems: "center", cursor: busyId === r.id ? "default" : "pointer", opacity: busyId === r.id ? 0.5 : 1 }}
+                >
+                  <Icon name="trash" color="#ef4444" size={16} />
+                </button>
+              )}
             </div>
           </div>
         ))

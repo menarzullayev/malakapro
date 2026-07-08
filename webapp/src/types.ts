@@ -566,3 +566,100 @@ export interface AdminMutationResult {
   id: string;
   [k: string]: unknown;
 }
+
+export interface AdminUpdateTestDto {
+  moduleId?: string;
+  timeLimit?: number;
+  tier?: string;
+  isDemo?: boolean;
+  kind?: string;
+  isActive?: boolean;
+}
+export interface AdminTestDetailOption {
+  id: string;
+  text: string;
+  isCorrect: boolean;
+  order: number;
+}
+export interface AdminTestDetailQuestion {
+  id: string;
+  content: string;
+  points: number;
+  order: number;
+  options: AdminTestDetailOption[];
+}
+/** Admin-only — options.isCorrect BILAN (tahrirlash uchun; talabaga hech qachon yuborilmaydi). */
+export interface AdminTestDetail {
+  id: string;
+  title: string;
+  timeLimit: number;
+  tier: string;
+  isDemo: boolean;
+  kind: string;
+  isActive: boolean;
+  questions: AdminTestDetailQuestion[];
+}
+export interface AdminAddQuestionDto {
+  type?: string;
+  points?: number;
+  order?: number;
+  translations: { lang: string; content: string }[];
+  options: { order?: number; isCorrect: boolean; translations: { lang: string; text: string }[] }[];
+}
+export interface AdminUpdateQuestionDto {
+  points?: number;
+  order?: number;
+  translations?: { lang: string; content: string }[];
+}
+export interface AdminAddOptionDto {
+  order?: number;
+  isCorrect: boolean;
+  translations: { lang: string; text: string }[];
+}
+export interface AdminUpdateOptionDto {
+  order?: number;
+  isCorrect?: boolean;
+  translations?: { lang: string; text: string }[];
+}
+
+// ─────────────── Foydalanuvchilar (admin) ───────────────
+export interface AdminUserRow {
+  id: string;
+  telegramId: string;
+  fullName: string;
+  username: string | null;
+  role: string;
+  isPremium: boolean;
+  isBlocked: boolean;
+  createdAt: string;
+}
+export interface AdminUsersList {
+  rows: AdminUserRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+export interface AdminUpdateUserDto {
+  role?: string;
+  isPremium?: boolean;
+  isBlocked?: boolean;
+}
+
+// ─────────────── Urinish per-savol ko'rib chiqish ───────────────
+export interface AttemptReviewQuestion {
+  questionId: string;
+  content: string;
+  order: number;
+  points: number;
+  skipped: boolean;
+  yourOptionId: string | null;
+  yourText: string | null;
+  isCorrect: boolean;
+  correctOptionId: string | null;
+  correctText: string | null;
+}
+export interface AttemptReviewResult {
+  attemptId: string;
+  testTitle: string;
+  questions: AttemptReviewQuestion[];
+}

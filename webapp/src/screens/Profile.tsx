@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import type { UserDto } from "@malakapro/shared";
-import { getUserStats, getReferral, claimReferral, getLeaderboard } from "../api";
+import { getUserStats, getReferral, claimReferral, getMyRank } from "../api";
 import type { ProfileStats, ReferralInfo } from "../types";
 import { t, LANGS, type Lang } from "../i18n";
 import { Icon } from "../icons";
@@ -117,9 +117,10 @@ export function Profile({
     })();
     void (async () => {
       try {
-        const b = await getLeaderboard("all");
-        const mine = user ? b.leaderboard.find((x) => x.userId === user.id) : undefined;
-        if (mine) setRank(mine.rank);
+        // Server'da to'liq ro'yxat bo'yicha hisoblanadi — top-N (masalan top-50)
+        // kesishidan mustaqil, shuning uchun har qanday o'rindagi user rank'ini ko'radi.
+        const { rank: r } = await getMyRank("all");
+        setRank(r);
       } catch {
         /* reyting yo'q — e'tibor bermaymiz */
       }

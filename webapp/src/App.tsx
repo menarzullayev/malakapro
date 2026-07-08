@@ -922,13 +922,20 @@ function AppInner() {
         lang={lang}
         entity={screen.entity}
         id={screen.id}
+        currentUserRole={user?.role}
         onQuestions={() => setScreen({ name: "admin-questions", entity: screen.entity, id: screen.id })}
         onCancel={() => setScreen({ name: "admin-list", entity: screen.entity })}
       />
     );
   }
   if (screen.name === "admin-questions" && isAdmin(user)) {
-    return <AdminQuestions lang={lang} onDone={() => setScreen({ name: "admin-form", entity: screen.entity, id: screen.id })} />;
+    return (
+      <AdminQuestions
+        lang={lang}
+        testId={screen.entity === "tests" ? screen.id : undefined}
+        onDone={() => setScreen({ name: "admin-form", entity: screen.entity, id: screen.id })}
+      />
+    );
   }
   if (screen.name === "admin-payments" && isAdmin(user)) {
     return <AdminPayments lang={lang} />;
