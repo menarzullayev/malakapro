@@ -14,7 +14,7 @@ import { verifyCertificate } from "../api";
  * sertifikat kartasi) keladi; kod bo'lmasa qidiruv maydoni ko'rsatiladi.
  */
 
-type Res = { valid: boolean; code: string; title?: string; holder?: string; issuedAt?: string };
+type Res = { valid: boolean; code: string; title?: string; holder?: string; score?: number | null; issuedAt?: string };
 
 function fmtDate(iso?: string): string {
   if (!iso) return "—";
@@ -154,6 +154,7 @@ export function Verify({ lang, code }: { lang: Lang; code?: string }) {
             <div style={{ padding: 15, display: "flex", flexDirection: "column", gap: 11 }}>
               <Row label={t(lang, "verify_holder")} value={res.holder ?? "—"} />
               <Row label={t(lang, "verify_cert")} value={res.title ?? "—"} />
+              {res.score != null && <Row label={t(lang, "st_correct")} value={`${res.score}%`} />}
               <Row label={t(lang, "verify_date")} value={fmtDate(res.issuedAt)} />
             </div>
           </div>

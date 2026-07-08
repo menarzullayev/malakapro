@@ -418,11 +418,14 @@ export interface CertificateItem {
   id: string;
   code: string;
   title: string;
+  holder: string;
+  score: number | null;
   issuedAt: string;
   attemptId: string | null;
   hasPdf: boolean;
   pdfUrl: string | null;
   verifyPath: string;
+  qrDataUrl: string | null; // real skanerlanadigan QR (data:image/png;base64)
 }
 
 export interface ReferralInfo {

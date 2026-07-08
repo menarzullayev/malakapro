@@ -289,6 +289,7 @@ export function verifyCertificate(code: string): Promise<{
   code: string;
   title?: string;
   holder?: string;
+  score?: number | null;
   issuedAt?: string;
 }> {
   return req(`/certificates/${encodeURIComponent(code)}/verify`, {}, { auth: false });

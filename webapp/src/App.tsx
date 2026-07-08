@@ -888,7 +888,6 @@ function AppInner() {
       <CertificateView
         lang={lang}
         cert={screen.cert}
-        holderName={user?.fullName}
         onVerify={(code) => setScreen({ name: "verify", code })}
       />
     );

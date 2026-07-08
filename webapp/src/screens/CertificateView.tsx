@@ -1,18 +1,18 @@
 import { Icon } from "../icons";
 import { t } from "../i18n";
 import type { Lang } from "../i18n";
-import { qrStyle, seedFrom } from "../theme";
 import { apiUrl } from "../api";
 import type { CertificateItem } from "../types";
 
 /**
  * Sertifikat diplomasi — .dc.html spec `vals_certificate_view` + `isCertView`
  * template (1738-1785) 1:1. Ramkalangan oltin diploma: muhr (cap), egasi ismi,
- * kurs nomi, natija belgisi, QR (qrStyle), berilgan sana + kod, tekshirish/PDF
- * tugmalari. `data-om-raster` — raster eksport uchun (spec bilan aynan).
+ * kurs nomi, natija belgisi, REAL skanerlanadigan QR (server qrDataUrl — verify
+ * URL'ini kodlaydi), berilgan sana + kod, tekshirish/PDF tugmalari.
+ * `data-om-raster` — raster eksport uchun (spec bilan aynan).
  *
- * Real CertificateItem'да pct/holder yo'q — egasi ismi `holderName` prop'idан
- * (App user.fullName beradi), QR naqsh kod hash'idan noyob chiqadi.
+ * Egasi ismi + ball — server CertificateItem.holder/score'дан (real, backend
+ * Faza 3c'da qo'shildi). QR — pseudo-naqsh EMAS, haqiqiy skanerlanadigan kod.
  */
 
 function fmtDate(iso: string): string {
@@ -26,15 +26,13 @@ function fmtDate(iso: string): string {
 export function CertificateView({
   lang,
   cert,
-  holderName,
   onVerify,
 }: {
   lang: Lang;
   cert: CertificateItem;
-  holderName?: string;
   onVerify: (code: string) => void;
 }) {
-  const holder = holderName?.trim() || cert.title;
+  const holder = cert.holder?.trim() || cert.title;
   const corner = (pos: "tl" | "tr" | "bl" | "br") => {
     const base = { position: "absolute" as const, width: 20, height: 20 };
     const c = "#c8962a";
@@ -128,14 +126,20 @@ export function CertificateView({
               borderRadius: 999,
             }}
           >
-            ★ {t(lang, "cert_completed")}
+            ★ {cert.score != null ? `${cert.score}% — ${t(lang, "cert_completed")}` : t(lang, "cert_completed")}
           </div>
 
-          {/* QR + IMZO */}
+          {/* QR (real, skanerlanadigan) + IMZO */}
           <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", marginTop: 20, gap: 14 }}>
             <div style={{ textAlign: "center", flex: "none" }}>
-              <div style={{ ...qrStyle(84, seedFrom(cert.code)), margin: "0 auto" }} />
-              <div style={{ fontSize: 8, color: "#94a3b8", marginTop: 4, letterSpacing: ".5px" }}>SKANERLANG</div>
+              {cert.qrDataUrl ? (
+                <img src={cert.qrDataUrl} alt="QR" width={84} height={84} style={{ display: "block", margin: "0 auto", borderRadius: 4 }} />
+              ) : (
+                <div style={{ width: 84, height: 84, margin: "0 auto", background: "#f1f5f9", borderRadius: 4 }} />
+              )}
+              <div style={{ fontSize: 8, color: "#94a3b8", marginTop: 4, letterSpacing: ".5px" }}>
+                {cert.qrDataUrl ? t(lang, "verify_cert").toUpperCase() : ""}
+              </div>
             </div>
             <div style={{ textAlign: "center", flex: 1, minWidth: 0 }}>
               <div style={{ fontFamily: "Georgia,'Times New Roman',serif", fontStyle: "italic", fontSize: 18, color: "#16233b", lineHeight: 1 }}>

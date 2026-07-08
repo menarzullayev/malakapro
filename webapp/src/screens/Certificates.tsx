@@ -162,6 +162,7 @@ export function Certificates({
               <div style={{ fontSize: 14.5, fontWeight: 750, lineHeight: 1.25 }}>{c.title}</div>
               <div style={{ fontSize: 11, color: "var(--faint)", marginTop: 2 }}>
                 {c.code} · {fmtDate(c.issuedAt)}
+                {c.score != null ? ` · ${c.score}%` : ""}
               </div>
             </div>
           </div>

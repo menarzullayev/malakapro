@@ -7,7 +7,7 @@ import {
 } from "@nestjs/common";
 import { join } from "path";
 import PDFDocument from "pdfkit";
-import { toBuffer as qrToBuffer } from "qrcode";
+import { toBuffer as qrToBuffer, toDataURL as qrToDataURL } from "qrcode";
 import { PrismaService } from "../prisma/prisma.service";
 import { STORAGE_PROVIDER, StorageProvider } from "../storage/storage.provider";
 import { generateCode, isValidCodeFormat, verifyUrl } from "./code";
@@ -48,6 +48,7 @@ export class CertificatesService {
     if (!user) throw new NotFoundException("Foydalanuvchi topilmadi");
 
     let title = dto.title ?? "Malaka Pro sertifikati";
+    let score: number | null = null;
     if (dto.attemptId) {
       const attempt = await this.prisma.attempt.findUnique({
         where: { id: dto.attemptId },
@@ -62,12 +63,13 @@ export class CertificatesService {
           `Sertifikat uchun kamida ${PASS_PERCENT}% talab qilinadi`,
         );
       }
+      score = attempt.percentage;
       // Bitta urinishga bitta sertifikat.
       const dup = await this.prisma.certificate.findFirst({
         where: { attemptId: dto.attemptId, isDeleted: false },
       });
       if (dup) {
-        return this.toDto(dup);
+        return this.toDto(dup, user.fullName, score);
       }
       const testTitle =
         attempt.test?.translations.find((t) => t.lang === "uz")?.title ??
@@ -98,16 +100,31 @@ export class CertificatesService {
       where: { id: cert.id },
       data: { storageKey: key },
     });
-    return this.toDto(updated);
+    return this.toDto(updated, user.fullName, score);
   }
 
-  /** Foydalanuvchining sertifikatlari. */
+  /** Foydalanuvchining sertifikatlari — egasi ismi + ball (attempt.percentage) BILAN. */
   async mine(userId: string) {
     const rows = await this.prisma.certificate.findMany({
       where: { userId, isDeleted: false },
       orderBy: { issuedAt: "desc" },
+      include: { user: { select: { fullName: true } } },
     });
-    return rows.map((c) => this.toDto(c));
+    // Certificate.attempt — Prisma relation emas (faqat attemptId skalyar) — batch qidiramiz.
+    const attemptIds = rows.map((c) => c.attemptId).filter((x): x is string => !!x);
+    const attempts =
+      attemptIds.length > 0
+        ? await this.prisma.attempt.findMany({
+            where: { id: { in: attemptIds } },
+            select: { id: true, percentage: true },
+          })
+        : [];
+    const scoreById = new Map(attempts.map((a) => [a.id, a.percentage]));
+    return Promise.all(
+      rows.map((c) =>
+        this.toDto(c, c.user.fullName, c.attemptId ? (scoreById.get(c.attemptId) ?? null) : null),
+      ),
+    );
   }
 
   /** PDF faylini stream qiladi (egasi uchun — guard controllerда). */
@@ -146,27 +163,47 @@ export class CertificatesService {
       include: { user: { select: { fullName: true } } },
     });
     if (!cert) return { valid: false, code };
+    const attempt = cert.attemptId
+      ? await this.prisma.attempt.findUnique({ where: { id: cert.attemptId }, select: { percentage: true } })
+      : null;
     return {
       valid: true,
       code: cert.code,
       title: cert.title,
       holder: cert.user.fullName,
+      score: attempt?.percentage ?? null,
       issuedAt: cert.issuedAt,
     };
   }
 
-  private toDto(c: {
-    id: string;
-    code: string;
-    title: string;
-    issuedAt: Date;
-    storageKey: string | null;
-    attemptId: string | null;
-  }) {
+  /** Real skanerlanadigan QR (verify URL'ini kodlaydi) — data:image/png;base64 URL sifatida. */
+  private async qrDataUrl(code: string): Promise<string | null> {
+    try {
+      const base = process.env.PUBLIC_URL || process.env.WEBAPP_URL || "";
+      return await qrToDataURL(verifyUrl(code, base), { margin: 1, width: 240 });
+    } catch {
+      return null;
+    }
+  }
+
+  private async toDto(
+    c: {
+      id: string;
+      code: string;
+      title: string;
+      issuedAt: Date;
+      storageKey: string | null;
+      attemptId: string | null;
+    },
+    holder: string,
+    score: number | null,
+  ) {
     return {
       id: c.id,
       code: c.code,
       title: c.title,
+      holder,
+      score,
       issuedAt: c.issuedAt,
       attemptId: c.attemptId,
       hasPdf: !!c.storageKey,
@@ -174,6 +211,7 @@ export class CertificatesService {
         ? `/api/v1/certificates/${c.id}/pdf`
         : null,
       verifyPath: `/certificates/${c.code}/verify`,
+      qrDataUrl: await this.qrDataUrl(c.code),
     };
   }
 
