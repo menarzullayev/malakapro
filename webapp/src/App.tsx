@@ -20,9 +20,6 @@ import {
   startDuel,
   startSimulator,
   submitAnswer,
-  getAdminAnalytics,
-  getAdminPaymentRequests,
-  reviewAdminPaymentRequest,
 } from "./api";
 import type {
   AttemptStart,
@@ -46,8 +43,6 @@ import type {
   SimulatorStart,
   TestListItem,
   CertificateItem,
-  AdminAnalytics,
-  AdminPaymentRequest,
 } from "./types";
 import { t, normLang, LANGS, LANG_LABEL, type Lang } from "./i18n";
 import { colors, page, card, primary, iconBtn, btn, navCard, iconBadge, pill, sectionTitle, radius } from "./theme";
@@ -85,6 +80,11 @@ import { Verify } from "./screens/Verify";
 import { Natijalar } from "./screens/Natijalar";
 import { Reyting } from "./screens/Reyting";
 import { Profile } from "./screens/Profile";
+import { Admin, type AdminEntity } from "./screens/Admin";
+import { AdminList } from "./screens/AdminList";
+import { AdminForm } from "./screens/AdminForm";
+import { AdminQuestions } from "./screens/AdminQuestions";
+import { AdminPayments } from "./screens/AdminPayments";
 
 const LANG_KEY = "malakapro_lang";
 
@@ -122,7 +122,11 @@ type Screen =
   | { name: "certificate-view"; cert: CertificateItem }
   | { name: "verify"; code?: string }
   | { name: "profile" }
-  | { name: "admin" };
+  | { name: "admin" }
+  | { name: "admin-list"; entity: AdminEntity }
+  | { name: "admin-form"; entity: AdminEntity; id?: string }
+  | { name: "admin-questions"; entity: AdminEntity; id?: string }
+  | { name: "admin-payments" };
 
 /** Foydalanuvchi admin/superadmin ekanini tekshiradi (role-gate). */
 function isAdmin(user: UserDto | null): boolean {
@@ -413,6 +417,19 @@ function AppInner() {
       case "reyting":
         setScreen({ name: "natijalar" });
         break;
+      case "admin":
+        setScreen({ name: "profile" });
+        break;
+      case "admin-list":
+      case "admin-payments":
+        setScreen({ name: "admin" });
+        break;
+      case "admin-form":
+        setScreen({ name: "admin-list", entity: screen.entity });
+        break;
+      case "admin-questions":
+        setScreen({ name: "admin-form", entity: screen.entity, id: screen.id });
+        break;
       default:
         setScreen({ name: "list" });
     }
@@ -487,6 +504,16 @@ function AppInner() {
         return { immersive: false, brand: false, back: true, tab: "home", title: t(lang, "premium_title") };
       case "payment":
         return { immersive: false, brand: false, back: true, tab: "home", title: t(lang, "pay_title") };
+      case "admin":
+        return { immersive: false, brand: false, back: true, tab: "profile", title: t(lang, "admin_title") };
+      case "admin-list":
+        return { immersive: false, brand: false, back: true, tab: "profile", title: t(lang, "admin_list_title") };
+      case "admin-form":
+        return { immersive: false, brand: false, back: true, tab: "profile", title: t(lang, "admin_form_title") };
+      case "admin-questions":
+        return { immersive: false, brand: false, back: true, tab: "profile", title: t(lang, "admin_q_title") };
+      case "admin-payments":
+        return { immersive: false, brand: false, back: true, tab: "profile", title: t(lang, "admin_payments") };
       default:
         return { immersive: true, brand: false, back: true, tab: "home", title: "" };
     }
@@ -818,7 +845,40 @@ function AppInner() {
     );
   }
   if (screen.name === "admin" && isAdmin(user)) {
-    return <AdminScreen lang={lang} onBack={() => setScreen({ name: "list" })} />;
+    return (
+      <Admin
+        lang={lang}
+        onOpenList={(entity) => setScreen({ name: "admin-list", entity })}
+        onOpenPayments={() => setScreen({ name: "admin-payments" })}
+      />
+    );
+  }
+  if (screen.name === "admin-list" && isAdmin(user)) {
+    return (
+      <AdminList
+        lang={lang}
+        entity={screen.entity}
+        onNew={() => setScreen({ name: "admin-form", entity: screen.entity })}
+        onEdit={(id) => setScreen({ name: "admin-form", entity: screen.entity, id })}
+      />
+    );
+  }
+  if (screen.name === "admin-form" && isAdmin(user)) {
+    return (
+      <AdminForm
+        lang={lang}
+        entity={screen.entity}
+        id={screen.id}
+        onQuestions={() => setScreen({ name: "admin-questions", entity: screen.entity, id: screen.id })}
+        onCancel={() => setScreen({ name: "admin-list", entity: screen.entity })}
+      />
+    );
+  }
+  if (screen.name === "admin-questions" && isAdmin(user)) {
+    return <AdminQuestions lang={lang} onDone={() => setScreen({ name: "admin-form", entity: screen.entity, id: screen.id })} />;
+  }
+  if (screen.name === "admin-payments" && isAdmin(user)) {
+    return <AdminPayments lang={lang} />;
   }
   // Bosh ekran — spec Home dashboard (eski tugmalar ro'yxati o'rniga).
   return (
@@ -1059,161 +1119,6 @@ function MaterialDetailView({
         </button>
       ))}
       <BackButton lang={lang} onClick={onBack} label={t(lang, "back_to_materials")} />
-    </div>
-  );
-}
-
-// ─────────────── Admin panel (M7 · MP-081) ───────────────
-function StatTile({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
-  return (
-    <div
-      style={{
-        flex: "1 1 30%",
-        minWidth: 90,
-        background: colors.surfaceAlt,
-        borderRadius: 10,
-        padding: "10px 12px",
-      }}
-    >
-      <div style={{ fontSize: 20, fontWeight: 700 }}>{value}</div>
-      <div style={{ fontSize: 11, opacity: 0.65 }}>{label}</div>
-      {hint && <div style={{ fontSize: 11, color: colors.primary }}>{hint}</div>}
-    </div>
-  );
-}
-
-function AdminScreen({ lang, onBack }: { lang: Lang; onBack: () => void }) {
-  const [stats, setStats] = useState<AdminAnalytics | null>(null);
-  const [pending, setPending] = useState<AdminPaymentRequest[]>([]);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [toast, setToast] = useState("");
-  const [loadErr, setLoadErr] = useState("");
-
-  async function load() {
-    try {
-      const [a, reqs] = await Promise.all([
-        getAdminAnalytics(),
-        getAdminPaymentRequests("pending"),
-      ]);
-      setStats(a);
-      setPending(reqs);
-      setLoadErr("");
-    } catch (e) {
-      setLoadErr((e as Error).message);
-    }
-  }
-
-  useEffect(() => {
-    void load();
-  }, []);
-
-  async function review(id: string, status: "approved" | "rejected") {
-    setBusy(id);
-    try {
-      await reviewAdminPaymentRequest(id, status);
-      setToast(t(lang, status === "approved" ? "admin_approved_ok" : "admin_rejected_ok"));
-      setTimeout(() => setToast(""), 1500);
-      await load();
-    } catch (e) {
-      setToast((e as Error).message);
-      setTimeout(() => setToast(""), 2500);
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  const mu = stats?.moduleUsage;
-
-  return (
-    <div style={page}>
-      <h2 style={{ margin: 0 }}>⚙️ {t(lang, "admin_title")}</h2>
-      {loadErr && <p style={{ color: colors.live, fontSize: 13 }}>{loadErr}</p>}
-      {toast && (
-        <p style={{ color: colors.success, fontSize: 13, fontWeight: 600 }}>{toast}</p>
-      )}
-
-      {/* ── Analitika KPI ── */}
-      <h3 style={{ margin: "16px 0 8px" }}>{t(lang, "admin_analytics")}</h3>
-      {stats ? (
-        <>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-            <StatTile
-              label={t(lang, "admin_users")}
-              value={stats.users.total}
-              hint={`${stats.users.premium} ${t(lang, "admin_premium")}`}
-            />
-            <StatTile
-              label={t(lang, "admin_conversion")}
-              value={`${stats.users.conversionPercent}%`}
-            />
-            <StatTile
-              label={t(lang, "admin_revenue")}
-              value={stats.payments.revenue.toLocaleString()}
-            />
-            <StatTile
-              label={t(lang, "admin_attempts")}
-              value={stats.attempts.total}
-              hint={`${stats.attempts.completionPercent}% ${t(lang, "admin_completed")}`}
-            />
-            <StatTile label={t(lang, "admin_certificates")} value={stats.certificates} />
-            <StatTile label={t(lang, "admin_pending")} value={stats.payments.pending} />
-          </div>
-
-          {/* ── Kontent overview (counts) ── */}
-          <h3 style={{ margin: "16px 0 8px" }}>{t(lang, "admin_content")}</h3>
-          {mu && (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              <StatTile label={t(lang, "admin_tests_count")} value={mu.tests.started} />
-              <StatTile label={t(lang, "admin_simulators_count")} value={mu.simulators.started} />
-              <StatTile label={t(lang, "admin_lessons_count")} value={mu.lessons.started} />
-              <StatTile label={t(lang, "admin_live_count")} value={mu.live} />
-              <StatTile label={t(lang, "admin_duels_count")} value={mu.duels} />
-            </div>
-          )}
-        </>
-      ) : (
-        !loadErr && <p style={{ opacity: 0.6 }}>{t(lang, "loading")}</p>
-      )}
-
-      {/* ── Kutilayotgan to'lov so'rovlari ── */}
-      <h3 style={{ margin: "16px 0 8px" }}>{t(lang, "admin_payments")}</h3>
-      {pending.length === 0 ? (
-        <p style={{ opacity: 0.6 }}>{t(lang, "admin_no_pending")}</p>
-      ) : (
-        pending.map((r) => (
-          <div key={r.id} style={{ ...card, cursor: "default" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", width: "100%" }}>
-              <b>{r.userName}</b>
-              <span style={{ fontSize: 13 }}>
-                {r.tier} · {r.amount.toLocaleString()}
-              </span>
-            </div>
-            <span style={{ fontSize: 11, opacity: 0.6 }}>
-              {new Date(r.createdAt).toISOString().slice(0, 10)}
-              {r.hasReceipt ? ` · ${t(lang, "admin_receipt")}` : ""}
-              {r.username ? ` · @${r.username}` : ""}
-            </span>
-            <div style={{ display: "flex", gap: 8, marginTop: 8, width: "100%" }}>
-              <button
-                onClick={() => review(r.id, "approved")}
-                disabled={busy === r.id}
-                style={btn(colors.green, { flex: 1, opacity: busy === r.id ? 0.6 : 1 })}
-              >
-                ✓ {t(lang, "admin_approve")}
-              </button>
-              <button
-                onClick={() => review(r.id, "rejected")}
-                disabled={busy === r.id}
-                style={btn(colors.live, { flex: 1, opacity: busy === r.id ? 0.6 : 1 })}
-              >
-                ✕ {t(lang, "admin_reject")}
-              </button>
-            </div>
-          </div>
-        ))
-      )}
-
-      <BackButton lang={lang} onClick={onBack} />
     </div>
   );
 }
