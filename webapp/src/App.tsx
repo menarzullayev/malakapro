@@ -78,6 +78,9 @@ import { getSocket } from "./socket";
 import { t, normLang, LANGS, LANG_LABEL, type Lang } from "./i18n";
 import { colors, page, card, primary, iconBtn, btn, navCard, iconBadge, pill, sectionTitle, gradBtn, heroCard, radius } from "./theme";
 import { ProgressRing, StatTiles, Badge, HeroHeader } from "./ui";
+import { Shell, Header, BottomNav } from "./shell/Chrome";
+import type { TabId } from "./shell/Chrome";
+import { Home } from "./screens/Home";
 
 const LANG_KEY = "malakapro_lang";
 
@@ -207,6 +210,41 @@ function AppInner() {
   const [materials, setMaterials] = useState<MaterialModuleListItem[]>([]);
   const [liveTests, setLiveTests] = useState<LiveTestListItem[]>([]);
   const [screen, setScreen] = useState<Screen>({ name: "list" });
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [fullscreen, setFullscreen] = useState(false);
+
+  // [Spec] Tema/zichlikni root data-atributiga o'rnatamiz (styles.css CSS var'lari shu orqali).
+  useEffect(() => {
+    const root = document.documentElement;
+    let initial: "light" | "dark" = "light";
+    try {
+      const saved = localStorage.getItem("mp_theme");
+      if (saved === "dark" || saved === "light") initial = saved;
+      else if (root.dataset.theme === "dark") initial = "dark";
+    } catch {
+      /* localStorage yo'q */
+    }
+    setTheme(initial);
+    root.dataset.theme = initial;
+    root.dataset.density = "comfortable";
+  }, []);
+
+  function toggleTheme() {
+    setTheme((prev) => {
+      const nextTheme = prev === "dark" ? "light" : "dark";
+      document.documentElement.dataset.theme = nextTheme;
+      try {
+        localStorage.setItem("mp_theme", nextTheme);
+      } catch {
+        /* localStorage yo'q */
+      }
+      return nextTheme;
+    });
+  }
+
+  function toggleFull() {
+    setFullscreen((v) => !v);
+  }
 
   function setLang(l: Lang) {
     setLangState(l);
@@ -349,6 +387,66 @@ function AppInner() {
       </Center>
     );
 
+  // [Spec] Har ekran uchun chrome meta: immersive (header/nav yashirin), brand/back, tab, sarlavha.
+  function chromeMeta(name: Screen["name"]): {
+    immersive: boolean;
+    brand: boolean;
+    back: boolean;
+    tab: TabId;
+    title: string;
+    sub?: string;
+  } {
+    switch (name) {
+      case "list":
+        return { immersive: false, brand: true, back: false, tab: "home", title: "Malaka Pro", sub: t(lang, "h_home_sub") };
+      case "sim-list":
+        return { immersive: false, brand: false, back: true, tab: "interaktiv", title: t(lang, "simulators_title") };
+      case "course-list":
+        return { immersive: false, brand: false, back: true, tab: "interaktiv", title: t(lang, "courses_title") };
+      case "material-list":
+        return { immersive: false, brand: true, back: false, tab: "materials", title: t(lang, "materials_title") };
+      case "live-list":
+        return { immersive: false, brand: true, back: false, tab: "live", title: t(lang, "live_title") };
+      case "leaderboard":
+        return { immersive: false, brand: true, back: false, tab: "natijalar", title: t(lang, "nav_leaderboard") };
+      case "certificates":
+        return { immersive: false, brand: false, back: true, tab: "profile", title: t(lang, "certificates_title") };
+      case "profile":
+        return { immersive: false, brand: true, back: false, tab: "profile", title: t(lang, "profile_title") };
+      case "premium":
+        return { immersive: false, brand: false, back: true, tab: "home", title: t(lang, "premium_title") };
+      default:
+        return { immersive: true, brand: false, back: true, tab: "home", title: "" };
+    }
+  }
+
+  // Pastki nav tab bosilganda mavjud setScreen o'tishlariga bog'laymiz.
+  function onTab(id: TabId) {
+    switch (id) {
+      case "home":
+      case "tests":
+        setScreen({ name: "list" });
+        break;
+      case "materials":
+        setScreen({ name: "material-list" });
+        break;
+      case "interaktiv":
+        setScreen({ name: "sim-list" }); // TODO: kelgusi run — interaktiv hub (duel/kurs/sim)
+        break;
+      case "live":
+        setScreen({ name: "live-list" });
+        break;
+      case "natijalar":
+        setScreen({ name: "leaderboard" });
+        break;
+      case "profile":
+        setScreen({ name: "profile" });
+        break;
+    }
+  }
+
+  const meta = chromeMeta(screen.name);
+  const body: ReactNode = ((): ReactNode => {
   if (screen.name === "test") {
     return (
       <TestRunner lang={lang} attempt={screen.attempt} onDone={(r) => setScreen({ name: "result", result: r })} />
@@ -526,26 +624,56 @@ function AppInner() {
   if (screen.name === "admin" && isAdmin(user)) {
     return <AdminScreen lang={lang} onBack={() => setScreen({ name: "list" })} />;
   }
+  // Bosh ekran — spec Home dashboard (eski tugmalar ro'yxati o'rniga).
   return (
-    <TestList
+    <Home
       lang={lang}
       user={user}
       tests={tests}
-      onGoSimulator={() => setScreen({ name: "sim-list" })}
-      onGoCourses={() => setScreen({ name: "course-list" })}
-      onGoMaterials={() => setScreen({ name: "material-list" })}
-      onGoLive={() => setScreen({ name: "live-list" })}
-      onGoPremium={() => setScreen({ name: "premium" })}
-      onGoLeaderboard={() => setScreen({ name: "leaderboard" })}
-      onGoCertificates={() => setScreen({ name: "certificates" })}
-      onGoProfile={() => setScreen({ name: "profile" })}
-      onGoAdmin={() => setScreen({ name: "admin" })}
-      onChangeLang={changeLang}
-      onStart={async (id) => {
+      liveTests={liveTests}
+      onStartTest={async (id) => {
         const a = await startAttempt(id, lang);
         setScreen({ name: "test", attempt: a });
       }}
+      onGoTests={async () => {
+        if (tests[0]) {
+          const a = await startAttempt(tests[0].id, lang);
+          setScreen({ name: "test", attempt: a });
+        }
+      }}
+      onGoSim={() => setScreen({ name: "sim-list" })}
+      onGoCourses={() => setScreen({ name: "course-list" })}
+      onGoMaterials={() => setScreen({ name: "material-list" })}
+      onGoLive={() => setScreen({ name: "live-list" })}
+      onGoDuel={() => setScreen({ name: "live-list" })}
+      onGoReyting={() => setScreen({ name: "leaderboard" })}
+      onGoPremium={() => setScreen({ name: "premium" })}
     />
+  );
+  })();
+
+  if (meta.immersive) return body;
+  return (
+    <Shell
+      header={
+        <Header
+          showBack={meta.back}
+          showBrand={meta.brand}
+          title={meta.title}
+          sub={meta.sub}
+          lang={lang}
+          onLang={changeLang}
+          fullscreen={fullscreen}
+          onToggleFull={toggleFull}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          onBack={() => void goBack()}
+        />
+      }
+      nav={<BottomNav active={meta.tab} onSelect={onTab} lang={lang} />}
+    >
+      {body}
+    </Shell>
   );
 }
 
