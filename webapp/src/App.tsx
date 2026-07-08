@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { Component, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import type { UserDto } from "@malakapro/shared";
 import { getTelegram } from "./telegram";
 import {
@@ -109,7 +109,93 @@ function isAdmin(user: UserDto | null): boolean {
   return user?.role === "admin" || user?.role === "superadmin";
 }
 
+/** [FIX-3] Global xato toast + sessiya tugaganda qayta-login (api.ts eventlarini tinglaydi). */
+function GlobalErrorToast() {
+  const [toast, setToast] = useState("");
+  useEffect(() => {
+    const onErr = (e: Event) => setToast((e as CustomEvent<string>).detail || "Xato");
+    const onReauth = () => window.location.reload();
+    window.addEventListener("mp:api-error", onErr);
+    window.addEventListener("mp:reauth", onReauth);
+    return () => {
+      window.removeEventListener("mp:api-error", onErr);
+      window.removeEventListener("mp:reauth", onReauth);
+    };
+  }, []);
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(""), 4000);
+    return () => clearTimeout(id);
+  }, [toast]);
+  if (!toast) return null;
+  return (
+    <div
+      onClick={() => setToast("")}
+      style={{
+        position: "fixed",
+        left: 16,
+        right: 16,
+        bottom: 20,
+        zIndex: 9999,
+        background: colors.text,
+        color: colors.surface,
+        padding: "12px 16px",
+        borderRadius: 12,
+        fontSize: 14,
+        textAlign: "center",
+        cursor: "pointer",
+        boxShadow: "0 4px 20px rgba(0,0,0,0.25)",
+      }}
+    >
+      {toast}
+    </div>
+  );
+}
+
+/** [FIX-4] Global ErrorBoundary — oq-ekran o'rniga tiklanadigan xato UI. */
+class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+  state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            minHeight: "100vh",
+            gap: 12,
+            padding: 24,
+            textAlign: "center",
+            fontFamily: "system-ui, sans-serif",
+            color: colors.text,
+          }}
+        >
+          <p style={{ fontSize: 15, margin: 0 }}>⚠️ Xatolik yuz berdi</p>
+          <button style={primary} onClick={() => location.reload()}>
+            Qayta yuklash
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
+  return (
+    <ErrorBoundary>
+      <GlobalErrorToast />
+      <AppInner />
+    </ErrorBoundary>
+  );
+}
+
+function AppInner() {
   const [lang, setLangState] = useState<Lang>("uz");
   const [user, setUser] = useState<UserDto | null>(null);
   const [phase, setPhase] = useState<Phase>("loading");
