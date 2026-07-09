@@ -6,6 +6,7 @@ import { fmt } from "../theme";
 import { t, bcp47 } from "../i18n";
 import type { Lang } from "../i18n";
 import { getUserStats, getLeaderboard, getDailyChallenge } from "../api";
+import { getTelegram } from "../telegram";
 import type { ProfileStats, TestListItem, LiveTestListItem, UserLeaderboardRow, DailyChallenge } from "../types";
 
 /**
@@ -73,6 +74,9 @@ export function Home(props: HomeProps) {
   // ── profile hero ma'lumotlari (REAL yoki halol "—") ──
   const name = user?.fullName || "Malaka Pro";
   const initials = initialsOf(user?.fullName);
+  const [photoBroken, setPhotoBroken] = useState(false);
+  const photoUrl = getTelegram()?.initDataUnsafe?.user?.photo_url;
+  const showPhoto = Boolean(photoUrl) && !photoBroken;
   const role =
     user?.role === "admin"
       ? t(lang, "role_admin")
@@ -87,7 +91,13 @@ export function Home(props: HomeProps) {
   // ── hero: BITTA joy — real kunlik vazifa (avval bu yerda soxta "daraja"
   // formulasi asosidagi halqa/LV nishonchasi bor edi, olib tashlandi; va
   // pastda ALOHIDA, ikkinchi "bugungi vazifa" kartasi bor edi — birlashtirildi) ──
-  const firstTest = tests[0];
+  // Bug tuzatish: avval doim tests[0] (eng yangi test) taklif qilinardi —
+  // agar u premium bo'lsa va foydalanuvchi kira olmasa, "Boshlash" bosilganda
+  // backend 403 qaytarar, tugma "ishlamayotgandek" ko'rinardi. Endi FAQAT
+  // haqiqatan kira oladigan (bepul/demo yoki premium huquqi bor) testni
+  // taklif qilamiz — backend'ning xuddi shu paywall mantig'i bilan mos.
+  const canAccessPremium = user?.isPremium === true || user?.role === "admin" || user?.role === "superadmin";
+  const firstTest = tests.find((tst) => canAccessPremium || tst.tier === "free" || tst.isDemo);
   const dailyDone = daily?.done === true;
   const heroIsTest = !dailyDone && !!firstTest;
   const hero = dailyDone
@@ -186,9 +196,19 @@ export function Home(props: HomeProps) {
             color: "#fff",
             fontWeight: 800,
             fontSize: 19,
+            overflow: "hidden",
           }}
         >
-          {initials}
+          {showPhoto ? (
+            <img
+              src={photoUrl}
+              alt=""
+              onError={() => setPhotoBroken(true)}
+              style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            />
+          ) : (
+            initials
+          )}
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 12.5, color: "var(--muted)" }}>{t(lang, "h_greet")}</div>

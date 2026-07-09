@@ -967,12 +967,7 @@ function AppInner() {
         const a = await startAttempt(id, lang);
         setScreen({ name: "test", attempt: a });
       }}
-      onGoTests={async () => {
-        if (tests[0]) {
-          const a = await startAttempt(tests[0].id, lang);
-          setScreen({ name: "test", attempt: a });
-        }
-      }}
+      onGoTests={() => setScreen({ name: "tests" })}
       onGoSim={() => setScreen({ name: "sim-list" })}
       onGoCourses={() => setScreen({ name: "course-list" })}
       onGoMaterials={() => setScreen({ name: "material-list" })}
