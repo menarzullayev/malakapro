@@ -14,6 +14,10 @@ const REWARD_PER_REFERRAL = Number(process.env.REFERRAL_REWARD_DAYS ?? 3);
 // Taklif qilingan foydalanuvchining xush-kelibsiz mukofoti (№6 — ikkitomonlama halqa).
 const REFERRED_WELCOME_DAYS = Number(process.env.REFERRAL_WELCOME_DAYS ?? 1);
 
+// №16: modul bo'yicha kamida shuncha javob to'planmaguncha tahlil ko'rsatilmaydi
+// (2-3 javobdan "zaif mavzu" deyish statistik jihatdan insofsiz bo'lardi).
+const WEAK_TOPIC_MIN_ANSWERS = 5;
+
 const AVATAR_TTL = 21600; // 6 soat — profil surati kam o'zgaradi
 const AVATAR_NEG_TTL = 3600; // "surat yo'q" ham keshlanadi (Telegram API'ni urmaslik uchun)
 const AVATAR_MAX_BYTES = 1_000_000; // eng kichik PhotoSize ~5-30KB; himoya chegarasi
@@ -304,6 +308,58 @@ export class UserService {
   /** Ro'yxatdan o'tgan HAQIQIY foydalanuvchilar soni (onboarding ijtimoiy dalil uchun). */
   async userCount(): Promise<number> {
     return this.prisma.user.count();
+  }
+
+  /**
+   * №16: Zaif mavzular — foydalanuvchining REAL javob tarixidan (AnswerLog →
+   * Attempt → Test.moduleId → Module) modul kesimida aniqlik agregatsiyasi.
+   * moduleId=null testlar tahlildan chiqariladi; modul bo'yicha kamida
+   * WEAK_TOPIC_MIN_ANSWERS javob to'lmaguncha ready=false (halol holat).
+   */
+  async weakTopics(userId: string, lang: string) {
+    const logs = await this.prisma.answerLog.findMany({
+      where: { attempt: { userId } },
+      select: {
+        isCorrect: true,
+        attempt: { select: { test: { select: { moduleId: true } } } },
+      },
+    });
+    const agg = new Map<string, { total: number; correct: number }>();
+    for (const l of logs) {
+      const mid = l.attempt.test?.moduleId;
+      if (!mid) continue;
+      const a = agg.get(mid) ?? { total: 0, correct: 0 };
+      a.total += 1;
+      if (l.isCorrect) a.correct += 1;
+      agg.set(mid, a);
+    }
+    const eligible = [...agg.entries()].filter(([, a]) => a.total >= WEAK_TOPIC_MIN_ANSWERS);
+    if (eligible.length === 0) {
+      return { ready: false, minAnswers: WEAK_TOPIC_MIN_ANSWERS, topics: [] };
+    }
+    const modules = await this.prisma.module.findMany({
+      where: { id: { in: eligible.map(([id]) => id) } },
+      include: { translations: true },
+    });
+    const nameById = new Map(
+      modules.map((m) => [
+        m.id,
+        m.translations.find((x) => x.lang === lang)?.name ??
+          m.translations.find((x) => x.lang === "uz")?.name ??
+          m.translations[0]?.name ??
+          "",
+      ]),
+    );
+    const topics = eligible
+      .map(([moduleId, a]) => ({
+        moduleId,
+        name: nameById.get(moduleId) ?? "",
+        accuracy: Math.round((a.correct / a.total) * 100),
+        answered: a.total,
+      }))
+      .sort((x, y) => x.accuracy - y.accuracy)
+      .slice(0, 3);
+    return { ready: true, minAnswers: WEAK_TOPIC_MIN_ANSWERS, topics };
   }
 
   /** Foydalanuvchi O'ZI kiritgan attestatsiya sanasi (countdown uchun) — null bo'lishi mumkin. */

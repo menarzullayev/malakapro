@@ -14,6 +14,7 @@ import {
   getReferral,
   getExamDate,
   setExamDate,
+  getWeakTopics,
 } from "../api";
 import { getTelegram, haptic, checkHomeScreenStatus, addToHomeScreen, shareViaTelegram } from "../telegram";
 import { UserAvatar } from "../UserAvatar";
@@ -29,6 +30,7 @@ import type {
   CourseListItem,
   SimulatorListItem,
   MaterialModuleListItem,
+  WeakTopics,
 } from "../types";
 
 /**
@@ -101,6 +103,7 @@ export function Home(props: HomeProps) {
   const [lastAttempt, setLastAttempt] = useState<AttemptHistoryItem | null>(null);
   const [refCount, setRefCount] = useState<number | null>(null);
   const [refLink, setRefLink] = useState<string | null>(null);
+  const [weak, setWeak] = useState<WeakTopics | null>(null);
   const [examDate, setExamDateState] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshTick, setRefreshTick] = useState(0);
@@ -109,7 +112,7 @@ export function Home(props: HomeProps) {
     let alive = true;
     void (async () => {
       try {
-        const [st, wk, all, dc, atts, ref, exam] = await Promise.all([
+        const [st, wk, all, dc, atts, ref, exam, wt] = await Promise.all([
           getUserStats(),
           getLeaderboard("week"),
           getLeaderboard("all"),
@@ -117,6 +120,7 @@ export function Home(props: HomeProps) {
           getMyAttempts(),
           getReferral(),
           getExamDate(),
+          getWeakTopics(lang),
         ]);
         if (!alive) return;
         setStats(st);
@@ -127,6 +131,7 @@ export function Home(props: HomeProps) {
         setRefCount(ref.count);
         setRefLink(ref.link);
         setExamDateState(exam.date);
+        setWeak(wt);
       } catch {
         /* real ma'lumot yuklanmadi — halol bo'sh-holat qoladi */
       } finally {
@@ -1053,6 +1058,85 @@ export function Home(props: HomeProps) {
             <div style={{ fontSize: 10.5, color: "var(--brand)", fontWeight: 700 }}>{t(lang, "review_answers")} →</div>
           </div>
         </button>
+      )}
+
+      {/* ── №16: zaif mavzular (real AnswerLog→Module agregatsiyasi; yetarli javob yo'q — halol yashirin) ── */}
+      {weak?.ready === true && weak.topics.length > 0 && (
+        <div
+          style={{
+            marginTop: 16,
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
+            borderRadius: 16,
+            padding: "13px 14px",
+            boxShadow: "var(--shadow)",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 10 }}>
+            <Icon name="target" color="var(--live)" size={16} />
+            <span style={{ flex: 1, fontSize: 13.5, fontWeight: 800 }}>{t(lang, "wt_title")}</span>
+          </div>
+          {weak.topics.map((w) => (
+            <div key={w.moduleId} style={{ marginBottom: 9 }}>
+              <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
+                <span style={{ fontSize: 12.5, fontWeight: 650, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                  {w.name}
+                </span>
+                <span style={{ flex: "none", fontSize: 12.5, fontWeight: 800, color: w.accuracy < 60 ? "var(--live)" : "var(--gold)" }}>
+                  {w.accuracy}%
+                </span>
+              </div>
+              <div style={{ height: 5, borderRadius: 999, background: "var(--surface-2)", marginTop: 4, overflow: "hidden" }}>
+                <div
+                  style={{
+                    height: "100%",
+                    width: `${w.accuracy}%`,
+                    background: w.accuracy < 60 ? "var(--live)" : "var(--gold)",
+                    borderRadius: 999,
+                  }}
+                />
+              </div>
+            </div>
+          ))}
+          <button
+            onClick={() => {
+              haptic("light");
+              props.onGoTests();
+            }}
+            style={{
+              width: "100%",
+              marginTop: 4,
+              border: "none",
+              borderRadius: 11,
+              background: "color-mix(in srgb, var(--live) 10%, transparent)",
+              color: "var(--live)",
+              fontWeight: 750,
+              fontSize: 12.5,
+              padding: 9,
+              cursor: "pointer",
+            }}
+          >
+            {t(lang, "wt_practice")} →
+          </button>
+        </div>
+      )}
+      {weak?.ready === false && (stats?.testsCompleted ?? 0) > 0 && (
+        <div
+          style={{
+            marginTop: 16,
+            display: "flex",
+            alignItems: "center",
+            gap: 9,
+            border: "1px dashed var(--border-2)",
+            borderRadius: 13,
+            padding: "10px 13px",
+            color: "var(--muted)",
+            fontSize: 12,
+          }}
+        >
+          <Icon name="target" color="var(--faint)" size={15} />
+          {t(lang, "wt_locked", { n: weak.minAnswers })}
+        </div>
       )}
 
       {/* ── upcoming live (faqat REAL jonli test bo'lsa) ── */}

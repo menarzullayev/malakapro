@@ -471,6 +471,19 @@ export interface CertificateItem {
   qrDataUrl: string | null; // real skanerlanadigan QR (data:image/png;base64)
 }
 
+// №16: GET /user/weak-topics — modul kesimida zaif mavzular (real AnswerLog agregatsiyasi)
+export interface WeakTopic {
+  moduleId: string;
+  name: string;
+  accuracy: number;
+  answered: number;
+}
+export interface WeakTopics {
+  ready: boolean;
+  minAnswers: number;
+  topics: WeakTopic[];
+}
+
 export interface ReferralInfo {
   code: string;
   link: string;

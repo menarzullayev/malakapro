@@ -63,6 +63,7 @@ import type {
   TestListItem,
   TierInfo,
   UserLeaderboard,
+  WeakTopics,
 } from "./types";
 
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) || "/api/v1";
@@ -370,6 +371,9 @@ export function getDailyChallenge(): Promise<DailyChallenge> {
 }
 export function getUserCount(): Promise<{ count: number }> {
   return req<{ count: number }>("/user/count");
+}
+export function getWeakTopics(lang: string): Promise<WeakTopics> {
+  return req<WeakTopics>(`/user/weak-topics?lang=${lang}`);
 }
 export function getExamDate(): Promise<{ date: string | null }> {
   return req<{ date: string | null }>("/user/exam-date");
