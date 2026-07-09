@@ -45,8 +45,11 @@ export class AuthService {
     const isSuper = roots.includes(telegramId);
     const fullName =
       [tg["first_name"], tg["last_name"]].filter(Boolean).join(" ") || "User";
-    const lc = tg["language_code"];
-    const language: Lang = lc === "ru" || lc === "en" ? lc : "uz";
+    // Yangi foydalanuvchi HAR DOIM o'zbek tili bilan boshlanadi — Telegram
+    // `language_code`'iga tayanmaymiz (auditoriya o'zbek, lekin ko'p hollarda
+    // Telegram mijoz tili inglizcha bo'ladi). Til faqat foydalanuvchining O'ZI
+    // "Tilni tanlang" ekranida yoki Profildan ochiq tanlashi bilan o'zgaradi.
+    const language: Lang = "uz";
 
     const user = await this.prisma.user.upsert({
       where: { telegramId },
