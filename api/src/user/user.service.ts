@@ -221,6 +221,11 @@ export class UserService {
     return { completedToday, target, done: completedToday >= target };
   }
 
+  /** Ro'yxatdan o'tgan HAQIQIY foydalanuvchilar soni (onboarding ijtimoiy dalil uchun). */
+  async userCount(): Promise<number> {
+    return this.prisma.user.count();
+  }
+
   /** Profil statistikasi — yakunlangan test soni, o'rtacha, eng yaxshi foiz + real streak. */
   async stats(userId: string) {
     const attempts = await this.prisma.attempt.findMany({

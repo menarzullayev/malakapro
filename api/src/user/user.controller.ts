@@ -22,6 +22,11 @@ export class UserController {
     return this.users.dailyChallenge(req.user.sub);
   }
 
+  @Get("user/count")
+  async userCount() {
+    return { count: await this.users.userCount() };
+  }
+
   /**
    * Referral qayd etish — bot `/start ref_<id>` deep-link'дан kelgan `code` (startParam).
    * Eslatma: bot start-param'ni webapp'ga `startapp`/`start` orqali uzatadi;

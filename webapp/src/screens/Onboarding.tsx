@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { UserDto } from "@malakapro/shared";
 import { t, type Lang } from "../i18n";
 import { haptic, getSafeAreaInsets, getTelegram } from "../telegram";
-import { startAttempt, submitAnswer } from "../api";
+import { startAttempt, submitAnswer, getUserCount } from "../api";
 import type { TestListItem, Question } from "../types";
 
 /**
@@ -52,6 +52,35 @@ function prefersReducedMotion(): boolean {
   } catch {
     return false;
   }
+}
+
+/** 3 ta welcome-slayd ikonkasi bilan bir xil — hero-badge sikli va chip ikonkalari uchun. */
+function heroIcon(kind: 0 | 1 | 2, color: string, size: number) {
+  const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: color, strokeWidth: "1.7", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  if (kind === 0)
+    return (
+      <svg {...common}>
+        <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+        <rect x="9" y="3" width="6" height="4" rx="1" />
+        <path d="m9 14 2 2 4-4" />
+      </svg>
+    );
+  if (kind === 1)
+    return (
+      <svg {...common}>
+        <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z" />
+      </svg>
+    );
+  return (
+    <svg {...common}>
+      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+      <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+      <path d="M4 22h16" />
+      <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+      <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+      <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+    </svg>
+  );
 }
 
 /** Yagona progress-nuqtalar — auth/lang/welcome barchasida bir xil umumiy hisobda (5 qadam). */
@@ -112,6 +141,26 @@ export default function Onboarding({
   const [insets] = useState(() => getSafeAreaInsets());
   const [reduceMotion] = useState(prefersReducedMotion);
   const firstName = firstNameOf(user?.fullName);
+
+  // Haqiqiy Telegram profil surati (mavjud bo'lsa) — auth-hero badge uchun. Bo'lmasa
+  // pastdagi heroIconIdx orqali 3 ta ikonka aylanadi (soxta emas — shunchaki dekorativ).
+  const [photoBroken, setPhotoBroken] = useState(false);
+  const photoUrl = getTelegram()?.initDataUnsafe?.user?.photo_url;
+  const showPhoto = Boolean(photoUrl) && !photoBroken;
+  const [heroIconIdx, setHeroIconIdx] = useState(0);
+  useEffect(() => {
+    if (showPhoto || reduceMotion) return;
+    const iv = setInterval(() => setHeroIconIdx((i) => ((i + 1) % 3) as 0 | 1 | 2), 2200);
+    return () => clearInterval(iv);
+  }, [showPhoto, reduceMotion]);
+
+  // Real ro'yxatdan o'tgan foydalanuvchilar soni — ijtimoiy dalil (soxta emas, kichik bo'lsa ham halol).
+  const [userCount, setUserCount] = useState<number | null>(null);
+  useEffect(() => {
+    getUserCount()
+      .then((r) => setUserCount(r.count))
+      .catch(() => setUserCount(null));
+  }, []);
 
   // Real namunaviy savol (Faza: "birinchi slaydni interaktiv qilish") — soxta ballsiz,
   // mavjud xavfsiz startAttempt/submitAnswer orqali (is_correct submitdan oldin oshkor emas).
@@ -282,32 +331,72 @@ export default function Onboarding({
                 display: "grid",
                 placeItems: "center",
                 boxShadow: "0 18px 44px rgba(0,0,0,.3)",
+                overflow: "hidden",
                 animation: reduceMotion ? undefined : "mpPop .55s ease both",
               }}
             >
-              <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#2AABEE" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M22 10 12 5 2 10l10 5 10-5Z" />
-                <path d="M6 12v5c0 1 2.5 3 6 3s6-2 6-3v-5" />
-                <path d="M22 10v5" />
-              </svg>
+              {showPhoto ? (
+                <img
+                  src={photoUrl}
+                  alt=""
+                  onError={() => setPhotoBroken(true)}
+                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                />
+              ) : (
+                <div key={heroIconIdx} style={{ animation: reduceMotion ? undefined : "mpPop .4s ease both" }}>
+                  {heroIcon(heroIconIdx as 0 | 1 | 2, ["var(--brand)", "var(--live)", "var(--cert)"][heroIconIdx], 52)}
+                </div>
+              )}
             </div>
-            <div style={{ fontSize: 31, fontWeight: 850, color: "#fff", marginTop: 24, letterSpacing: "-.6px" }}>
+            <div
+              style={{
+                fontSize: 31,
+                fontWeight: 850,
+                color: "#fff",
+                marginTop: 24,
+                letterSpacing: "-.6px",
+                animation: reduceMotion ? undefined : "mpRise .4s ease .12s both",
+              }}
+            >
               Malaka Pro
             </div>
-            <div style={{ fontSize: "clamp(13px, 3.6vw, 15px)", color: "rgba(255,255,255,.92)", marginTop: 9, lineHeight: 1.55, maxWidth: 290 }}>
+            <div
+              style={{
+                fontSize: "clamp(13px, 3.6vw, 15px)",
+                color: "rgba(255,255,255,.92)",
+                marginTop: 9,
+                lineHeight: 1.55,
+                maxWidth: 290,
+                animation: reduceMotion ? undefined : "mpRise .4s ease .2s both",
+              }}
+            >
               {t(lang, "ob_tagline")}
             </div>
-            <div style={{ display: "flex", gap: 8, marginTop: 24, flexWrap: "wrap", justifyContent: "center" }}>
-              {[
-                tests.length > 0 ? t(lang, "ob_chip_tests").replace("{n}", String(tests.length)) : null,
-                t(lang, "nav_live"),
-                t(lang, "ob_chip_cert"),
-              ]
-                .filter((c): c is string => Boolean(c))
+            <div
+              style={{
+                display: "flex",
+                gap: 8,
+                marginTop: 24,
+                flexWrap: "wrap",
+                justifyContent: "center",
+                animation: reduceMotion ? undefined : "mpRise .4s ease .28s both",
+              }}
+            >
+              {(
+                [
+                  tests.length > 0 ? { icon: 0 as const, text: t(lang, "ob_chip_tests").replace("{n}", String(tests.length)) } : null,
+                  { icon: 1 as const, text: t(lang, "nav_live") },
+                  { icon: 2 as const, text: t(lang, "ob_chip_cert") },
+                ] as const
+              )
+                .filter((c): c is { icon: 0 | 1 | 2; text: string } => Boolean(c))
                 .map((c) => (
                   <span
-                    key={c}
+                    key={c.text}
                     style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
                       fontSize: 11.5,
                       fontWeight: 700,
                       color: "#fff",
@@ -319,7 +408,8 @@ export default function Onboarding({
                       borderRadius: 999,
                     }}
                   >
-                    {c}
+                    {heroIcon(c.icon, "rgba(255,255,255,.85)", 13)}
+                    {c.text}
                   </span>
                 ))}
             </div>
@@ -398,6 +488,11 @@ export default function Onboarding({
               </svg>
               <span style={{ fontSize: 11.5, color: "var(--muted)" }}>{t(lang, "ob_secure")}</span>
             </div>
+            {userCount != null && userCount > 0 && (
+              <div style={{ textAlign: "center", fontSize: 11.5, fontWeight: 700, color: "var(--brand)", marginTop: 10 }}>
+                {t(lang, "ob_social_proof").replace("{n}", String(userCount))}
+              </div>
+            )}
             <div style={{ fontSize: 10.5, color: "var(--faint)", textAlign: "center", marginTop: 11, lineHeight: 1.5 }}>
               {t(lang, "ob_terms")}
             </div>

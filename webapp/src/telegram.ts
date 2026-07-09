@@ -4,6 +4,7 @@ export interface TgUser {
   last_name?: string;
   username?: string;
   language_code?: string;
+  photo_url?: string;
 }
 
 // [FIX-5] Native navigatsiya: BackButton / MainButton / HapticFeedback

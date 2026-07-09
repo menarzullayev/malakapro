@@ -323,6 +323,9 @@ export function getUserStats(): Promise<ProfileStats> {
 export function getDailyChallenge(): Promise<DailyChallenge> {
   return req<DailyChallenge>("/user/daily-challenge");
 }
+export function getUserCount(): Promise<{ count: number }> {
+  return req<{ count: number }>("/user/count");
+}
 /** Joriy foydalanuvchining aniq o'rni — top-N kesishidan mustaqil (server hisoblaydi). */
 export function getMyRank(period: "week" | "all"): Promise<{ rank: number | null }> {
   return req(`/user/rank?period=${period}`);
