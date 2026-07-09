@@ -1,13 +1,18 @@
 import { useState } from "react";
 import type { UserDto } from "@malakapro/shared";
 import { t, type Lang } from "../i18n";
-import { softColor } from "../theme";
+import { haptic, getSafeAreaInsets } from "../telegram";
 
 /**
  * Onboarding — .dc.html `isOnboarding`/`vals_onboarding` 1:1 (3 qadam: auth→lang→welcome×3).
  * Real ilova Telegram initData bilan avtomat autentifikatsiya qiladi, shuning uchun
  * bu ekran faqat BIRINCHI ochilishda ko'rsatiladi (App.tsx `mp_onboarded` localStorage
  * bayrog'i bilan gated); "continue" tugmasi haqiqiy auth'ни bloklamaydi.
+ *
+ * MUHIM: App.tsx bu ekranni FAQAT `phase==="ready"` bo'lgach render qiladi — ya'ni
+ * login()+getProfile() bu ekran ko'rinishidan OLDIN allaqachon muvaffaqiyatli tugagan.
+ * Shu sabab "Davom etish" tugmasi ORQASIDA HECH QANDAY haqiqiy kutish yo'q — faqat
+ * qisqa tasdiq-animatsiya (soxta "yuklanmoqda" spinner emas, honest micro-transition).
  */
 
 const LANG_DATA: { code: Lang; flag: string; native: string; sub: string }[] = [
@@ -16,16 +21,53 @@ const LANG_DATA: { code: Lang; flag: string; native: string; sub: string }[] = [
   { code: "en", flag: "🇬🇧", native: "English", sub: "English" },
 ];
 
+// accent — dekorativ elementlar (ikonka/nuqta) uchun CSS token; ctaBg — tugma foni,
+// oq matn bilan WCAG AA (≥4.5:1) kontrastini ta'minlaydigan qorong'ilashtirilgan variant.
 const SLIDES = [
-  { accent: "#2AABEE", tKey: "ob_w1t", dKey: "ob_w1d" },
-  { accent: "#ef4444", tKey: "ob_w2t", dKey: "ob_w2d" },
-  { accent: "#f59e0b", tKey: "ob_w3t", dKey: "ob_w3d" },
+  { accent: "var(--brand)", ctaBg: "var(--brand-cta)", tKey: "ob_w1t", dKey: "ob_w1d" },
+  { accent: "var(--live)", ctaBg: "var(--live-cta)", tKey: "ob_w2t", dKey: "ob_w2d" },
+  { accent: "var(--cert)", ctaBg: "var(--cert-cta)", tKey: "ob_w3t", dKey: "ob_w3d" },
 ] as const;
+
+const TOTAL_STEPS = 5; // auth + lang + 3 welcome slayd — yagona progress hisobi
 
 function initialsOf(name?: string): string {
   const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "🙂";
   return (parts[0][0] + (parts[1]?.[0] ?? "")).toUpperCase();
+}
+
+function firstNameOf(name?: string): string | null {
+  const first = (name ?? "").trim().split(/\s+/).filter(Boolean)[0];
+  return first || null;
+}
+
+/** Yagona progress-nuqtalar — auth/lang/welcome barchasida bir xil umumiy hisobda (5 qadam). */
+function ProgressDots({
+  index,
+  active,
+  inactive,
+}: {
+  index: number;
+  active: string;
+  inactive: string;
+}) {
+  return (
+    <div style={{ display: "flex", gap: 6, justifyContent: "center", alignItems: "center" }}>
+      {Array.from({ length: TOTAL_STEPS }, (_, n) => (
+        <span
+          key={n}
+          style={{
+            width: n === index ? 20 : 6,
+            height: 6,
+            borderRadius: 999,
+            background: n === index ? active : inactive,
+            transition: "all .3s ease",
+          }}
+        />
+      ))}
+    </div>
+  );
 }
 
 const fullScreen: React.CSSProperties = {
@@ -52,15 +94,17 @@ export default function Onboarding({
 }) {
   const [step, setStep] = useState<"auth" | "lang" | "welcome">("auth");
   const [slide, setSlide] = useState(0);
-  const [authing, setAuthing] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [insets] = useState(() => getSafeAreaInsets());
+  const firstName = firstNameOf(user?.fullName);
 
+  // Auth HAQIQATDA allaqachon tugagan (yuqoridagi izohga qarang) — shu sabab bu yerda
+  // kutish YO'Q, faqat qisqa tasdiq-animatsiya + haptik, keyin darhol keyingi bosqich.
   function doAuth() {
-    if (authing) return;
-    setAuthing(true);
-    setTimeout(() => {
-      setAuthing(false);
-      setStep("lang");
-    }, 1100);
+    if (confirming) return;
+    setConfirming(true);
+    haptic("light");
+    setTimeout(() => setStep("lang"), 240);
   }
   function topBack() {
     if (step === "welcome") {
@@ -84,7 +128,7 @@ export default function Onboarding({
             flex: 1,
             display: "flex",
             flexDirection: "column",
-            background: "linear-gradient(165deg,#2AABEE 0%,#2091d4 48%,#1a6ea8 100%)",
+            background: "linear-gradient(165deg, var(--onb-hero-1) 0%, var(--onb-hero-2) 55%, var(--onb-hero-3) 100%)",
             position: "relative",
             overflow: "hidden",
             animation: "mpRise .4s ease both",
@@ -93,6 +137,9 @@ export default function Onboarding({
           <Circle top={-70} right={-50} size={220} a={0.12} />
           <Circle top={110} left={-80} size={190} a={0.06} />
           <Circle bottom={200} right={-30} size={130} a={0.05} />
+          <div style={{ position: "absolute", top: 14 + insets.top, left: 0, right: 0, zIndex: 2 }}>
+            <ProgressDots index={0} active="#fff" inactive="rgba(255,255,255,.35)" />
+          </div>
           <div
             style={{
               flex: 1,
@@ -101,7 +148,7 @@ export default function Onboarding({
               alignItems: "center",
               justifyContent: "center",
               textAlign: "center",
-              padding: "48px 30px 24px",
+              padding: `${48 + insets.top}px 30px 24px`,
               position: "relative",
               zIndex: 1,
             }}
@@ -131,7 +178,7 @@ export default function Onboarding({
               {t(lang, "ob_tagline")}
             </div>
             <div style={{ display: "flex", gap: 8, marginTop: 24, flexWrap: "wrap", justifyContent: "center" }}>
-              {["500+ test", "10 kurs", t(lang, "cert_pdf") === "PDF" ? "Sertifikat" : t(lang, "nav_certificates")].map((c) => (
+              {[t(lang, "ob_chip_tests"), t(lang, "nav_live"), t(lang, "ob_chip_cert")].map((c) => (
                 <span
                   key={c}
                   style={{ fontSize: 11.5, fontWeight: 700, color: "#fff", background: "rgba(255,255,255,.17)", padding: "6px 14px", borderRadius: 999 }}
@@ -145,7 +192,7 @@ export default function Onboarding({
             style={{
               background: "var(--surface)",
               borderRadius: "28px 28px 0 0",
-              padding: "22px 22px calc(20px + env(safe-area-inset-bottom))",
+              padding: `22px 22px calc(20px + env(safe-area-inset-bottom) + ${insets.bottom}px)`,
               boxShadow: "0 -10px 34px rgba(0,0,0,.16)",
               position: "relative",
               zIndex: 1,
@@ -158,7 +205,7 @@ export default function Onboarding({
                   height: 46,
                   flex: "none",
                   borderRadius: "50%",
-                  background: "linear-gradient(135deg,#2AABEE,#6366f1)",
+                  background: "linear-gradient(135deg, var(--onb-hero-1), var(--onb-hero-2))",
                   display: "grid",
                   placeItems: "center",
                   color: "#fff",
@@ -179,7 +226,7 @@ export default function Onboarding({
                   {t(lang, "ob_signed_as")}
                 </div>
               </div>
-              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#22c55e" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="var(--green)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M20 6 9 17l-5-5" />
               </svg>
             </div>
@@ -190,7 +237,7 @@ export default function Onboarding({
                 marginTop: 15,
                 border: "none",
                 borderRadius: 15,
-                background: "var(--brand)",
+                background: "var(--brand-cta)",
                 color: "#fff",
                 fontWeight: 800,
                 fontSize: 16,
@@ -201,21 +248,12 @@ export default function Onboarding({
                 alignItems: "center",
                 justifyContent: "center",
                 gap: 9,
+                transform: confirming ? "scale(.98)" : "scale(1)",
+                opacity: confirming ? 0.85 : 1,
+                transition: "transform .15s ease, opacity .15s ease",
               }}
             >
-              {authing && (
-                <span
-                  style={{
-                    width: 18,
-                    height: 18,
-                    border: "2.5px solid rgba(255,255,255,.4)",
-                    borderTopColor: "#fff",
-                    borderRadius: "50%",
-                    animation: "spin .7s linear infinite",
-                  }}
-                />
-              )}
-              {authing ? t(lang, "ob_auth_ing") : t(lang, "ob_continue")}
+              {t(lang, "ob_continue")}
             </button>
             <div style={{ display: "flex", alignItems: "center", gap: 6, justifyContent: "center", marginTop: 13 }}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--faint)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -237,13 +275,18 @@ export default function Onboarding({
   if (step === "lang") {
     return (
       <div style={fullScreen}>
-        <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "14px 22px calc(20px + env(safe-area-inset-bottom))", animation: "mpRise .35s ease both" }}>
+        <div
+          style={{
+            flex: 1,
+            display: "flex",
+            flexDirection: "column",
+            padding: `${14 + insets.top}px 22px calc(20px + env(safe-area-inset-bottom) + ${insets.bottom}px)`,
+            animation: "mpRise .35s ease both",
+          }}
+        >
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingTop: 10 }}>
             <BackBtn onClick={topBack} />
-            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <span style={{ width: 20, height: 6, borderRadius: 999, background: "var(--brand)" }} />
-              <span style={{ width: 6, height: 6, borderRadius: 999, background: "var(--surface-2)" }} />
-            </div>
+            <ProgressDots index={1} active="var(--brand)" inactive="var(--surface-2)" />
             <div style={{ width: 38 }} />
           </div>
           <div style={{ marginTop: 28 }}>
@@ -257,12 +300,14 @@ export default function Onboarding({
             <div style={{ fontSize: 26, fontWeight: 850, letterSpacing: "-.4px" }}>{t(lang, "ob_lang_title")}</div>
             <div style={{ fontSize: 13.5, color: "var(--muted)", marginTop: 7, lineHeight: 1.5 }}>{t(lang, "ob_lang_sub")}</div>
           </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 11, marginTop: 26 }}>
+          <div role="radiogroup" aria-label={t(lang, "ob_lang_title")} style={{ display: "flex", flexDirection: "column", gap: 11, marginTop: 26 }}>
             {LANG_DATA.map((l) => {
               const sel = lang === l.code;
               return (
                 <button
                   key={l.code}
+                  role="radio"
+                  aria-checked={sel}
                   onClick={() => onChangeLang(l.code)}
                   style={{
                     display: "flex",
@@ -271,7 +316,7 @@ export default function Onboarding({
                     width: "100%",
                     textAlign: "left",
                     border: `2px solid ${sel ? "var(--brand)" : "var(--border)"}`,
-                    background: sel ? softColor("#2AABEE", 0.09) : "var(--surface)",
+                    background: sel ? "color-mix(in srgb, var(--brand) 9%, transparent)" : "var(--surface)",
                     borderRadius: 16,
                     padding: 14,
                     cursor: "pointer",
@@ -307,7 +352,7 @@ export default function Onboarding({
               setSlide(0);
               setStep("welcome");
             }}
-            style={{ width: "100%", border: "none", borderRadius: 15, background: "var(--brand)", color: "#fff", fontWeight: 800, fontSize: 16, padding: 16, cursor: "pointer", boxShadow: "0 10px 24px rgba(42,171,238,.36)" }}
+            style={{ width: "100%", border: "none", borderRadius: 15, background: "var(--brand-cta)", color: "#fff", fontWeight: 800, fontSize: 16, padding: 16, cursor: "pointer", boxShadow: "0 10px 24px rgba(42,171,238,.36)" }}
           >
             {t(lang, "ob_continue")}  →
           </button>
@@ -338,7 +383,14 @@ export default function Onboarding({
   ];
   return (
     <div style={fullScreen}>
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "14px 22px calc(20px + env(safe-area-inset-bottom))" }}>
+      <div
+        style={{
+          flex: 1,
+          display: "flex",
+          flexDirection: "column",
+          padding: `${14 + insets.top}px 22px calc(20px + env(safe-area-inset-bottom) + ${insets.bottom}px)`,
+        }}
+      >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingTop: 10 }}>
           <BackBtn onClick={topBack} />
           <button onClick={onDone} style={{ border: "none", background: "none", color: "var(--muted)", fontSize: 13.5, fontWeight: 700, cursor: "pointer", padding: "8px 6px" }}>
@@ -346,23 +398,35 @@ export default function Onboarding({
           </button>
         </div>
         <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "10px 6px" }}>
-          <div style={{ width: 134, height: 134, borderRadius: 42, background: softColor(cur.accent, 0.14), display: "grid", placeItems: "center", animation: "mpPop .5s ease both" }}>
+          <div
+            style={{
+              width: 134,
+              height: 134,
+              borderRadius: 42,
+              background: `color-mix(in srgb, ${cur.accent} 14%, transparent)`,
+              display: "grid",
+              placeItems: "center",
+              animation: "mpPop .5s ease both",
+            }}
+          >
             {icons[slide]}
           </div>
-          <div style={{ fontSize: 24, fontWeight: 850, marginTop: 30, letterSpacing: "-.3px" }}>{t(lang, cur.tKey)}</div>
+          {slide === 0 && firstName && (
+            <div style={{ fontSize: 14, fontWeight: 750, color: cur.accent, marginTop: 22 }}>
+              {t(lang, "ob_hello").replace("{name}", firstName)}
+            </div>
+          )}
+          <div style={{ fontSize: 24, fontWeight: 850, marginTop: slide === 0 && firstName ? 6 : 30, letterSpacing: "-.3px" }}>
+            {t(lang, cur.tKey)}
+          </div>
           <div style={{ fontSize: 14.5, color: "var(--muted)", marginTop: 13, lineHeight: 1.62, maxWidth: 300 }}>{t(lang, cur.dKey)}</div>
         </div>
-        <div style={{ display: "flex", gap: 7, justifyContent: "center", marginBottom: 22 }}>
-          {SLIDES.map((_, n) => (
-            <span
-              key={n}
-              style={{ width: n === slide ? 22 : 7, height: 7, borderRadius: 999, background: n === slide ? cur.accent : "var(--surface-2)", transition: "all .3s ease" }}
-            />
-          ))}
+        <div style={{ marginBottom: 22 }}>
+          <ProgressDots index={2 + slide} active={cur.accent} inactive="var(--surface-2)" />
         </div>
         <button
           onClick={slideNext}
-          style={{ width: "100%", border: "none", borderRadius: 15, background: cur.accent, color: "#fff", fontWeight: 800, fontSize: 16, padding: 16, cursor: "pointer", boxShadow: "0 10px 24px rgba(0,0,0,.16)" }}
+          style={{ width: "100%", border: "none", borderRadius: 15, background: cur.ctaBg, color: "#fff", fontWeight: 800, fontSize: 16, padding: 16, cursor: "pointer", boxShadow: "0 10px 24px rgba(0,0,0,.16)" }}
         >
           {slide < 2 ? t(lang, "ob_next") : t(lang, "ob_start")}
         </button>

@@ -94,6 +94,21 @@ export function setFullscreen(on: boolean): void {
   }
 }
 
+/**
+ * Fullscreen'да Telegram o'z UI'si (yopish tugmasi va h.k.) uchun band qiladigan
+ * qo'shimcha bo'sh joy — OS darajasidagi `env(safe-area-inset-*)`dan FARQLI,
+ * shuning uchun ikkalasi ham qo'llanishi kerak. Qo'llab-quvvatlanmasa — 0.
+ */
+export function getSafeAreaInsets(): { top: number; bottom: number } {
+  const tg = getTelegram();
+  const a = tg?.safeAreaInset;
+  const b = tg?.contentSafeAreaInset;
+  return {
+    top: (a?.top ?? 0) + (b?.top ?? 0),
+    bottom: (a?.bottom ?? 0) + (b?.bottom ?? 0),
+  };
+}
+
 /** Haptik javob — qurilma qo'llab-quvvatlamasa jimgina o'tadi. */
 export function haptic(type: "success" | "error" | "warning" | "light" | "medium" | "heavy"): void {
   const h = getTelegram()?.HapticFeedback;
