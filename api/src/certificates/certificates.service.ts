@@ -177,6 +177,23 @@ export class CertificatesService {
     };
   }
 
+  /**
+   * PUBLIC — sertifikat QR'ini PNG sifatida beradi (Story'ga ulashish uchun
+   * shareToStory HTTPS media URL talab qiladi). QR faqat public verify
+   * sahifasiga ishora qiladi — sir yo'q. Yo'q/yaroqsiz kod → null (404).
+   */
+  async qrPng(code: string): Promise<Buffer | null> {
+    if (!isValidCodeFormat(code)) return null;
+    const cert = await this.prisma.certificate.findFirst({ where: { code, isDeleted: false } });
+    if (!cert) return null;
+    const base = process.env.PUBLIC_URL || process.env.WEBAPP_URL || "";
+    try {
+      return await qrToBuffer(verifyUrl(code, base), { margin: 2, width: 512 });
+    } catch {
+      return null;
+    }
+  }
+
   /** Real skanerlanadigan QR (verify URL'ini kodlaydi) — data:image/png;base64 URL sifatida. */
   private async qrDataUrl(code: string): Promise<string | null> {
     try {

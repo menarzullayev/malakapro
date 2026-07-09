@@ -23,9 +23,13 @@
 - [x] №5 Attestatsiya sanasi: User.examDate (m9 migratsiya) + GET/PATCH /user/exam-date + Home countdown/kiritish kartasi
 - [x] №8 Global qidiruv v1: tests/courses/materials/simulators sarlavha filtri; test→to'g'ridan start (premium→Premium ekrani), kurs/material→detail
 
-### A3: viral
-- [ ] №6 Referral Home kartasi + ikkitomonlama mukofot (backend)
-- [ ] №7 Story share (server PNG + shareToStory/shareMessage)
+### A3: viral — ✅ BAJARILDI
+- [x] №6 Referral Home kartasi ("Taklif qilish" → t.me/share) + ikkitomonlama mukofot
+      (referrer 3 kun, taklif qilingan 1 kun — grantPremiumDays helper; REFERRAL_WELCOME_DAYS env).
+      referral_reward_hint matni real mantiqqa moslandi (avval "har 2 taklif→1 kun" deb noto'g'ri edi)
+- [x] №7 Ulashish: CertificateView'да "Ulashish" (t.me/share, verify havola) + "Story'ga"
+      (shareToStory, media = yangi PUBLIC GET /certificates/:code/qr.png — real 512px QR PNG,
+      widget_link verify sahifaga). Boy PNG-karta generatsiyasi keyingi sayqal sifatida qoldi
 
 ## FAZA B — Strategik (№14-21, 23)
 - [ ] №14 Bot re-engagement (cron + streak/live/vazifa xabarlari, opt-out, deep-link)

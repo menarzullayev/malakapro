@@ -15,7 +15,7 @@ import {
   getExamDate,
   setExamDate,
 } from "../api";
-import { getTelegram, haptic, checkHomeScreenStatus, addToHomeScreen } from "../telegram";
+import { getTelegram, haptic, checkHomeScreenStatus, addToHomeScreen, shareViaTelegram } from "../telegram";
 import { UserAvatar } from "../UserAvatar";
 import { fmtCountdown } from "./LiveList";
 import type {
@@ -100,6 +100,7 @@ export function Home(props: HomeProps) {
   const [daily, setDaily] = useState<DailyChallenge | null>(null);
   const [lastAttempt, setLastAttempt] = useState<AttemptHistoryItem | null>(null);
   const [refCount, setRefCount] = useState<number | null>(null);
+  const [refLink, setRefLink] = useState<string | null>(null);
   const [examDate, setExamDateState] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshTick, setRefreshTick] = useState(0);
@@ -124,6 +125,7 @@ export function Home(props: HomeProps) {
         setDaily(dc);
         setLastAttempt(atts.find((a) => a.status === "completed" && a.finishedAt) ?? null);
         setRefCount(ref.count);
+        setRefLink(ref.link);
         setExamDateState(exam.date);
       } catch {
         /* real ma'lumot yuklanmadi — halol bo'sh-holat qoladi */
@@ -1244,6 +1246,42 @@ export function Home(props: HomeProps) {
             style={{ flex: "none", border: "none", background: "none", color: "var(--faint)", fontSize: 16, cursor: "pointer", padding: 4 }}
           >
             ✕
+          </button>
+        </div>
+      )}
+
+      {/* ── №6: referral kartasi — faqat REAL claim qilingan taklif soni, soxta ijtimoiy isbot yo'q ── */}
+      {refLink && (
+        <div
+          style={{
+            marginTop: 14,
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
+            borderRadius: 16,
+            padding: "12px 14px",
+            display: "flex",
+            alignItems: "center",
+            gap: 11,
+            boxShadow: "var(--shadow)",
+          }}
+        >
+          <div style={{ width: 42, height: 42, flex: "none", borderRadius: 13, background: "color-mix(in srgb, var(--brand) 12%, transparent)", display: "grid", placeItems: "center" }}>
+            <Icon name="users" color="var(--brand)" size={21} />
+          </div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 13.5, fontWeight: 800 }}>{t(lang, "h_ref_title")}</div>
+            <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 2 }}>
+              {(refCount ?? 0) > 0 ? `${refCount} ${t(lang, "referral_invited")}` : t(lang, "referral_reward_hint")}
+            </div>
+          </div>
+          <button
+            onClick={() => {
+              haptic("light");
+              shareViaTelegram(refLink, t(lang, "ref_invite_msg"));
+            }}
+            style={{ flex: "none", border: "none", background: "var(--brand)", color: "#fff", borderRadius: 999, padding: "8px 15px", fontSize: 12.5, fontWeight: 750, cursor: "pointer" }}
+          >
+            {t(lang, "h_invite_cta")}
           </button>
         </div>
       )}

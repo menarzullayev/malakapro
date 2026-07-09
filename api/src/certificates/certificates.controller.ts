@@ -51,4 +51,24 @@ export class CertificatesController {
   verify(@Param("code") code: string) {
     return this.certs.verify(code);
   }
+
+  /**
+   * PUBLIC — sertifikat QR'i PNG sifatida (№7: Story ulashish uchun media URL).
+   * QR faqat public verify sahifasiga ishora qiladi — sir oshkor bo'lmaydi.
+   */
+  @Get(":code/qr.png")
+  async qrPng(
+    @Param("code") code: string,
+    @Res({ passthrough: false }) res: PdfResponseLike & { statusCode: number },
+  ) {
+    const png = await this.certs.qrPng(code);
+    if (!png) {
+      res.statusCode = 404;
+      res.end();
+      return;
+    }
+    res.setHeader("Content-Type", "image/png");
+    res.setHeader("Cache-Control", "public, max-age=86400");
+    res.end(png);
+  }
 }

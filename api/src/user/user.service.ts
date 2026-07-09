@@ -11,6 +11,8 @@ import { profileStats, rankUsers, referralReward } from "./ranking";
 /** Referral deep-link start-param prefiksi (bot `/start ref_<userId>`). */
 const REF_PREFIX = "ref_";
 const REWARD_PER_REFERRAL = Number(process.env.REFERRAL_REWARD_DAYS ?? 3);
+// Taklif qilingan foydalanuvchining xush-kelibsiz mukofoti (№6 — ikkitomonlama halqa).
+const REFERRED_WELCOME_DAYS = Number(process.env.REFERRAL_WELCOME_DAYS ?? 1);
 
 const AVATAR_TTL = 21600; // 6 soat — profil surati kam o'zgaradi
 const AVATAR_NEG_TTL = 3600; // "surat yo'q" ham keshlanadi (Telegram API'ni urmaslik uchun)
@@ -147,36 +149,38 @@ export class UserService {
       data: { referrerId, referredId, reward: REWARD_PER_REFERRAL },
     });
 
-    // Referrerga premium-kun beramiz (mavjud faol obunani uzaytiramiz / yangi).
+    // Ikkitomonlama mukofot (№6): referrer to'liq mukofot, taklif qilingan
+    // esa xush-kelibsiz premium-kun(lar) oladi — TON mini-app standartidagi
+    // ikkitomonlama halqa (bir tomonlama halqa viral bo'lmaydi).
+    await this.grantPremiumDays(referrerId, REWARD_PER_REFERRAL);
+    await this.grantPremiumDays(referredId, REFERRED_WELCOME_DAYS);
+
+    return {
+      claimed: true,
+      referrerId,
+      rewardDays: REWARD_PER_REFERRAL,
+      welcomeDays: REFERRED_WELCOME_DAYS,
+    };
+  }
+
+  /** Foydalanuvchiga N premium-kun beradi (faol obunani uzaytiradi yoki yangi ochadi). */
+  private async grantPremiumDays(userId: string, days: number): Promise<void> {
+    if (days <= 0) return;
     const now = Date.now();
     const active = await this.prisma.subscription.findFirst({
-      where: { userId: referrerId, status: "active", expiresAt: { gt: new Date() } },
+      where: { userId, status: "active", expiresAt: { gt: new Date() } },
       orderBy: { expiresAt: "desc" },
     });
     const currentExpiry = active?.expiresAt ? active.expiresAt.getTime() : null;
-    const expiresAt = new Date(extendByDays(currentExpiry, REWARD_PER_REFERRAL, now));
+    const expiresAt = new Date(extendByDays(currentExpiry, days, now));
     if (active) {
-      await this.prisma.subscription.update({
-        where: { id: active.id },
-        data: { expiresAt },
-      });
+      await this.prisma.subscription.update({ where: { id: active.id }, data: { expiresAt } });
     } else {
       await this.prisma.subscription.create({
-        data: {
-          userId: referrerId,
-          tier: "standart",
-          startedAt: new Date(now),
-          expiresAt,
-          status: "active",
-        },
+        data: { userId, tier: "standart", startedAt: new Date(now), expiresAt, status: "active" },
       });
     }
-    await this.prisma.user.update({
-      where: { id: referrerId },
-      data: { isPremium: true },
-    });
-
-    return { claimed: true, referrerId, rewardDays: REWARD_PER_REFERRAL };
+    await this.prisma.user.update({ where: { id: userId }, data: { isPremium: true } });
   }
 
   /**

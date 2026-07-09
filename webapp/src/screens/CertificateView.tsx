@@ -2,6 +2,7 @@ import { Icon } from "../icons";
 import { t } from "../i18n";
 import type { Lang } from "../i18n";
 import { apiUrl } from "../api";
+import { haptic, shareViaTelegram, shareToStory, supportsShareToStory } from "../telegram";
 import type { CertificateItem } from "../types";
 
 /**
@@ -33,6 +34,11 @@ export function CertificateView({
   onVerify: (code: string) => void;
 }) {
   const holder = cert.holder?.trim() || cert.title;
+  // №7: public verify havolasi (backend verifyUrl bilan bir xil qurilish) va
+  // Story uchun HTTPS media — server REAL QR PNG'i (sir yo'q, faqat public sahifa).
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const verifyLink = `${origin}/certificates/${encodeURIComponent(cert.code)}/verify`;
+  const qrPngUrl = `${origin}${apiUrl(`/api/v1/certificates/${encodeURIComponent(cert.code)}/qr.png`)}`;
   const corner = (pos: "tl" | "tr" | "bl" | "br") => {
     const base = { position: "absolute" as const, width: 20, height: 20 };
     const c = "#c8962a";
@@ -231,6 +237,52 @@ export function CertificateView({
           ⤓ {t(lang, "download_pdf")}
         </div>
       )}
+
+      {/* №7: ULASHISH — chat/kanalga (t.me/share) va Story'ga (real QR PNG media) */}
+      <div style={{ display: "flex", gap: 9, marginTop: 9 }}>
+        <button
+          onClick={() => {
+            haptic("light");
+            shareViaTelegram(verifyLink, t(lang, "share_cert_msg"));
+          }}
+          style={{
+            flex: 1,
+            border: "1px solid var(--border)",
+            borderRadius: 14,
+            background: "var(--surface)",
+            color: "var(--text)",
+            fontWeight: 700,
+            fontSize: 14,
+            padding: 13,
+            cursor: "pointer",
+            fontFamily: "inherit",
+          }}
+        >
+          ↗ {t(lang, "share_word")}
+        </button>
+        {supportsShareToStory() && (
+          <button
+            onClick={() => {
+              haptic("light");
+              shareToStory(qrPngUrl, `${t(lang, "share_cert_msg")} ${verifyLink}`, { url: verifyLink });
+            }}
+            style={{
+              flex: 1,
+              border: "1px solid var(--border)",
+              borderRadius: 14,
+              background: "var(--surface)",
+              color: "var(--text)",
+              fontWeight: 700,
+              fontSize: 14,
+              padding: 13,
+              cursor: "pointer",
+              fontFamily: "inherit",
+            }}
+          >
+            ◉ {t(lang, "share_story")}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

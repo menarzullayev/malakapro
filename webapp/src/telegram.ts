@@ -64,6 +64,9 @@ export interface TgWebApp {
   // [Bot API 8.0] Bosh ekranga yorliq qo'shish
   checkHomeScreenStatus?: (cb: (status: string) => void) => void;
   addToHomeScreen?: () => void;
+  // Ulashish
+  openTelegramLink?: (url: string) => void;
+  shareToStory?: (mediaUrl: string, params?: { text?: string; widget_link?: { url: string; name?: string } }) => void;
 }
 
 export function getTelegram(): TgWebApp | undefined {
@@ -143,6 +146,43 @@ export function checkHomeScreenStatus(cb: (s: HomeScreenStatus) => void): void {
 export function addToHomeScreen(): void {
   try {
     getTelegram()?.addToHomeScreen?.();
+  } catch {
+    /* qo'llab-quvvatlanmadi — e'tibor bermaymiz */
+  }
+}
+
+/** t.me havolasini Telegram ichida ochadi (share/url dialogi va h.k.); tashqarida — oddiy oyna. */
+export function openTelegramLink(url: string): void {
+  const tg = getTelegram();
+  try {
+    if (typeof tg?.openTelegramLink === "function") tg.openTelegramLink(url);
+    else window.open(url, "_blank");
+  } catch {
+    /* ochilmadi — e'tibor bermaymiz */
+  }
+}
+
+/** Matn+havolani Telegram share dialogi orqali ulashish. */
+export function shareViaTelegram(link: string, text: string): void {
+  openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`);
+}
+
+/** shareToStory qo'llab-quvvatlanadimi (Bot API 7.8+). */
+export function supportsShareToStory(): boolean {
+  const tg = getTelegram();
+  return !!(
+    tg &&
+    typeof tg.shareToStory === "function" &&
+    typeof tg.isVersionAtLeast === "function" &&
+    tg.isVersionAtLeast("7.8")
+  );
+}
+
+/** Rasmni (HTTPS media URL) Story'ga joylash taklifi — qo'llab-quvvatlanmasa jimgina o'tadi. */
+export function shareToStory(mediaUrl: string, text?: string, widgetLink?: { url: string; name?: string }): void {
+  if (!supportsShareToStory()) return;
+  try {
+    getTelegram()?.shareToStory?.(mediaUrl, { text, widget_link: widgetLink });
   } catch {
     /* qo'llab-quvvatlanmadi — e'tibor bermaymiz */
   }
