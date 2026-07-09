@@ -65,6 +65,7 @@ export const messages: Translations = {
   ob_try_sample: "Try it — a real question",
   ob_sample_correct: "Correct! Many more questions like this await you on the platform.",
   ob_sample_wrong: "Not quite — every question on the platform comes with an explanation.",
+  ob_sample_no_stakes: "Just a trial — doesn't affect your result",
   ob_w1t: "Tests & simulators",
   ob_w1d: "Prepare with 500+ attestation tests and real-situation simulators.",
   ob_w2t: "Live & Duel",

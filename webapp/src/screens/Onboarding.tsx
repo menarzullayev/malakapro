@@ -175,7 +175,12 @@ export default function Onboarding({
 
   // Real namunaviy savol (Faza: "birinchi slaydni interaktiv qilish") — soxta ballsiz,
   // mavjud xavfsiz startAttempt/submitAnswer orqali (is_correct submitdan oldin oshkor emas).
-  const sampleTest = tests.find((tst) => (tst.tier === "free" || tst.isDemo) && tst.questionCount > 0) ?? null;
+  // Tasodifiy test — bir marta, komponent umri davomida barqaror (har renderда o'zgarmaydi),
+  // shu bilan har foydalanuvchi/sessiya bir xil tor mavzuga qaramaydi.
+  const [sampleTest] = useState<TestListItem | null>(() => {
+    const eligible = tests.filter((tst) => (tst.tier === "free" || tst.isDemo) && tst.questionCount > 0);
+    return eligible.length > 0 ? eligible[Math.floor(Math.random() * eligible.length)] : null;
+  });
   const [sampleQ, setSampleQ] = useState<Question | null>(null);
   const [sampleAttemptId, setSampleAttemptId] = useState<string | null>(null);
   const [sampleLoading, setSampleLoading] = useState(false);
@@ -190,9 +195,10 @@ export default function Onboarding({
     startAttempt(sampleTest.id, lang)
       .then((start) => {
         if (cancelled) return;
-        if (start.questions[0]) {
+        const q = start.questions[Math.floor(Math.random() * start.questions.length)];
+        if (q) {
           setSampleAttemptId(start.attemptId);
-          setSampleQ(start.questions[0]);
+          setSampleQ(q);
         } else {
           setSampleFailed(true);
         }
@@ -700,7 +706,15 @@ export default function Onboarding({
         >
           {showSample ? (
             <>
-              <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 18 }}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 12,
+                  marginBottom: 16,
+                  animation: reduceMotion ? undefined : "mpRise .4s ease both",
+                }}
+              >
                 <div
                   style={{
                     width: 60,
@@ -723,13 +737,39 @@ export default function Onboarding({
                   <div style={{ fontSize: 19, fontWeight: 850 }}>{t(lang, cur.tKey)}</div>
                 </div>
               </div>
-              <div style={{ fontSize: 12, fontWeight: 750, color: "var(--muted)", marginBottom: 8, textTransform: "uppercase", letterSpacing: 0.4 }}>
-                {t(lang, "ob_try_sample")}
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  marginBottom: 10,
+                  animation: reduceMotion ? undefined : "mpRise .4s ease .08s both",
+                }}
+              >
+                <div
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "5px 11px 5px 8px",
+                    borderRadius: 999,
+                    background: `color-mix(in srgb, ${cur.accent} 16%, transparent)`,
+                    border: `1px solid color-mix(in srgb, ${cur.accent} 32%, transparent)`,
+                  }}
+                >
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill={cur.accent}>
+                    <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2Z" />
+                  </svg>
+                  <span style={{ fontSize: 11.5, fontWeight: 800, color: cur.accent, textTransform: "uppercase", letterSpacing: 0.3 }}>
+                    {t(lang, "ob_try_sample")}
+                  </span>
+                </div>
+                <span style={{ fontSize: 11, color: "var(--faint)" }}>{t(lang, "ob_sample_no_stakes")}</span>
               </div>
               {sampleLoading && !sampleQ && (
                 <div
                   style={{
-                    height: 140,
+                    height: 168,
                     borderRadius: 16,
                     background: "linear-gradient(90deg, var(--surface-2) 25%, var(--surface) 37%, var(--surface-2) 63%)",
                     backgroundSize: "400% 100%",
@@ -738,8 +778,17 @@ export default function Onboarding({
                 />
               )}
               {sampleQ && (
-                <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 16, padding: 16, boxShadow: "var(--shadow)" }}>
-                  <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 12, lineHeight: 1.42 }}>{sampleQ.content}</div>
+                <div
+                  style={{
+                    background: "var(--surface)",
+                    border: "1px solid var(--border)",
+                    borderRadius: 16,
+                    padding: 16,
+                    boxShadow: "var(--shadow)",
+                    animation: reduceMotion ? undefined : "mpRise .4s ease .14s both",
+                  }}
+                >
+                  <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 12, lineHeight: 1.42, color: "var(--text)" }}>{sampleQ.content}</div>
                   {sampleQ.options.map((o) => {
                     const picked = samplePicked === o.id;
                     let bg = "var(--surface-2)";
@@ -773,11 +822,13 @@ export default function Onboarding({
                           background: bg,
                           border: `1.5px solid ${bd}`,
                           color: cl,
+                          fontFamily: "inherit",
                           borderRadius: 12,
                           padding: 11,
                           marginBottom: 7,
                           fontSize: 13.5,
                           cursor: samplePicked ? "default" : "pointer",
+                          transition: "background .18s ease, border-color .18s ease, color .18s ease",
                         }}
                       >
                         <span>{o.text}</span>
@@ -786,7 +837,15 @@ export default function Onboarding({
                     );
                   })}
                   {samplePicked && sampleCorrect != null && (
-                    <div style={{ marginTop: 8, fontSize: 12.5, fontWeight: 700, color: sampleCorrect ? "var(--green-d)" : "var(--live)" }}>
+                    <div
+                      style={{
+                        marginTop: 8,
+                        fontSize: 12.5,
+                        fontWeight: 700,
+                        color: sampleCorrect ? "var(--green-d)" : "var(--live)",
+                        animation: reduceMotion ? undefined : "mpRise .3s ease both",
+                      }}
+                    >
                       {sampleCorrect ? t(lang, "ob_sample_correct") : t(lang, "ob_sample_wrong")}
                     </div>
                   )}

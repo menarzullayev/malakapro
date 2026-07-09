@@ -71,6 +71,7 @@ export const messages = {
   ob_try_sample: "Sinab ko'ring — haqiqiy savol",
   ob_sample_correct: "To'g'ri! Platformada yana ko'plab shunday savollar kutmoqda.",
   ob_sample_wrong: "Unchalik emas — platformada har bir savolga tushuntirish beriladi.",
+  ob_sample_no_stakes: "Sinov — natijaga ta'sir qilmaydi",
   ob_w1t: "Testlar va simulyatorlar",
   ob_w1d: "500+ attestatsiya testi va real vaziyat simulyatorlari bilan tayyorlaning.",
   ob_w2t: "Live va Duel",
