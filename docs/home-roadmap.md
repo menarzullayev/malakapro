@@ -16,12 +16,12 @@
 - [x] №10 addToHomeScreen (3-sessiyadan, faqat status="missed", bir martalik) + haptic: BottomNav/hero/grid/kartalar
 - [x] Bonus bug: Chrome header til-pill'lari qattiq ["uz","ru","en"] edi — endi LANGS registridan (kk ko'rinadi)
 
-### A2: personalizatsiya + kichik backend
-- [ ] №1 Kontekstli "Davom etish" kartasi + vaqtga mos salomlashish
-- [ ] №2 "Boshlash 2/5" onboarding checklist
-- [ ] №4 Streak "xavf ostida" + milestone (7/30/100)
-- [ ] №5 Attestatsiya sanasi (User maydoni) + countdown
-- [ ] №8 Global qidiruv v1 (client-side, sarlavha bo'ylab)
+### A2: personalizatsiya + kichik backend — ✅ BAJARILDI
+- [x] №1 Davom etish kartasi (CourseListItem.percentage backend'да allaqachon bor edi) + vaqtga mos salomlashish
+- [x] №2 "Boshlang'ich qadamlar" checklist (test/sim/dars/sertifikat/referral — har biri real serverdan; dismiss localStorage)
+- [x] №4 Streak: xavf rejimi (seriya>0 && daily!done && soat>=18 — qizil pulse plitka + banner) + 7/30/100 bir martalik milestone
+- [x] №5 Attestatsiya sanasi: User.examDate (m9 migratsiya) + GET/PATCH /user/exam-date + Home countdown/kiritish kartasi
+- [x] №8 Global qidiruv v1: tests/courses/materials/simulators sarlavha filtri; test→to'g'ridan start (premium→Premium ekrani), kurs/material→detail
 
 ### A3: viral
 - [ ] №6 Referral Home kartasi + ikkitomonlama mukofot (backend)

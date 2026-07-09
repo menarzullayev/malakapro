@@ -302,6 +302,27 @@ export class UserService {
     return this.prisma.user.count();
   }
 
+  /** Foydalanuvchi O'ZI kiritgan attestatsiya sanasi (countdown uchun) — null bo'lishi mumkin. */
+  async examDate(userId: string): Promise<{ date: string | null }> {
+    const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { examDate: true } });
+    return { date: u?.examDate ? u.examDate.toISOString() : null };
+  }
+
+  /** Attestatsiya sanasini saqlaydi/tozalaydi. Faqat foydalanuvchining o'z tanlovi. */
+  async setExamDate(userId: string, date: string | null): Promise<{ date: string | null }> {
+    let parsed: Date | null = null;
+    if (date !== null) {
+      parsed = new Date(date);
+      if (Number.isNaN(parsed.getTime())) throw new BadRequestException("Sana formati noto'g'ri");
+    }
+    const u = await this.prisma.user.update({
+      where: { id: userId },
+      data: { examDate: parsed },
+      select: { examDate: true },
+    });
+    return { date: u.examDate ? u.examDate.toISOString() : null };
+  }
+
   /** Profil statistikasi — yakunlangan test soni, o'rtacha, eng yaxshi foiz + real streak. */
   async stats(userId: string) {
     const attempts = await this.prisma.attempt.findMany({

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query, Req, Res, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Param, Patch, Post, Query, Req, Res, UseGuards } from "@nestjs/common";
 import { JwtGuard } from "../auth/jwt.guard";
 import { UserService } from "./user.service";
 
@@ -50,6 +50,16 @@ export class UserController {
   @Get("user/count")
   async userCount() {
     return { count: await this.users.userCount() };
+  }
+
+  @Get("user/exam-date")
+  examDate(@Req() req: { user: { sub: string } }) {
+    return this.users.examDate(req.user.sub);
+  }
+
+  @Patch("user/exam-date")
+  setExamDate(@Req() req: { user: { sub: string } }, @Body() body: { date?: string | null }) {
+    return this.users.setExamDate(req.user.sub, body?.date ?? null);
   }
 
   /**

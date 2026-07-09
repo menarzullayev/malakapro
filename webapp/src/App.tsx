@@ -977,11 +977,23 @@ function AppInner() {
       user={user}
       tests={tests}
       liveTests={liveTests}
+      courses={courses}
+      simulators={simulators}
+      materials={materials}
       onStartTest={async (id) => {
         const a = await startAttempt(id, lang);
         setScreen({ name: "test", attempt: a });
       }}
       onOpenReview={(r) => setScreen({ name: "attempt", result: r, from: "home" })}
+      onOpenCourse={async (id) => {
+        const c = await getCourse(id, lang);
+        setScreen({ name: "course-detail", course: c });
+      }}
+      onOpenMaterial={async (id) => {
+        const m = await getMaterialModule(id, lang);
+        setScreen({ name: "material-detail", module: m });
+      }}
+      onGoProfile={() => setScreen({ name: "profile" })}
       onGoTests={() => setScreen({ name: "tests" })}
       onGoSim={() => setScreen({ name: "sim-list" })}
       onGoCourses={() => setScreen({ name: "course-list" })}

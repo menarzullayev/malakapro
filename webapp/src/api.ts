@@ -371,6 +371,16 @@ export function getDailyChallenge(): Promise<DailyChallenge> {
 export function getUserCount(): Promise<{ count: number }> {
   return req<{ count: number }>("/user/count");
 }
+export function getExamDate(): Promise<{ date: string | null }> {
+  return req<{ date: string | null }>("/user/exam-date");
+}
+export function setExamDate(date: string | null): Promise<{ date: string | null }> {
+  return req<{ date: string | null }>("/user/exam-date", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ date }),
+  });
+}
 /** Joriy foydalanuvchining aniq o'rni — top-N kesishidan mustaqil (server hisoblaydi). */
 export function getMyRank(period: "week" | "all"): Promise<{ rank: number | null }> {
   return req(`/user/rank?period=${period}`);

@@ -1,11 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, TouchEvent as ReactTouchEvent } from "react";
 import type { UserDto } from "@malakapro/shared";
 import { Icon } from "../icons";
 import { fmt } from "../theme";
 import { t, bcp47 } from "../i18n";
 import type { Lang } from "../i18n";
-import { getUserStats, getLeaderboard, getDailyChallenge, getMyAttempts, getLiveLeaderboard } from "../api";
+import {
+  getUserStats,
+  getLeaderboard,
+  getDailyChallenge,
+  getMyAttempts,
+  getLiveLeaderboard,
+  getReferral,
+  getExamDate,
+  setExamDate,
+} from "../api";
 import { getTelegram, haptic, checkHomeScreenStatus, addToHomeScreen } from "../telegram";
 import { UserAvatar } from "../UserAvatar";
 import { fmtCountdown } from "./LiveList";
@@ -17,6 +26,9 @@ import type {
   DailyChallenge,
   AttemptHistoryItem,
   FinishResult,
+  CourseListItem,
+  SimulatorListItem,
+  MaterialModuleListItem,
 } from "../types";
 
 /**
@@ -62,8 +74,13 @@ export interface HomeProps {
   user: UserDto | null;
   tests: TestListItem[];
   liveTests: LiveTestListItem[];
+  courses: CourseListItem[];
+  simulators: SimulatorListItem[];
+  materials: MaterialModuleListItem[];
   onStartTest: (id: string) => void;
   onOpenReview: (r: FinishResult) => void;
+  onOpenCourse: (id: string) => void;
+  onOpenMaterial: (id: string) => void;
   onGoTests: () => void;
   onGoSim: () => void;
   onGoCourses: () => void;
@@ -72,15 +89,18 @@ export interface HomeProps {
   onGoDuel: () => void;
   onGoReyting: () => void;
   onGoPremium: () => void;
+  onGoProfile: () => void;
 }
 
 export function Home(props: HomeProps) {
-  const { lang, user, tests, liveTests } = props;
+  const { lang, user, tests, liveTests, courses, simulators, materials } = props;
   const [stats, setStats] = useState<ProfileStats | null>(null);
   const [weekly, setWeekly] = useState<UserLeaderboardRow[]>([]);
   const [me, setMe] = useState<UserLeaderboardRow | null>(null);
   const [daily, setDaily] = useState<DailyChallenge | null>(null);
   const [lastAttempt, setLastAttempt] = useState<AttemptHistoryItem | null>(null);
+  const [refCount, setRefCount] = useState<number | null>(null);
+  const [examDate, setExamDateState] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshTick, setRefreshTick] = useState(0);
 
@@ -88,12 +108,14 @@ export function Home(props: HomeProps) {
     let alive = true;
     void (async () => {
       try {
-        const [st, wk, all, dc, atts] = await Promise.all([
+        const [st, wk, all, dc, atts, ref, exam] = await Promise.all([
           getUserStats(),
           getLeaderboard("week"),
           getLeaderboard("all"),
           getDailyChallenge(),
           getMyAttempts(),
+          getReferral(),
+          getExamDate(),
         ]);
         if (!alive) return;
         setStats(st);
@@ -101,6 +123,8 @@ export function Home(props: HomeProps) {
         setMe(all.leaderboard.find((r) => r.userId === user?.id) ?? null);
         setDaily(dc);
         setLastAttempt(atts.find((a) => a.status === "completed" && a.finishedAt) ?? null);
+        setRefCount(ref.count);
+        setExamDateState(exam.date);
       } catch {
         /* real ma'lumot yuklanmadi — halol bo'sh-holat qoladi */
       } finally {
@@ -196,6 +220,118 @@ export function Home(props: HomeProps) {
     const iv = setInterval(() => setNowTs(Date.now()), 1000);
     return () => clearInterval(iv);
   }, [upcomingStart]);
+
+  // ── №1: vaqtga mos salomlashish + chala kurs (REAL progress, backend'дан kelgan) ──
+  const hour = new Date().getHours();
+  const greetKey = hour < 12 ? "h_greet_morning" : hour < 18 ? "h_greet_day" : "h_greet_evening";
+  const continueCourse = courses.find((c) => c.completedCount > 0 && c.percentage < 100) ?? null;
+
+  // ── №2: boshlang'ich qadamlar checklist'i — har qadam REAL server holatidan ──
+  const [clDismissed, setClDismissed] = useState(() => {
+    try {
+      return localStorage.getItem("mp_cl_done") === "1";
+    } catch {
+      return true;
+    }
+  });
+  const clSteps =
+    stats === null
+      ? []
+      : [
+          { key: "test", label: t(lang, "h_cta_first_test"), done: stats.testsCompleted > 0, go: props.onGoTests },
+          { key: "sim", label: t(lang, "cl_sim"), done: stats.simulatorsCompleted > 0, go: props.onGoSim },
+          { key: "lesson", label: t(lang, "cl_lesson"), done: stats.lessonsCompleted > 0, go: props.onGoCourses },
+          { key: "cert", label: t(lang, "get_cert"), done: stats.certificates > 0, go: props.onGoTests },
+          { key: "ref", label: t(lang, "cl_ref"), done: (refCount ?? 0) > 0, go: props.onGoProfile },
+        ];
+  const clDone = clSteps.filter((s) => s.done).length;
+  const showChecklist = !clDismissed && clSteps.length > 0 && clDone < clSteps.length;
+  function dismissChecklist() {
+    try {
+      localStorage.setItem("mp_cl_done", "1");
+    } catch {
+      /* localStorage yo'q */
+    }
+    setClDismissed(true);
+  }
+
+  // ── №4: streak "xavf ostida" (real: seriya bor, bugungi vazifa bajarilmagan, kech) +
+  //        milestone (7/30/100) bir martalik nishonlash ──
+  const streakVal = stats?.streak ?? 0;
+  const streakAtRisk = streakVal > 0 && daily !== null && !daily.done && hour >= 18;
+  const MILESTONES = [7, 30, 100];
+  const [milestone, setMilestone] = useState<number | null>(null);
+  useEffect(() => {
+    if (!stats) return;
+    const hit = MILESTONES.find((m) => stats.streak === m);
+    if (!hit) return;
+    try {
+      const k = `mp_streak_ms_${hit}`;
+      if (localStorage.getItem(k) === "1") return;
+      localStorage.setItem(k, "1");
+      setMilestone(hit);
+      haptic("success");
+    } catch {
+      /* localStorage yo'q */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stats]);
+
+  // ── №5: attestatsiya sanasi — foydalanuvchi O'ZI kiritadi (countdown yoki taklif) ──
+  const [examEditing, setExamEditing] = useState(false);
+  const [examInput, setExamInput] = useState("");
+  const examDays = (() => {
+    if (!examDate) return null;
+    const d = new Date(examDate);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    d.setHours(0, 0, 0, 0);
+    return Math.round((d.getTime() - today.getTime()) / 86400000);
+  })();
+  async function saveExamDate() {
+    if (!examInput) return;
+    try {
+      const r = await setExamDate(new Date(`${examInput}T00:00:00`).toISOString());
+      setExamDateState(r.date);
+      setExamEditing(false);
+      haptic("success");
+    } catch {
+      /* xato toast markaziy req() orqali ko'rsatiladi */
+    }
+  }
+
+  // ── №8: global qidiruv v1 — mavjud ro'yxatlar bo'ylab sarlavha filtri (client-side) ──
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const searchResults =
+    q.length < 2
+      ? []
+      : [
+          ...tests
+            .filter((x) => x.title.toLowerCase().includes(q))
+            .map((x) => ({ type: "test" as const, id: x.id, title: x.title, icon: "tests", color: "#2AABEE" })),
+          ...courses
+            .filter((x) => x.title.toLowerCase().includes(q))
+            .map((x) => ({ type: "course" as const, id: x.id, title: x.title, icon: "courses", color: "#22c55e" })),
+          ...materials
+            .filter((x) => x.name.toLowerCase().includes(q))
+            .map((x) => ({ type: "material" as const, id: x.id, title: x.name, icon: "materials", color: "#14b8a6" })),
+          ...simulators
+            .filter((x) => x.name.toLowerCase().includes(q))
+            .map((x) => ({ type: "sim" as const, id: x.id, title: x.name, icon: "sim", color: "#8b5cf6" })),
+        ].slice(0, 8);
+  function openSearchResult(r: (typeof searchResults)[number]) {
+    haptic("light");
+    setQuery("");
+    if (r.type === "test") {
+      const item = tests.find((x) => x.id === r.id);
+      const accessible = canAccessPremium || item?.tier === "free" || item?.isDemo;
+      if (accessible) props.onStartTest(r.id);
+      else props.onGoPremium();
+    } else if (r.type === "course") props.onOpenCourse(r.id);
+    else if (r.type === "material") props.onOpenMaterial(r.id);
+    else props.onGoSim();
+  }
 
   // ── profile hero ma'lumotlari (REAL yoki halol "—") ──
   const name = user?.fullName || "Malaka Pro";
@@ -366,36 +502,182 @@ export function Home(props: HomeProps) {
           )}
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 12.5, color: "var(--muted)" }}>{t(lang, "h_greet")}</div>
+          <div style={{ fontSize: 12.5, color: "var(--muted)" }}>{t(lang, greetKey)}</div>
           <div style={{ fontSize: 18, fontWeight: 750, lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {name}
           </div>
           <div style={{ fontSize: 11.5, color: "var(--muted)" }}>{role}</div>
         </div>
-        <div
+        {/* №4: streak plitkasi — xavf rejimida qizil + pulse + bosilsa testlarga */}
+        <button
+          onClick={() => {
+            haptic("light");
+            props.onGoTests();
+          }}
           style={{
             flex: "none",
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
             gap: 1,
-            background: "linear-gradient(135deg,#fff4e0,#ffe6c2)",
-            border: "1px solid #ffd699",
+            background: streakAtRisk ? "linear-gradient(135deg,#fee2e2,#fecaca)" : "linear-gradient(135deg,#fff4e0,#ffe6c2)",
+            border: streakAtRisk ? "1px solid #fca5a5" : "1px solid #ffd699",
             borderRadius: 14,
             padding: "7px 11px",
+            cursor: "pointer",
+            animation: streakAtRisk ? "mpPulse 1.6s infinite" : undefined,
           }}
         >
           <div style={{ animation: "mpFlame 1.6s ease-in-out infinite", height: 20, display: "grid", placeItems: "center" }}>
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="#b45309" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke={streakAtRisk ? "#b91c1c" : "#b45309"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 3c3 4 5 6 5 9a5 5 0 0 1-10 0c0-1.6.6-3 1.6-4 .3 1.2 1 2 2 2.3C10.4 8 10.8 5.6 12 3z" />
             </svg>
           </div>
-          <div style={{ fontSize: 15, fontWeight: 800, color: "#b45309", lineHeight: 1 }}>{streak}</div>
-          <div style={{ fontSize: 9, fontWeight: 700, color: "#b45309", textTransform: "uppercase", letterSpacing: ".3px" }}>
+          <div style={{ fontSize: 15, fontWeight: 800, color: streakAtRisk ? "#b91c1c" : "#b45309", lineHeight: 1 }}>{streak}</div>
+          <div style={{ fontSize: 9, fontWeight: 700, color: streakAtRisk ? "#b91c1c" : "#b45309", textTransform: "uppercase", letterSpacing: ".3px" }}>
             {t(lang, "h_days")}
           </div>
-        </div>
+        </button>
       </div>
+
+      {/* №4: milestone nishonlash (bir martalik) */}
+      {milestone !== null && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            background: "linear-gradient(120deg,#f59e0b,#f97316)",
+            borderRadius: 14,
+            padding: "11px 14px",
+            marginBottom: 12,
+            boxShadow: "0 8px 20px rgba(245,158,11,.3)",
+            animation: "mpPop .5s ease both",
+          }}
+        >
+          <span style={{ fontSize: 20 }}>🏆</span>
+          <span style={{ flex: 1, fontSize: 13.5, fontWeight: 800, color: "#fff" }}>
+            {t(lang, "st_milestone", { n: milestone })}
+          </span>
+          <button
+            onClick={() => setMilestone(null)}
+            aria-label="Yopish"
+            style={{ border: "none", background: "none", color: "rgba(255,255,255,.85)", fontSize: 15, cursor: "pointer", padding: 2 }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* №4: xavf banneri — faqat real xavf holatida (seriya bor, bugun bajarilmagan, kech) */}
+      {streakAtRisk && (
+        <button
+          onClick={() => {
+            haptic("light");
+            props.onGoTests();
+          }}
+          style={{
+            width: "100%",
+            display: "flex",
+            alignItems: "center",
+            gap: 9,
+            background: "color-mix(in srgb, var(--live) 10%, transparent)",
+            border: "1px solid color-mix(in srgb, var(--live) 35%, transparent)",
+            color: "var(--live)",
+            borderRadius: 13,
+            padding: "9px 13px",
+            marginBottom: 12,
+            fontSize: 12.5,
+            fontWeight: 750,
+            cursor: "pointer",
+            textAlign: "left",
+          }}
+        >
+          <Icon name="flame" color="var(--live)" size={16} />
+          {t(lang, "st_risk")}
+        </button>
+      )}
+
+      {/* №5: attestatsiya countdown / sana kiritish taklifi */}
+      {!loading && (
+        <div style={{ marginBottom: 14 }}>
+          {examDate && examDays !== null && examDays >= 0 && !examEditing ? (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 11,
+                background: "var(--surface)",
+                border: "1px solid var(--border)",
+                borderRadius: 14,
+                padding: "11px 14px",
+                boxShadow: "var(--shadow)",
+              }}
+            >
+              <div style={{ width: 38, height: 38, flex: "none", borderRadius: 12, background: "color-mix(in srgb, var(--duel) 14%, transparent)", display: "grid", placeItems: "center" }}>
+                <Icon name="clock" color="var(--duel)" size={20} />
+              </div>
+              <div style={{ flex: 1, fontSize: 13.5, fontWeight: 800 }}>
+                {examDays === 0 ? t(lang, "ex_today") : t(lang, "ex_days_left", { n: examDays })}
+              </div>
+              <button
+                onClick={() => {
+                  setExamInput(examDate.slice(0, 10));
+                  setExamEditing(true);
+                }}
+                style={{ border: "none", background: "none", color: "var(--brand)", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+              >
+                {t(lang, "ex_change")}
+              </button>
+            </div>
+          ) : (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                background: "var(--surface)",
+                border: "1px dashed var(--border-2)",
+                borderRadius: 14,
+                padding: "10px 13px",
+              }}
+            >
+              <Icon name="clock" color="var(--muted)" size={18} />
+              <span style={{ flex: 1, fontSize: 12.5, color: "var(--muted)", fontWeight: 650 }}>{t(lang, "ex_set_title")}</span>
+              <input
+                type="date"
+                value={examInput}
+                onChange={(e) => setExamInput(e.target.value)}
+                style={{
+                  border: "1px solid var(--border)",
+                  borderRadius: 9,
+                  padding: "5px 7px",
+                  fontSize: 12,
+                  background: "var(--surface-2)",
+                  color: "var(--text)",
+                  fontFamily: "inherit",
+                }}
+              />
+              <button
+                onClick={() => void saveExamDate()}
+                disabled={!examInput}
+                style={{
+                  border: "none",
+                  background: examInput ? "var(--brand)" : "var(--surface-2)",
+                  color: examInput ? "#fff" : "var(--faint)",
+                  borderRadius: 9,
+                  padding: "6px 12px",
+                  fontSize: 12,
+                  fontWeight: 750,
+                  cursor: examInput ? "pointer" : "default",
+                }}
+              >
+                {t(lang, "admin_save")}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* ── stat strip (№11: yuklanish davomida skeleton) ── */}
       {loading ? (
@@ -505,6 +787,190 @@ export function Home(props: HomeProps) {
           </svg>
         </button>
       </div>
+      )}
+
+      {/* ── №1: chala kursni davom ettirish (REAL backend progress) ── */}
+      {continueCourse && (
+        <button
+          onClick={() => {
+            haptic("light");
+            props.onOpenCourse(continueCourse.id);
+          }}
+          style={{
+            marginTop: 14,
+            width: "100%",
+            textAlign: "left",
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
+            borderRadius: 16,
+            padding: 14,
+            display: "flex",
+            alignItems: "center",
+            gap: 12,
+            cursor: "pointer",
+            boxShadow: "var(--shadow)",
+          }}
+        >
+          <div style={{ width: 44, height: 44, flex: "none", borderRadius: 13, background: "color-mix(in srgb, var(--course) 14%, transparent)", display: "grid", placeItems: "center" }}>
+            <Icon name="courses" color="var(--course)" size={22} />
+          </div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 11, fontWeight: 750, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 0.3 }}>
+              {t(lang, "resume_lesson")}
+            </div>
+            <div style={{ fontSize: 13.5, fontWeight: 750, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", marginTop: 2 }}>
+              {continueCourse.title}
+            </div>
+            <div style={{ height: 5, borderRadius: 999, background: "var(--surface-2)", marginTop: 7, overflow: "hidden" }}>
+              <div style={{ height: "100%", width: `${continueCourse.percentage}%`, background: "var(--course)", borderRadius: 999 }} />
+            </div>
+          </div>
+          <span style={{ flex: "none", fontSize: 14, fontWeight: 850, color: "var(--course)" }}>{continueCourse.percentage}%</span>
+        </button>
+      )}
+
+      {/* ── №2: boshlang'ich qadamlar (har qadam REAL server holatidan; hammasi bajarilsa yo'qoladi) ── */}
+      {showChecklist && (
+        <div
+          style={{
+            marginTop: 14,
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
+            borderRadius: 16,
+            padding: "12px 14px",
+            boxShadow: "var(--shadow)",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 9 }}>
+            <span style={{ flex: 1, fontSize: 13.5, fontWeight: 800 }}>{t(lang, "cl_title")}</span>
+            <span style={{ fontSize: 12, fontWeight: 750, color: "var(--brand)" }}>
+              {clDone}/{clSteps.length}
+            </span>
+            <button
+              onClick={dismissChecklist}
+              aria-label="Yopish"
+              style={{ border: "none", background: "none", color: "var(--faint)", fontSize: 14, cursor: "pointer", padding: 2 }}
+            >
+              ✕
+            </button>
+          </div>
+          <div style={{ height: 5, borderRadius: 999, background: "var(--surface-2)", marginBottom: 10, overflow: "hidden" }}>
+            <div style={{ height: "100%", width: `${(clDone / clSteps.length) * 100}%`, background: "var(--brand)", borderRadius: 999, transition: "width .3s ease" }} />
+          </div>
+          {clSteps.map((s) => (
+            <button
+              key={s.key}
+              onClick={() => {
+                if (s.done) return;
+                haptic("light");
+                s.go();
+              }}
+              style={{
+                width: "100%",
+                display: "flex",
+                alignItems: "center",
+                gap: 9,
+                border: "none",
+                background: "none",
+                padding: "6px 0",
+                cursor: s.done ? "default" : "pointer",
+                textAlign: "left",
+              }}
+            >
+              <span
+                style={{
+                  width: 19,
+                  height: 19,
+                  flex: "none",
+                  borderRadius: "50%",
+                  border: s.done ? "none" : "2px solid var(--border-2)",
+                  background: s.done ? "var(--green)" : "transparent",
+                  display: "grid",
+                  placeItems: "center",
+                }}
+              >
+                {s.done && (
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M20 6 9 17l-5-5" />
+                  </svg>
+                )}
+              </span>
+              <span
+                style={{
+                  flex: 1,
+                  fontSize: 13,
+                  fontWeight: 650,
+                  color: s.done ? "var(--faint)" : "var(--text)",
+                  textDecoration: s.done ? "line-through" : "none",
+                }}
+              >
+                {s.label}
+              </span>
+              {!s.done && (
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--faint)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M9 6l6 6-6 6" />
+                </svg>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* ── №8: global qidiruv v1 (mavjud ro'yxatlar bo'ylab sarlavha filtri) ── */}
+      <div style={{ position: "relative", marginTop: 18 }}>
+        <div style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}>
+          <Icon name="search" color="var(--faint)" size={17} />
+        </div>
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t(lang, "gs_ph")}
+          style={{
+            width: "100%",
+            border: "1px solid var(--border)",
+            borderRadius: 13,
+            padding: "11px 12px 11px 38px",
+            fontSize: 13.5,
+            background: "var(--surface)",
+            color: "var(--text)",
+            outline: "none",
+            fontFamily: "inherit",
+            boxShadow: "var(--shadow)",
+          }}
+        />
+      </div>
+      {q.length >= 2 && (
+        <div style={{ marginTop: 8, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, overflow: "hidden", boxShadow: "var(--shadow)" }}>
+          {searchResults.length === 0 && (
+            <div style={{ textAlign: "center", padding: "14px 12px", color: "var(--faint)", fontSize: 12.5 }}>{t(lang, "no_results")}</div>
+          )}
+          {searchResults.map((r) => (
+            <button
+              key={`${r.type}:${r.id}`}
+              onClick={() => openSearchResult(r)}
+              style={{
+                width: "100%",
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                border: "none",
+                borderBottom: "1px solid var(--border-2)",
+                background: "none",
+                padding: "10px 13px",
+                cursor: "pointer",
+                textAlign: "left",
+              }}
+            >
+              <Icon name={r.icon} color={r.color} size={17} />
+              <span style={{ flex: 1, fontSize: 13, fontWeight: 650, color: "var(--text)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                {r.title}
+              </span>
+              <span style={{ flex: "none", fontSize: 10.5, fontWeight: 700, color: r.color, textTransform: "uppercase" }}>
+                {t(lang, r.type === "test" ? "m_tests" : r.type === "course" ? "m_courses" : r.type === "material" ? "m_materials" : "m_sim")}
+              </span>
+            </button>
+          ))}
+        </div>
       )}
 
       {/* ── quick access grid ── */}
