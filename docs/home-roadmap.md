@@ -33,7 +33,7 @@
 
 ## FAZA B — Strategik (№14-21, 23)
 - [ ] №14 Bot re-engagement (cron + streak/live/vazifa xabarlari, opt-out, deep-link)
-- [ ] №16 Zaif mavzular paneli (AnswerLog→Module agregatsiya + "Mashq qilish")
+- [x] №16 Zaif mavzular paneli — GET /user/weak-topics + Home kartasi (ca54084)
 - [ ] №15 Kunlik vazifalar — 3 quest + claim (server-verified)
 - [ ] №19 Readiness skori (ochiq formula, faoliyat-agregat)
 - [ ] №21 E'lonlar banneri (Announcement jadvali + admin CRUD)
