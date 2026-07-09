@@ -79,43 +79,55 @@ export function Home(props: HomeProps) {
       : user?.role === "superadmin"
         ? t(lang, "role_superadmin")
         : t(lang, "role_user");
-  const score = me?.totalScore ?? 0; // daraja halqasi uchun real ball (yo'q bo'lsa 0)
   const pointsLabel = me ? fmt(me.totalScore) : "—";
   const rankLabel = me ? `#${me.rank}` : "—";
-  const avgLabel = stats ? `${stats.avgPercent}%` : "—";
+  const avgLabel = stats && stats.testsCompleted > 0 ? `${stats.avgPercent}%` : "—"; // testCompleted=0 bo'lsa "0%" emas — halol "—"
   const streak = stats?.streak ?? 0; // real ketma-ket faoliyat kunlari (server derived)
-  const level = Math.max(1, Math.floor(score / 500) + 1);
-  const levelPct = Math.min(100, Math.round(((score % 500) / 500) * 100));
-  const levelRing = Math.round(163 * (1 - levelPct / 100));
 
-  // ── hero (test yoki premium) ──
+  // ── hero: BITTA joy — real kunlik vazifa (avval bu yerda soxta "daraja"
+  // formulasi asosidagi halqa/LV nishonchasi bor edi, olib tashlandi; va
+  // pastda ALOHIDA, ikkinchi "bugungi vazifa" kartasi bor edi — birlashtirildi) ──
   const firstTest = tests[0];
-  const heroIsTest = !!firstTest;
-  const hero = heroIsTest
+  const dailyDone = daily?.done === true;
+  const heroIsTest = !dailyDone && !!firstTest;
+  const hero = dailyDone
     ? {
-        accent: "#2AABEE",
+        accent: "#22c55e",
         badge: t(lang, "h_daily").toUpperCase(),
-        title: firstTest.title,
-        sub: `${firstTest.questionCount} ${t(lang, "questions_count")}${firstTest.timeLimit ? ` · ${firstTest.timeLimit} ${t(lang, "minutes_short")}` : ""}`,
-        cta: t(lang, "h_start_cta"),
-        onCta: () => props.onStartTest(firstTest.id),
+        title: t(lang, "h_daily_done"),
+        sub: "",
+        cta: t(lang, "h_seeall"),
+        onCta: props.onGoTests,
         style: {
-          background: "linear-gradient(120deg,#2AABEE,#1f8fca)",
-          boxShadow: "0 12px 28px rgba(42,171,238,.34)",
+          background: "linear-gradient(120deg,#22c55e,#16a34a)",
+          boxShadow: "0 12px 28px rgba(34,197,94,.34)",
         } as CSSProperties,
       }
-    : {
-        accent: "#f59e0b",
-        badge: "PRO",
-        title: t(lang, "h_gopro"),
-        sub: t(lang, "h_pro_benefit"),
-        cta: t(lang, "h_pro_cta"),
-        onCta: props.onGoPremium,
-        style: {
-          background: "linear-gradient(120deg,#f59e0b,#f97316)",
-          boxShadow: "0 12px 28px rgba(245,158,11,.34)",
-        } as CSSProperties,
-      };
+    : heroIsTest
+      ? {
+          accent: "#2AABEE",
+          badge: t(lang, "h_daily").toUpperCase(),
+          title: firstTest.title,
+          sub: `${daily ? `${daily.completedToday}/${daily.target} ${t(lang, "h_daily_test").toLowerCase()} · ` : ""}${firstTest.questionCount} ${t(lang, "questions_count")}${firstTest.timeLimit ? ` · ${firstTest.timeLimit} ${t(lang, "minutes_short")}` : ""}`,
+          cta: t(lang, "h_start_cta"),
+          onCta: () => props.onStartTest(firstTest.id),
+          style: {
+            background: "linear-gradient(120deg,#2AABEE,#1f8fca)",
+            boxShadow: "0 12px 28px rgba(42,171,238,.34)",
+          } as CSSProperties,
+        }
+      : {
+          accent: "#f59e0b",
+          badge: "PRO",
+          title: t(lang, "h_gopro"),
+          sub: t(lang, "h_pro_benefit"),
+          cta: t(lang, "h_pro_cta"),
+          onCta: props.onGoPremium,
+          style: {
+            background: "linear-gradient(120deg,#f59e0b,#f97316)",
+            boxShadow: "0 12px 28px rgba(245,158,11,.34)",
+          } as CSSProperties,
+        };
 
   // ── module grid (spec 3391-3405) ──
   const modules: { key: string; label: string; color: string; onOpen: () => void }[] = [
@@ -162,52 +174,21 @@ export function Home(props: HomeProps) {
     <div style={{ padding: "2px 16px 96px", maxWidth: 560, margin: "0 auto" }}>
       {/* ── profile hero ── */}
       <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "4px 0 14px", animation: "mpRise .4s ease both" }}>
-        <div style={{ position: "relative", flex: "none" }}>
-          <svg width="58" height="58" viewBox="0 0 58 58" style={{ transform: "rotate(-90deg)" }}>
-            <circle cx="29" cy="29" r="26" fill="none" stroke="var(--surface-2)" strokeWidth="4" />
-            <circle
-              cx="29"
-              cy="29"
-              r="26"
-              fill="none"
-              stroke="var(--brand)"
-              strokeWidth="4"
-              strokeLinecap="round"
-              strokeDasharray="163"
-              strokeDashoffset={levelRing}
-            />
-          </svg>
-          <div
-            style={{
-              position: "absolute",
-              inset: 5,
-              borderRadius: "50%",
-              background: "linear-gradient(135deg,#2AABEE,#6366f1)",
-              display: "grid",
-              placeItems: "center",
-              color: "#fff",
-              fontWeight: 800,
-              fontSize: 19,
-            }}
-          >
-            {initials}
-          </div>
-          <div
-            style={{
-              position: "absolute",
-              bottom: -2,
-              right: -2,
-              background: "var(--gold)",
-              color: "#3d2a00",
-              fontSize: 10,
-              fontWeight: 800,
-              padding: "1px 6px",
-              borderRadius: 999,
-              border: "2px solid var(--surface-3)",
-            }}
-          >
-            LV{level}
-          </div>
+        <div
+          style={{
+            width: 58,
+            height: 58,
+            flex: "none",
+            borderRadius: "50%",
+            background: "linear-gradient(135deg,#2AABEE,#6366f1)",
+            display: "grid",
+            placeItems: "center",
+            color: "#fff",
+            fontWeight: 800,
+            fontSize: 19,
+          }}
+        >
+          {initials}
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 12.5, color: "var(--muted)" }}>{t(lang, "h_greet")}</div>
@@ -276,7 +257,7 @@ export function Home(props: HomeProps) {
           </span>
         </div>
         <div style={{ fontSize: 20, fontWeight: 800, color: "#fff", lineHeight: 1.15 }}>{hero.title}</div>
-        <div style={{ fontSize: 12.5, color: "rgba(255,255,255,.85)", marginTop: 3 }}>{hero.sub}</div>
+        {hero.sub && <div style={{ fontSize: 12.5, color: "rgba(255,255,255,.85)", marginTop: 3 }}>{hero.sub}</div>}
         <button
           onClick={hero.onCta}
           style={{
@@ -332,49 +313,6 @@ export function Home(props: HomeProps) {
           </button>
         ))}
       </div>
-
-      {/* ── kunlik vazifa (REAL: bugun yakunlangan test soni, GET /user/daily-challenge) ── */}
-      {daily && (
-        <button
-          onClick={props.onGoTests}
-          style={{
-            marginTop: 16,
-            width: "100%",
-            textAlign: "left",
-            border: daily.done ? "none" : "1px solid var(--border)",
-            background: daily.done ? "linear-gradient(120deg,#22c55e,#16a34a)" : "var(--surface)",
-            borderRadius: 16,
-            padding: 14,
-            display: "flex",
-            alignItems: "center",
-            gap: 12,
-            cursor: "pointer",
-            boxShadow: daily.done ? "0 8px 20px rgba(34,197,94,.28)" : "var(--shadow)",
-          }}
-        >
-          <div
-            style={{
-              width: 44,
-              height: 44,
-              flex: "none",
-              borderRadius: 13,
-              background: daily.done ? "rgba(255,255,255,.2)" : "var(--surface-2)",
-              display: "grid",
-              placeItems: "center",
-            }}
-          >
-            <Icon name={daily.done ? "checkCircle" : "target"} color={daily.done ? "#fff" : "var(--brand)"} size={22} />
-          </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 14, fontWeight: 750, color: daily.done ? "#fff" : "var(--text)" }}>{t(lang, "h_daily")}</div>
-            <div style={{ fontSize: 11.5, color: daily.done ? "rgba(255,255,255,.9)" : "var(--muted)", marginTop: 2 }}>
-              {daily.done
-                ? t(lang, "h_daily_done")
-                : `${daily.completedToday}/${daily.target} ${t(lang, "h_daily_test").toLowerCase()}`}
-            </div>
-          </div>
-        </button>
-      )}
 
       {/* ── upcoming live (faqat REAL jonli test bo'lsa) ── */}
       {liveItem && (
