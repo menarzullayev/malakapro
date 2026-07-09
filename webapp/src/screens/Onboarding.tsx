@@ -238,6 +238,13 @@ export default function Onboarding({
     return () => clearTimeout(to);
   }, [slide]);
 
+  // Bug tuzatish: `confirming` auth→lang o'tishida true bo'lib qoladi va hech
+  // qachon reset bo'lmasdi — orqaga (lang→auth) qaytgach "Davom etish" tugmasi
+  // butunlay bosilmay qolardi. Auth bosqichiga har qaytganda reset qilamiz.
+  useEffect(() => {
+    if (step === "auth") setConfirming(false);
+  }, [step]);
+
   // Auth HAQIQATDA allaqachon tugagan (yuqoridagi izohga qarang) — shu sabab bu yerda
   // kutish YO'Q, faqat qisqa tasdiq-animatsiya + haptik, keyin darhol keyingi bosqich.
   function doAuth() {
