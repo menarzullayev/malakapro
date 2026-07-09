@@ -576,8 +576,10 @@ export default function Onboarding({
                     gap: 13,
                     width: "100%",
                     textAlign: "left",
-                    border: `2px solid ${sel ? "var(--brand)" : "var(--border)"}`,
-                    background: sel ? "color-mix(in srgb, var(--brand) 9%, transparent)" : "var(--surface)",
+                    border: `2px solid ${sel ? "var(--brand)" : "color-mix(in srgb, var(--text) 35%, var(--border))"}`,
+                    background: sel
+                      ? "color-mix(in srgb, var(--brand) 9%, transparent)"
+                      : "color-mix(in srgb, var(--text) 3%, var(--surface))",
                     borderRadius: 16,
                     padding: 14,
                     cursor: "pointer",
@@ -596,7 +598,7 @@ export default function Onboarding({
                       height: 24,
                       flex: "none",
                       borderRadius: "50%",
-                      border: `2px solid ${sel ? "var(--brand)" : "var(--border-2)"}`,
+                      border: `2px solid ${sel ? "var(--brand)" : "color-mix(in srgb, var(--text) 35%, var(--border-2))"}`,
                       display: "grid",
                       placeItems: "center",
                     }}
