@@ -1,7 +1,8 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Icon } from "../icons";
-import { t } from "../i18n";
+import { t, LANGS } from "../i18n";
 import type { Lang } from "../i18n";
+import { haptic } from "../telegram";
 
 /**
  * App chrome — .dc.html spec 1:1 (header 100-131, bottom nav 2416-2426).
@@ -11,9 +12,11 @@ import type { Lang } from "../i18n";
  */
 export type TabId = "home" | "tests" | "materials" | "interaktiv" | "live" | "natijalar" | "profile";
 
-const LANG_CODES: Lang[] = ["uz", "ru", "en"];
+// Til ro'yxati i18n registridan dinamik — yangi til fayli qo'shilsa pill avtomatik chiqadi
+// (avval qattiq ["uz","ru","en"] edi — kk qo'shilganda header'да ko'rinmay qolgan bug).
+const LANG_CODES: Lang[] = LANGS;
 
-/** Til pill (uz/ru/en) — spec 3424-3425. */
+/** Til pill — spec 3424-3425. */
 function LangPill({ code, active, onSel }: { code: Lang; active: boolean; onSel: () => void }) {
   return (
     <button
@@ -246,7 +249,10 @@ export function BottomNav({ active, onSelect, lang }: { active: TabId; onSelect:
         return (
           <button
             key={tab.id}
-            onClick={() => onSelect(tab.id)}
+            onClick={() => {
+              haptic("light");
+              onSelect(tab.id);
+            }}
             style={{
               flex: 1,
               border: "none",

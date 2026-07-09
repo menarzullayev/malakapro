@@ -97,7 +97,7 @@ type Screen =
   | { name: "collection-detail"; collectionId: string }
   | { name: "test"; attempt: AttemptStart }
   | { name: "result"; result: FinishResult }
-  | { name: "attempt"; result: FinishResult }
+  | { name: "attempt"; result: FinishResult; from?: "home" }
   | { name: "interaktiv" }
   | { name: "sim-list" }
   | { name: "sim-intro"; sim: SimulatorListItem }
@@ -331,6 +331,12 @@ function AppInner() {
     const tg = getTelegram();
     tg?.ready();
     tg?.expand();
+    // Sessiya hisoblagichi — addToHomeScreen taklifi 3-sessiyadan boshlab ko'rsatiladi.
+    try {
+      localStorage.setItem("mp_sessions", String(Number(localStorage.getItem("mp_sessions") ?? "0") + 1));
+    } catch {
+      /* localStorage yo'q */
+    }
     const stored = (() => {
       try {
         return localStorage.getItem(LANG_KEY);
@@ -647,7 +653,15 @@ function AppInner() {
     );
   }
   if (screen.name === "attempt") {
-    return <AttemptReview lang={lang} result={screen.result} onBack={() => setScreen({ name: "result", result: screen.result })} />;
+    return (
+      <AttemptReview
+        lang={lang}
+        result={screen.result}
+        onBack={() =>
+          screen.from === "home" ? setScreen({ name: "list" }) : setScreen({ name: "result", result: screen.result })
+        }
+      />
+    );
   }
   if (screen.name === "sim-run") {
     return (
@@ -967,6 +981,7 @@ function AppInner() {
         const a = await startAttempt(id, lang);
         setScreen({ name: "test", attempt: a });
       }}
+      onOpenReview={(r) => setScreen({ name: "attempt", result: r, from: "home" })}
       onGoTests={() => setScreen({ name: "tests" })}
       onGoSim={() => setScreen({ name: "sim-list" })}
       onGoCourses={() => setScreen({ name: "course-list" })}

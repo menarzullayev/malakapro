@@ -543,6 +543,7 @@ export interface AttemptHistoryItem {
   attemptId: string;
   testTitle: string;
   score: number;
+  total: number;
   percentage: number;
   status: string;
   startedAt: string;

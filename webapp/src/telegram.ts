@@ -61,6 +61,9 @@ export interface TgWebApp {
   offEvent?: (event: string, cb: (payload?: unknown) => void) => void;
   safeAreaInset?: TgInset;
   contentSafeAreaInset?: TgInset;
+  // [Bot API 8.0] Bosh ekranga yorliq qo'shish
+  checkHomeScreenStatus?: (cb: (status: string) => void) => void;
+  addToHomeScreen?: () => void;
 }
 
 export function getTelegram(): TgWebApp | undefined {
@@ -108,6 +111,41 @@ export function getSafeAreaInsets(): { top: number; bottom: number } {
     top: (a?.top ?? 0) + (b?.top ?? 0),
     bottom: (a?.bottom ?? 0) + (b?.bottom ?? 0),
   };
+}
+
+export type HomeScreenStatus = "unsupported" | "unknown" | "added" | "missed";
+
+/**
+ * Bosh-ekran yorlig'i holatini so'raydi (Bot API 8.0). Qo'llab-quvvatlanmasa
+ * callback darhol "unsupported" bilan chaqiriladi — taklif UI umuman chiqmaydi.
+ */
+export function checkHomeScreenStatus(cb: (s: HomeScreenStatus) => void): void {
+  const tg = getTelegram();
+  const supported =
+    tg &&
+    typeof tg.checkHomeScreenStatus === "function" &&
+    typeof tg.isVersionAtLeast === "function" &&
+    tg.isVersionAtLeast("8.0");
+  if (!supported) {
+    cb("unsupported");
+    return;
+  }
+  try {
+    tg.checkHomeScreenStatus?.((status) => {
+      cb(status === "added" || status === "missed" || status === "unknown" ? status : "unsupported");
+    });
+  } catch {
+    cb("unsupported");
+  }
+}
+
+/** Bosh ekranga yorliq qo'shish so'rovi — qo'llab-quvvatlanmasa jimgina o'tadi. */
+export function addToHomeScreen(): void {
+  try {
+    getTelegram()?.addToHomeScreen?.();
+  } catch {
+    /* qo'llab-quvvatlanmadi — e'tibor bermaymiz */
+  }
 }
 
 /** Haptik javob — qurilma qo'llab-quvvatlamasa jimgina o'tadi. */

@@ -263,12 +263,13 @@ export class TestsService {
       where: { userId },
       orderBy: { startedAt: "desc" },
       take: 50,
-      include: { test: { include: { translations: true } } },
+      include: { test: { include: { translations: true, _count: { select: { questions: true } } } } },
     });
     return attempts.map((a) => ({
       attemptId: a.id,
       testTitle: tr(a.test?.translations ?? [], "uz")?.title ?? "Test",
       score: a.score,
+      total: a.test?._count.questions ?? 0,
       percentage: a.percentage,
       status: a.status,
       startedAt: a.startedAt,

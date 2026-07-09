@@ -1,14 +1,23 @@
-import { useEffect, useState } from "react";
-import type { CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { CSSProperties, TouchEvent as ReactTouchEvent } from "react";
 import type { UserDto } from "@malakapro/shared";
 import { Icon } from "../icons";
 import { fmt } from "../theme";
 import { t, bcp47 } from "../i18n";
 import type { Lang } from "../i18n";
-import { getUserStats, getLeaderboard, getDailyChallenge } from "../api";
-import { getTelegram } from "../telegram";
+import { getUserStats, getLeaderboard, getDailyChallenge, getMyAttempts, getLiveLeaderboard } from "../api";
+import { getTelegram, haptic, checkHomeScreenStatus, addToHomeScreen } from "../telegram";
 import { UserAvatar } from "../UserAvatar";
-import type { ProfileStats, TestListItem, LiveTestListItem, UserLeaderboardRow, DailyChallenge } from "../types";
+import { fmtCountdown } from "./LiveList";
+import type {
+  ProfileStats,
+  TestListItem,
+  LiveTestListItem,
+  UserLeaderboardRow,
+  DailyChallenge,
+  AttemptHistoryItem,
+  FinishResult,
+} from "../types";
 
 /**
  * Bosh ekran dashboard.
@@ -30,12 +39,31 @@ function initialsOf(name?: string): string {
   return two.join("").toUpperCase();
 }
 
+/** Skeleton (shimmer) blok — faqat real so'rov davomida ko'rsatiladi (soxta data emas). */
+function Shimmer({ height, radius = 16, style }: { height: number; radius?: number; style?: CSSProperties }) {
+  return (
+    <div
+      style={{
+        height,
+        borderRadius: radius,
+        background: "linear-gradient(90deg, var(--surface-2) 25%, var(--surface) 37%, var(--surface-2) 63%)",
+        backgroundSize: "400% 100%",
+        animation: "mpShimmer 1.4s ease infinite",
+        ...style,
+      }}
+    />
+  );
+}
+
+const PTR_TRIGGER = 64; // px — shu masofadan oshsa yangilash ishga tushadi
+
 export interface HomeProps {
   lang: Lang;
   user: UserDto | null;
   tests: TestListItem[];
   liveTests: LiveTestListItem[];
   onStartTest: (id: string) => void;
+  onOpenReview: (r: FinishResult) => void;
   onGoTests: () => void;
   onGoSim: () => void;
   onGoCourses: () => void;
@@ -52,25 +80,122 @@ export function Home(props: HomeProps) {
   const [weekly, setWeekly] = useState<UserLeaderboardRow[]>([]);
   const [me, setMe] = useState<UserLeaderboardRow | null>(null);
   const [daily, setDaily] = useState<DailyChallenge | null>(null);
+  const [lastAttempt, setLastAttempt] = useState<AttemptHistoryItem | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshTick, setRefreshTick] = useState(0);
 
   useEffect(() => {
+    let alive = true;
     void (async () => {
       try {
-        const [st, wk, all, dc] = await Promise.all([
+        const [st, wk, all, dc, atts] = await Promise.all([
           getUserStats(),
           getLeaderboard("week"),
           getLeaderboard("all"),
           getDailyChallenge(),
+          getMyAttempts(),
         ]);
+        if (!alive) return;
         setStats(st);
         setWeekly(wk.leaderboard);
         setMe(all.leaderboard.find((r) => r.userId === user?.id) ?? null);
         setDaily(dc);
+        setLastAttempt(atts.find((a) => a.status === "completed" && a.finishedAt) ?? null);
       } catch {
         /* real ma'lumot yuklanmadi — halol bo'sh-holat qoladi */
+      } finally {
+        if (alive) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     })();
-  }, [user?.id]);
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, refreshTick]);
+
+  // ── №13: o'tgan live'дагi REAL o'rin (faqat qatnashgan bo'lsa) ──
+  const [pastLive, setPastLive] = useState<{ name: string; rank: number } | null>(null);
+  useEffect(() => {
+    const finished = liveTests.find((lt) => lt.sessionStatus === "finished");
+    if (!finished || !user?.id) return;
+    let alive = true;
+    void getLiveLeaderboard(finished.id)
+      .then((board) => {
+        if (!alive) return;
+        const row = board.leaderboard.find((r) => r.userId === user.id);
+        if (row) setPastLive({ name: finished.name, rank: row.rank });
+      })
+      .catch(() => {
+        /* natija yuklanmadi — karta chiqmaydi */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [liveTests, user?.id, refreshTick]);
+
+  // ── №12: pull-to-refresh (scroll konteyner tepasida pastga tortish) ──
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const dragStartY = useRef<number | null>(null);
+  const [pull, setPull] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  function scrollParentTop(): number {
+    const sc = rootRef.current?.closest(".noscroll");
+    return sc ? sc.scrollTop : 0;
+  }
+  function onTouchStart(e: ReactTouchEvent) {
+    dragStartY.current = scrollParentTop() <= 0 ? e.touches[0].clientY : null;
+  }
+  function onTouchMove(e: ReactTouchEvent) {
+    if (dragStartY.current === null || refreshing) return;
+    const dy = e.touches[0].clientY - dragStartY.current;
+    if (dy > 0 && scrollParentTop() <= 0) setPull(Math.min(dy * 0.4, 90));
+    else setPull(0);
+  }
+  function onTouchEnd() {
+    if (pull >= PTR_TRIGGER && !refreshing) {
+      setRefreshing(true);
+      haptic("light");
+      setRefreshTick((k) => k + 1);
+    }
+    setPull(0);
+    dragStartY.current = null;
+  }
+
+  // ── №10: addToHomeScreen taklifi (3-sessiyadan, bir martalik, faqat "missed") ──
+  const [showA2hs, setShowA2hs] = useState(false);
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("mp_a2hs_done") === "1") return;
+      if (Number(localStorage.getItem("mp_sessions") ?? "0") < 3) return;
+    } catch {
+      return;
+    }
+    checkHomeScreenStatus((s) => {
+      if (s === "missed") setShowA2hs(true);
+    });
+  }, []);
+  function dismissA2hs(add: boolean) {
+    if (add) addToHomeScreen();
+    try {
+      localStorage.setItem("mp_a2hs_done", "1");
+    } catch {
+      /* localStorage yo'q */
+    }
+    setShowA2hs(false);
+  }
+
+  // ── №13: live banner uchun jonli countdown (faqat kelgusi live bo'lsa tick) ──
+  const upcomingLive = liveTests[0];
+  const upcomingStart = upcomingLive?.scheduledTime ? new Date(upcomingLive.scheduledTime).getTime() : null;
+  const [nowTs, setNowTs] = useState(() => Date.now());
+  useEffect(() => {
+    if (!upcomingStart || upcomingStart <= Date.now()) return;
+    const iv = setInterval(() => setNowTs(Date.now()), 1000);
+    return () => clearInterval(iv);
+  }, [upcomingStart]);
 
   // ── profile hero ma'lumotlari (REAL yoki halol "—") ──
   const name = user?.fullName || "Malaka Pro";
@@ -163,15 +288,20 @@ export function Home(props: HomeProps) {
   }));
 
   // ── live banner (faqat REAL jonli test mavjud bo'lsa ko'rsatiladi) ──
-  const liveItem = liveTests[0];
-  const liveWhen = liveItem?.scheduledTime
-    ? new Date(liveItem.scheduledTime).toLocaleString(bcp47(lang), {
-        day: "numeric",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-    : "";
+  // №13: boshlanishiga <24 soat qolganda jonli countdown, aks holda sana; faol bo'lsa "Jonli".
+  const liveItem = upcomingLive;
+  const liveWhen = (() => {
+    if (!liveItem?.scheduledTime) return "";
+    if (liveItem.sessionStatus === "active") return t(lang, "live_now");
+    const ms = (upcomingStart ?? 0) - nowTs;
+    if (ms > 0 && ms < 24 * 3600 * 1000) return `${t(lang, "live_starts_in")} ${fmtCountdown(ms)}`;
+    return new Date(liveItem.scheduledTime).toLocaleString(bcp47(lang), {
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  })();
 
   const statCell: CSSProperties = {
     background: "var(--surface)",
@@ -183,7 +313,30 @@ export function Home(props: HomeProps) {
   };
 
   return (
-    <div style={{ padding: "2px 16px 96px", maxWidth: 560, margin: "0 auto" }}>
+    <div
+      ref={rootRef}
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
+      onTouchEnd={onTouchEnd}
+      style={{ padding: "2px 16px 96px", maxWidth: 560, margin: "0 auto" }}
+    >
+      {/* ── №12: pull-to-refresh indikatori ── */}
+      {(pull > 0 || refreshing) && (
+        <div style={{ height: refreshing ? 40 : pull, display: "grid", placeItems: "center", overflow: "hidden", transition: refreshing ? "height .2s ease" : undefined }}>
+          <div
+            style={{
+              width: 22,
+              height: 22,
+              border: "2.5px solid var(--surface-2)",
+              borderTopColor: "var(--brand)",
+              borderRadius: "50%",
+              opacity: refreshing ? 1 : Math.min(1, pull / PTR_TRIGGER),
+              animation: refreshing ? "mpSpin .8s linear infinite" : undefined,
+              transform: refreshing ? undefined : `rotate(${pull * 3}deg)`,
+            }}
+          />
+        </div>
+      )}
       {/* ── profile hero ── */}
       <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "4px 0 14px", animation: "mpRise .4s ease both" }}>
         <div
@@ -244,23 +397,66 @@ export function Home(props: HomeProps) {
         </div>
       </div>
 
-      {/* ── stat strip ── */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 14 }}>
-        <div style={statCell}>
-          <div style={{ fontSize: 19, fontWeight: 800, color: "var(--brand)" }}>{pointsLabel}</div>
-          <div style={{ fontSize: 10.5, color: "var(--muted)", marginTop: 1 }}>{t(lang, "h_points")}</div>
+      {/* ── stat strip (№11: yuklanish davomida skeleton) ── */}
+      {loading ? (
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 14 }}>
+          <Shimmer height={56} radius={14} />
+          <Shimmer height={56} radius={14} />
+          <Shimmer height={56} radius={14} />
         </div>
-        <div style={statCell}>
-          <div style={{ fontSize: 19, fontWeight: 800, color: "var(--gold)" }}>{rankLabel}</div>
-          <div style={{ fontSize: 10.5, color: "var(--muted)", marginTop: 1 }}>{t(lang, "h_rank")}</div>
+      ) : (
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 14 }}>
+          <div style={statCell}>
+            <div style={{ fontSize: 19, fontWeight: 800, color: "var(--brand)" }}>{pointsLabel}</div>
+            <div style={{ fontSize: 10.5, color: "var(--muted)", marginTop: 1 }}>{t(lang, "h_points")}</div>
+          </div>
+          <div style={statCell}>
+            <div style={{ fontSize: 19, fontWeight: 800, color: "var(--gold)" }}>{rankLabel}</div>
+            <div style={{ fontSize: 10.5, color: "var(--muted)", marginTop: 1 }}>{t(lang, "h_rank")}</div>
+          </div>
+          <div style={statCell}>
+            <div style={{ fontSize: 19, fontWeight: 800, color: "var(--sim)" }}>{avgLabel}</div>
+            <div style={{ fontSize: 10.5, color: "var(--muted)", marginTop: 1 }}>{t(lang, "h_avg")}</div>
+          </div>
         </div>
-        <div style={statCell}>
-          <div style={{ fontSize: 19, fontWeight: 800, color: "var(--sim)" }}>{avgLabel}</div>
-          <div style={{ fontSize: 10.5, color: "var(--muted)", marginTop: 1 }}>{t(lang, "h_avg")}</div>
-        </div>
-      </div>
+      )}
 
-      {/* ── hero CTA ── */}
+      {/* ── №9: yangi foydalanuvchi uchun harakatga undov ("—" passiv qolmasin) ── */}
+      {!loading && stats?.testsCompleted === 0 && (
+        <button
+          onClick={() => {
+            haptic("light");
+            props.onGoTests();
+          }}
+          style={{
+            width: "100%",
+            border: "1px dashed var(--brand)",
+            background: "color-mix(in srgb, var(--brand) 7%, transparent)",
+            color: "var(--brand)",
+            borderRadius: 13,
+            padding: "10px 12px",
+            fontSize: 13,
+            fontWeight: 750,
+            cursor: "pointer",
+            marginTop: -6,
+            marginBottom: 14,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 6,
+          }}
+        >
+          {t(lang, "h_cta_first_test")}
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </button>
+      )}
+
+      {/* ── hero CTA (№11: skeleton) ── */}
+      {loading ? (
+        <Shimmer height={150} radius={20} />
+      ) : (
       <div style={{ borderRadius: 20, padding: 16, cursor: "pointer", ...hero.style }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 7 }}>
           <span
@@ -281,7 +477,10 @@ export function Home(props: HomeProps) {
         <div style={{ fontSize: 20, fontWeight: 800, color: "#fff", lineHeight: 1.15 }}>{hero.title}</div>
         {hero.sub && <div style={{ fontSize: 12.5, color: "rgba(255,255,255,.85)", marginTop: 3 }}>{hero.sub}</div>}
         <button
-          onClick={hero.onCta}
+          onClick={() => {
+            haptic("light");
+            hero.onCta();
+          }}
           style={{
             marginTop: 13,
             width: "100%",
@@ -306,6 +505,7 @@ export function Home(props: HomeProps) {
           </svg>
         </button>
       </div>
+      )}
 
       {/* ── quick access grid ── */}
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", margin: "20px 2px 11px" }}>
@@ -315,7 +515,10 @@ export function Home(props: HomeProps) {
         {modules.map((m) => (
           <button
             key={m.key}
-            onClick={m.onOpen}
+            onClick={() => {
+              haptic("light");
+              m.onOpen();
+            }}
             style={{
               border: "1px solid var(--border)",
               background: "var(--surface)",
@@ -335,6 +538,54 @@ export function Home(props: HomeProps) {
           </button>
         ))}
       </div>
+
+      {/* ── №3: oxirgi test natijasi → to'liq tahlilga yo'l (faqat real urinish bo'lsa) ── */}
+      {lastAttempt && (
+        <button
+          onClick={() => {
+            haptic("light");
+            props.onOpenReview({
+              attemptId: lastAttempt.attemptId,
+              score: lastAttempt.score,
+              total: lastAttempt.total,
+              percentage: lastAttempt.percentage,
+              status: lastAttempt.status,
+            });
+          }}
+          style={{
+            marginTop: 16,
+            width: "100%",
+            textAlign: "left",
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
+            borderRadius: 16,
+            padding: 14,
+            display: "flex",
+            alignItems: "center",
+            gap: 12,
+            cursor: "pointer",
+            boxShadow: "var(--shadow)",
+          }}
+        >
+          <div style={{ width: 44, height: 44, flex: "none", borderRadius: 13, background: "color-mix(in srgb, var(--sim) 14%, transparent)", display: "grid", placeItems: "center" }}>
+            <Icon name="natijalar" color="var(--sim)" size={22} />
+          </div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 11, fontWeight: 750, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 0.3 }}>
+              {t(lang, "h_last_result")}
+            </div>
+            <div style={{ fontSize: 13.5, fontWeight: 750, color: "var(--text)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", marginTop: 2 }}>
+              {lastAttempt.testTitle}
+            </div>
+          </div>
+          <div style={{ flex: "none", textAlign: "right" }}>
+            <div style={{ fontSize: 18, fontWeight: 850, color: lastAttempt.percentage >= 60 ? "var(--green-d)" : "var(--live)" }}>
+              {lastAttempt.percentage}%
+            </div>
+            <div style={{ fontSize: 10.5, color: "var(--brand)", fontWeight: 700 }}>{t(lang, "review_answers")} →</div>
+          </div>
+        </button>
+      )}
 
       {/* ── upcoming live (faqat REAL jonli test bo'lsa) ── */}
       {liveItem && (
@@ -391,6 +642,45 @@ export function Home(props: HomeProps) {
         </button>
       )}
 
+      {/* ── №13: o'tgan live'dagi REAL o'rin (faqat qatnashgan bo'lsa) ── */}
+      {pastLive && (
+        <button
+          onClick={() => {
+            haptic("light");
+            props.onGoLive();
+          }}
+          style={{
+            marginTop: 16,
+            width: "100%",
+            textAlign: "left",
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
+            borderRadius: 16,
+            padding: 14,
+            display: "flex",
+            alignItems: "center",
+            gap: 12,
+            cursor: "pointer",
+            boxShadow: "var(--shadow)",
+          }}
+        >
+          <div style={{ width: 44, height: 44, flex: "none", borderRadius: 13, background: "color-mix(in srgb, var(--gold) 16%, transparent)", display: "grid", placeItems: "center" }}>
+            <Icon name="trophy" color="var(--gold)" size={22} />
+          </div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 11, fontWeight: 750, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 0.3 }}>
+              {t(lang, "h_past_live")}
+            </div>
+            <div style={{ fontSize: 13.5, fontWeight: 750, color: "var(--text)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", marginTop: 2 }}>
+              {pastLive.name}
+            </div>
+          </div>
+          <span style={{ flex: "none", fontSize: 15, fontWeight: 850, color: "var(--gold)" }}>
+            {t(lang, "h_live_rank", { rank: pastLive.rank })}
+          </span>
+        </button>
+      )}
+
       {/* ── weekly rank ── */}
       <div style={{ marginTop: 16, display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 9, padding: "0 2px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 15, fontWeight: 750 }}>
@@ -404,9 +694,34 @@ export function Home(props: HomeProps) {
           {t(lang, "h_seeall")}
         </button>
       </div>
+      {loading ? (
+        <Shimmer height={120} radius={16} />
+      ) : (
       <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 16, padding: 6, boxShadow: "var(--shadow)" }}>
         {topRows.length === 0 && (
-          <div style={{ textAlign: "center", padding: "22px 12px", color: "var(--faint)", fontSize: 12.5 }}>{t(lang, "h_weekly_empty")}</div>
+          <div style={{ textAlign: "center", padding: "18px 12px", color: "var(--faint)", fontSize: 12.5 }}>
+            {t(lang, "h_weekly_empty")}
+            <button
+              onClick={() => {
+                haptic("light");
+                props.onGoTests();
+              }}
+              style={{
+                display: "block",
+                margin: "10px auto 2px",
+                border: "none",
+                background: "var(--brand)",
+                color: "#fff",
+                borderRadius: 999,
+                padding: "7px 16px",
+                fontSize: 12,
+                fontWeight: 750,
+                cursor: "pointer",
+              }}
+            >
+              {t(lang, "h_cta_first_test")}
+            </button>
+          </div>
         )}
         {topRows.map((r) => (
           <div
@@ -427,6 +742,45 @@ export function Home(props: HomeProps) {
           </div>
         ))}
       </div>
+      )}
+
+      {/* ── №10: bosh ekranga yorliq taklifi (faqat qo'llab-quvvatlansa va qo'shilmagan bo'lsa) ── */}
+      {showA2hs && (
+        <div
+          style={{
+            marginTop: 14,
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
+            borderRadius: 16,
+            padding: "12px 14px",
+            display: "flex",
+            alignItems: "center",
+            gap: 11,
+            boxShadow: "var(--shadow)",
+          }}
+        >
+          <div style={{ width: 38, height: 38, flex: "none", borderRadius: 12, background: "color-mix(in srgb, var(--brand) 12%, transparent)", display: "grid", placeItems: "center" }}>
+            <Icon name="home" color="var(--brand)" size={20} />
+          </div>
+          <div style={{ flex: 1, fontSize: 12.5, fontWeight: 650, lineHeight: 1.4 }}>{t(lang, "a2hs_title")}</div>
+          <button
+            onClick={() => {
+              haptic("light");
+              dismissA2hs(true);
+            }}
+            style={{ flex: "none", border: "none", background: "var(--brand)", color: "#fff", borderRadius: 999, padding: "7px 14px", fontSize: 12.5, fontWeight: 750, cursor: "pointer" }}
+          >
+            {t(lang, "a2hs_add")}
+          </button>
+          <button
+            onClick={() => dismissA2hs(false)}
+            aria-label="Yopish"
+            style={{ flex: "none", border: "none", background: "none", color: "var(--faint)", fontSize: 16, cursor: "pointer", padding: 4 }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {/* ── premium banner ── */}
       {!user?.isPremium && (
