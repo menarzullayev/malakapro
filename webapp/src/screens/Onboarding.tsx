@@ -142,17 +142,17 @@ export default function Onboarding({
   const [reduceMotion] = useState(prefersReducedMotion);
   const firstName = firstNameOf(user?.fullName);
 
-  // Haqiqiy Telegram profil surati (mavjud bo'lsa) — auth-hero badge uchun. Bo'lmasa
-  // pastdagi heroIconIdx orqali 3 ta ikonka aylanadi (soxta emas — shunchaki dekorativ).
-  const [photoBroken, setPhotoBroken] = useState(false);
-  const photoUrl = getTelegram()?.initDataUnsafe?.user?.photo_url;
-  const showPhoto = Boolean(photoUrl) && !photoBroken;
+  // Auth-hero badge: 3 ta ikonka aylanadi (test/Live+Duel/sertifikat, dekorativ).
+  // ESLATMA: Telegram `photo_url` haqiqiy yuklangan surat bo'lmasa ham BO'SH
+  // QOLMAYDI — o'zining rangli-bosh-harflar avatarini URL sifatida qaytaradi
+  // (pastdagi hisob-kartochkasidagi bilan bir xil natija) — shu sabab bu
+  // maydonni "haqiqiy surat bormi" belgisi sifatida ishlatib bo'lmaydi.
   const [heroIconIdx, setHeroIconIdx] = useState(0);
   useEffect(() => {
-    if (showPhoto || reduceMotion) return;
+    if (reduceMotion) return;
     const iv = setInterval(() => setHeroIconIdx((i) => ((i + 1) % 3) as 0 | 1 | 2), 2200);
     return () => clearInterval(iv);
-  }, [showPhoto, reduceMotion]);
+  }, [reduceMotion]);
 
   // Real ro'yxatdan o'tgan foydalanuvchilar soni — ijtimoiy dalil (soxta emas, kichik bo'lsa ham halol).
   const [userCount, setUserCount] = useState<number | null>(null);
@@ -335,18 +335,9 @@ export default function Onboarding({
                 animation: reduceMotion ? undefined : "mpPop .55s ease both",
               }}
             >
-              {showPhoto ? (
-                <img
-                  src={photoUrl}
-                  alt=""
-                  onError={() => setPhotoBroken(true)}
-                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                />
-              ) : (
-                <div key={heroIconIdx} style={{ animation: reduceMotion ? undefined : "mpPop .4s ease both" }}>
-                  {heroIcon(heroIconIdx as 0 | 1 | 2, ["var(--brand)", "var(--live)", "var(--cert)"][heroIconIdx], 52)}
-                </div>
-              )}
+              <div key={heroIconIdx} style={{ animation: reduceMotion ? undefined : "mpPop .4s ease both" }}>
+                {heroIcon(heroIconIdx as 0 | 1 | 2, ["var(--brand)", "var(--live)", "var(--cert)"][heroIconIdx], 52)}
+              </div>
             </div>
             <div
               style={{
