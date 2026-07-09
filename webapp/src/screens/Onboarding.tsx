@@ -580,16 +580,18 @@ export default function Onboarding({
                     background: sel
                       ? "color-mix(in srgb, var(--brand) 9%, transparent)"
                       : "color-mix(in srgb, var(--text) 3%, var(--surface))",
+                    color: "var(--text)",
                     borderRadius: 16,
                     padding: 14,
                     cursor: "pointer",
                     transition: "all .18s ease",
                     boxShadow: "var(--shadow)",
+                    fontFamily: "inherit",
                   }}
                 >
                   <span style={{ fontSize: 29, lineHeight: 1 }}>{l.flag}</span>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 15.5, fontWeight: 750 }}>{l.native}</div>
+                    <div style={{ fontSize: 15.5, fontWeight: 750, color: "var(--text)" }}>{l.native}</div>
                     <div style={{ fontSize: 12, color: "var(--muted)" }}>{l.enName}</div>
                   </div>
                   <span
