@@ -469,7 +469,10 @@ function AppInner() {
   }
 
   // [FIX-5] Telegram native BackButton — "list"dan tashqari barcha ekranlarda.
+  // Onboarding hali tugamagan bo'lsa — BackButton'ni butunlay Onboarding o'zi
+  // boshqaradi (o'zining ichki step/slide holatiga qarab), bu yerda tegilmaydi.
   useEffect(() => {
+    if (!onboarded) return;
     const bb = getTelegram()?.BackButton;
     if (!bb) return;
     if (screen.name === "list" || screen.name === "interaktiv") {
@@ -484,7 +487,7 @@ function AppInner() {
       bb.hide();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screen, lang]);
+  }, [screen, lang, onboarded]);
 
   if (phase === "loading") return <Center>{t(lang, "loading")}</Center>;
   if (phase === "no-tg") return <Center>📱 {t(lang, "open_in_tg")}</Center>;
@@ -504,6 +507,7 @@ function AppInner() {
       <Onboarding
         lang={lang}
         user={user}
+        tests={tests}
         onChangeLang={changeLang}
         onDone={() => {
           try {

@@ -110,12 +110,14 @@ export function getSafeAreaInsets(): { top: number; bottom: number } {
 }
 
 /** Haptik javob — qurilma qo'llab-quvvatlamasa jimgina o'tadi. */
-export function haptic(type: "success" | "error" | "warning" | "light" | "medium" | "heavy"): void {
+export function haptic(type: "success" | "error" | "warning" | "light" | "medium" | "heavy" | "selection"): void {
   const h = getTelegram()?.HapticFeedback;
   if (!h) return;
   try {
     if (type === "success" || type === "error" || type === "warning") {
       h.notificationOccurred(type);
+    } else if (type === "selection") {
+      h.selectionChanged();
     } else {
       h.impactOccurred(type);
     }

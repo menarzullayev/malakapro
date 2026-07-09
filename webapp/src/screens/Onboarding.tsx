@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { UserDto } from "@malakapro/shared";
 import { t, type Lang } from "../i18n";
-import { haptic, getSafeAreaInsets } from "../telegram";
+import { haptic, getSafeAreaInsets, getTelegram } from "../telegram";
+import { startAttempt, submitAnswer } from "../api";
+import type { TestListItem, Question } from "../types";
 
 /**
  * Onboarding — .dc.html `isOnboarding`/`vals_onboarding` 1:1 (3 qadam: auth→lang→welcome×3).
@@ -30,6 +32,8 @@ const SLIDES = [
 ] as const;
 
 const TOTAL_STEPS = 5; // auth + lang + 3 welcome slayd — yagona progress hisobi
+const SWIPE_THRESHOLD = 60;
+const SKIP_DELAY_MS = 1200;
 
 function initialsOf(name?: string): string {
   const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
@@ -40,6 +44,14 @@ function initialsOf(name?: string): string {
 function firstNameOf(name?: string): string | null {
   const first = (name ?? "").trim().split(/\s+/).filter(Boolean)[0];
   return first || null;
+}
+
+function prefersReducedMotion(): boolean {
+  try {
+    return typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return false;
+  }
 }
 
 /** Yagona progress-nuqtalar — auth/lang/welcome barchasida bir xil umumiy hisobda (5 qadam). */
@@ -84,11 +96,13 @@ const fullScreen: React.CSSProperties = {
 export default function Onboarding({
   lang,
   user,
+  tests,
   onChangeLang,
   onDone,
 }: {
   lang: Lang;
   user: UserDto | null;
+  tests: TestListItem[];
   onChangeLang: (l: Lang) => void;
   onDone: () => void;
 }) {
@@ -96,7 +110,67 @@ export default function Onboarding({
   const [slide, setSlide] = useState(0);
   const [confirming, setConfirming] = useState(false);
   const [insets] = useState(() => getSafeAreaInsets());
+  const [reduceMotion] = useState(prefersReducedMotion);
   const firstName = firstNameOf(user?.fullName);
+
+  // Real namunaviy savol (Faza: "birinchi slaydni interaktiv qilish") — soxta ballsiz,
+  // mavjud xavfsiz startAttempt/submitAnswer orqali (is_correct submitdan oldin oshkor emas).
+  const sampleTest = tests.find((tst) => (tst.tier === "free" || tst.isDemo) && tst.questionCount > 0) ?? null;
+  const [sampleQ, setSampleQ] = useState<Question | null>(null);
+  const [sampleAttemptId, setSampleAttemptId] = useState<string | null>(null);
+  const [sampleLoading, setSampleLoading] = useState(false);
+  const [sampleFailed, setSampleFailed] = useState(false);
+  const [samplePicked, setSamplePicked] = useState<string | null>(null);
+  const [sampleCorrect, setSampleCorrect] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (step !== "welcome" || slide !== 0 || !sampleTest || sampleQ || sampleLoading || sampleFailed) return;
+    let cancelled = false;
+    setSampleLoading(true);
+    startAttempt(sampleTest.id, lang)
+      .then((start) => {
+        if (cancelled) return;
+        if (start.questions[0]) {
+          setSampleAttemptId(start.attemptId);
+          setSampleQ(start.questions[0]);
+        } else {
+          setSampleFailed(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setSampleFailed(true);
+      })
+      .finally(() => {
+        if (!cancelled) setSampleLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, slide]);
+
+  function pickSample(optId: string) {
+    if (!sampleAttemptId || !sampleQ || samplePicked) return;
+    setSamplePicked(optId);
+    submitAnswer(sampleAttemptId, sampleQ.id, optId)
+      .then((res) => {
+        setSampleCorrect(res.isCorrect);
+        haptic(res.isCorrect ? "success" : "error");
+      })
+      .catch(() => setSampleCorrect(null));
+  }
+
+  // Skip — 1-slaydda darhol bosilmasin (mahsulotning qolgan qismi ko'rinmay qolmasligi uchun).
+  const [skipReady, setSkipReady] = useState(slide !== 0);
+  useEffect(() => {
+    if (slide !== 0) {
+      setSkipReady(true);
+      return;
+    }
+    setSkipReady(false);
+    const to = setTimeout(() => setSkipReady(true), SKIP_DELAY_MS);
+    return () => clearTimeout(to);
+  }, [slide]);
 
   // Auth HAQIQATDA allaqachon tugagan (yuqoridagi izohga qarang) — shu sabab bu yerda
   // kutish YO'Q, faqat qisqa tasdiq-animatsiya + haptik, keyin darhol keyingi bosqich.
@@ -115,8 +189,54 @@ export default function Onboarding({
     }
   }
   function slideNext() {
+    haptic(slide < 2 ? "light" : "success");
     if (slide < 2) setSlide(slide + 1);
     else onDone();
+  }
+
+  // [FIX-5-uslub] Native BackButton — Onboarding o'zi mustaqil boshqaradi (App.tsx
+  // o'zining BackButton effektini onboarding tugaguncha butunlay to'xtatib turadi).
+  useEffect(() => {
+    const bb = getTelegram()?.BackButton;
+    if (!bb) return;
+    if (step === "auth") {
+      bb.hide();
+      return;
+    }
+    const handler = () => topBack();
+    bb.onClick(handler);
+    bb.show();
+    return () => {
+      bb.offClick(handler);
+      bb.hide();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, slide]);
+
+  // Swipe-gesture — welcome karoseli uchun (tugma hamon ishlaydi, bu qo'shimcha kirish).
+  const dragStartX = useRef<number | null>(null);
+  const dragStartY = useRef<number | null>(null);
+  const [dragX, setDragX] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  function onTouchStart(e: React.TouchEvent) {
+    dragStartX.current = e.touches[0].clientX;
+    dragStartY.current = e.touches[0].clientY;
+    setDragging(true);
+  }
+  function onTouchMove(e: React.TouchEvent) {
+    if (dragStartX.current === null) return;
+    const dx = e.touches[0].clientX - dragStartX.current;
+    const dy = dragStartY.current !== null ? e.touches[0].clientY - dragStartY.current : 0;
+    if (Math.abs(dx) > Math.abs(dy)) setDragX(dx);
+  }
+  function onTouchEnd() {
+    const dx = dragX;
+    setDragging(false);
+    setDragX(0);
+    dragStartX.current = null;
+    dragStartY.current = null;
+    if (dx <= -SWIPE_THRESHOLD) slideNext();
+    else if (dx >= SWIPE_THRESHOLD) topBack();
   }
 
   // ── AUTH ──
@@ -131,7 +251,7 @@ export default function Onboarding({
             background: "linear-gradient(165deg, var(--onb-hero-1) 0%, var(--onb-hero-2) 55%, var(--onb-hero-3) 100%)",
             position: "relative",
             overflow: "hidden",
-            animation: "mpRise .4s ease both",
+            animation: reduceMotion ? undefined : "mpRise .4s ease both",
           }}
         >
           <Circle top={-70} right={-50} size={220} a={0.12} />
@@ -162,7 +282,7 @@ export default function Onboarding({
                 display: "grid",
                 placeItems: "center",
                 boxShadow: "0 18px 44px rgba(0,0,0,.3)",
-                animation: "mpPop .55s ease both",
+                animation: reduceMotion ? undefined : "mpPop .55s ease both",
               }}
             >
               <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#2AABEE" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
@@ -174,18 +294,34 @@ export default function Onboarding({
             <div style={{ fontSize: 31, fontWeight: 850, color: "#fff", marginTop: 24, letterSpacing: "-.6px" }}>
               Malaka Pro
             </div>
-            <div style={{ fontSize: 14.5, color: "rgba(255,255,255,.92)", marginTop: 9, lineHeight: 1.55, maxWidth: 290 }}>
+            <div style={{ fontSize: "clamp(13px, 3.6vw, 15px)", color: "rgba(255,255,255,.92)", marginTop: 9, lineHeight: 1.55, maxWidth: 290 }}>
               {t(lang, "ob_tagline")}
             </div>
             <div style={{ display: "flex", gap: 8, marginTop: 24, flexWrap: "wrap", justifyContent: "center" }}>
-              {[t(lang, "ob_chip_tests"), t(lang, "nav_live"), t(lang, "ob_chip_cert")].map((c) => (
-                <span
-                  key={c}
-                  style={{ fontSize: 11.5, fontWeight: 700, color: "#fff", background: "rgba(255,255,255,.17)", padding: "6px 14px", borderRadius: 999 }}
-                >
-                  {c}
-                </span>
-              ))}
+              {[
+                tests.length > 0 ? t(lang, "ob_chip_tests").replace("{n}", String(tests.length)) : null,
+                t(lang, "nav_live"),
+                t(lang, "ob_chip_cert"),
+              ]
+                .filter((c): c is string => Boolean(c))
+                .map((c) => (
+                  <span
+                    key={c}
+                    style={{
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                      color: "#fff",
+                      background: "rgba(255,255,255,.14)",
+                      backdropFilter: "blur(8px)",
+                      WebkitBackdropFilter: "blur(8px)",
+                      border: "1px solid rgba(255,255,255,.28)",
+                      padding: "6px 14px",
+                      borderRadius: 999,
+                    }}
+                  >
+                    {c}
+                  </span>
+                ))}
             </div>
           </div>
           <div
@@ -193,7 +329,7 @@ export default function Onboarding({
               background: "var(--surface)",
               borderRadius: "28px 28px 0 0",
               padding: `22px 22px calc(20px + env(safe-area-inset-bottom) + ${insets.bottom}px)`,
-              boxShadow: "0 -10px 34px rgba(0,0,0,.16)",
+              boxShadow: "0 -2px 8px rgba(0,0,0,.10), 0 -18px 40px rgba(0,0,0,.16)",
               position: "relative",
               zIndex: 1,
             }}
@@ -281,11 +417,16 @@ export default function Onboarding({
             display: "flex",
             flexDirection: "column",
             padding: `${14 + insets.top}px 22px calc(20px + env(safe-area-inset-bottom) + ${insets.bottom}px)`,
-            animation: "mpRise .35s ease both",
+            animation: reduceMotion ? undefined : "mpRise .35s ease both",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingTop: 10 }}>
-            <BackBtn onClick={topBack} />
+            <BackBtn
+              onClick={() => {
+                haptic("light");
+                topBack();
+              }}
+            />
             <ProgressDots index={1} active="var(--brand)" inactive="var(--surface-2)" />
             <div style={{ width: 38 }} />
           </div>
@@ -297,7 +438,7 @@ export default function Onboarding({
                 <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z" />
               </svg>
             </div>
-            <div style={{ fontSize: 26, fontWeight: 850, letterSpacing: "-.4px" }}>{t(lang, "ob_lang_title")}</div>
+            <div style={{ fontSize: "clamp(22px, 6vw, 27px)", fontWeight: 850, letterSpacing: "-.4px" }}>{t(lang, "ob_lang_title")}</div>
             <div style={{ fontSize: 13.5, color: "var(--muted)", marginTop: 7, lineHeight: 1.5 }}>{t(lang, "ob_lang_sub")}</div>
           </div>
           <div role="radiogroup" aria-label={t(lang, "ob_lang_title")} style={{ display: "flex", flexDirection: "column", gap: 11, marginTop: 26 }}>
@@ -308,7 +449,10 @@ export default function Onboarding({
                   key={l.code}
                   role="radio"
                   aria-checked={sel}
-                  onClick={() => onChangeLang(l.code)}
+                  onClick={() => {
+                    haptic("selection");
+                    onChangeLang(l.code);
+                  }}
                   style={{
                     display: "flex",
                     alignItems: "center",
@@ -349,6 +493,7 @@ export default function Onboarding({
           <div style={{ flex: 1, minHeight: 20 }} />
           <button
             onClick={() => {
+              haptic("light");
               setSlide(0);
               setStep("welcome");
             }}
@@ -381,6 +526,10 @@ export default function Onboarding({
       <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
     </svg>,
   ];
+
+  const showSample = slide === 0 && (sampleQ || sampleLoading);
+  const dragT = dragging ? "none" : "transform .25s ease";
+
   return (
     <div style={fullScreen}>
       <div
@@ -389,38 +538,217 @@ export default function Onboarding({
           display: "flex",
           flexDirection: "column",
           padding: `${14 + insets.top}px 22px calc(20px + env(safe-area-inset-bottom) + ${insets.bottom}px)`,
+          position: "relative",
+          overflow: "hidden",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingTop: 10 }}>
-          <BackBtn onClick={topBack} />
-          <button onClick={onDone} style={{ border: "none", background: "none", color: "var(--muted)", fontSize: 13.5, fontWeight: 700, cursor: "pointer", padding: "8px 6px" }}>
+        {/* Fon-doira parallax (drag'дан sekinroq harakatlanadi) */}
+        <div style={{ position: "absolute", inset: 0, transform: `translateX(${dragX * 0.3}px)`, transition: dragT, pointerEvents: "none" }}>
+          <Circle top={40} right={-60} size={170} a={0.05} tint={cur.accent} />
+          <Circle bottom={120} left={-70} size={150} a={0.04} tint={cur.accent} />
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingTop: 10, position: "relative" }}>
+          <BackBtn
+            onClick={() => {
+              haptic("light");
+              topBack();
+            }}
+          />
+          <button
+            onClick={() => {
+              haptic("light");
+              onDone();
+            }}
+            disabled={!skipReady}
+            style={{
+              border: "none",
+              background: "none",
+              color: "var(--muted)",
+              fontSize: 13.5,
+              fontWeight: 700,
+              cursor: skipReady ? "pointer" : "default",
+              padding: "8px 6px",
+              opacity: skipReady ? 1 : 0,
+              pointerEvents: skipReady ? "auto" : "none",
+              transition: "opacity .3s ease",
+            }}
+          >
             {t(lang, "ob_skip")}
           </button>
         </div>
-        <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "10px 6px" }}>
-          <div
-            style={{
-              width: 134,
-              height: 134,
-              borderRadius: 42,
-              background: `color-mix(in srgb, ${cur.accent} 14%, transparent)`,
-              display: "grid",
-              placeItems: "center",
-              animation: "mpPop .5s ease both",
-            }}
-          >
-            {icons[slide]}
-          </div>
-          {slide === 0 && firstName && (
-            <div style={{ fontSize: 14, fontWeight: 750, color: cur.accent, marginTop: 22 }}>
-              {t(lang, "ob_hello").replace("{name}", firstName)}
-            </div>
+
+        <div
+          onTouchStart={onTouchStart}
+          onTouchMove={onTouchMove}
+          onTouchEnd={onTouchEnd}
+          style={{
+            flex: 1,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: showSample ? "stretch" : "center",
+            justifyContent: showSample ? "flex-start" : "center",
+            textAlign: showSample ? "left" : "center",
+            padding: showSample ? "6px 2px" : "10px 6px",
+            position: "relative",
+            transform: `translateX(${dragX}px)`,
+            transition: dragT,
+          }}
+        >
+          {showSample ? (
+            <>
+              <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 18 }}>
+                <div
+                  style={{
+                    width: 60,
+                    height: 60,
+                    borderRadius: 18,
+                    background: `color-mix(in srgb, ${cur.accent} 14%, transparent)`,
+                    display: "grid",
+                    placeItems: "center",
+                    flex: "none",
+                  }}
+                >
+                  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke={cur.accent} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+                    <rect x="9" y="3" width="6" height="4" rx="1" />
+                    <path d="m9 14 2 2 4-4" />
+                  </svg>
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  {firstName && (
+                    <div style={{ fontSize: 13, fontWeight: 750, color: cur.accent }}>
+                      {t(lang, "ob_hello").replace("{name}", firstName)}
+                    </div>
+                  )}
+                  <div style={{ fontSize: 19, fontWeight: 850 }}>{t(lang, cur.tKey)}</div>
+                </div>
+              </div>
+              <div style={{ fontSize: 12, fontWeight: 750, color: "var(--muted)", marginBottom: 8, textTransform: "uppercase", letterSpacing: 0.4 }}>
+                {t(lang, "ob_try_sample")}
+              </div>
+              {sampleLoading && !sampleQ && (
+                <div
+                  style={{
+                    height: 140,
+                    borderRadius: 16,
+                    background: "linear-gradient(90deg, var(--surface-2) 25%, var(--surface) 37%, var(--surface-2) 63%)",
+                    backgroundSize: "400% 100%",
+                    animation: reduceMotion ? undefined : "mpShimmer 1.4s ease infinite",
+                  }}
+                />
+              )}
+              {sampleQ && (
+                <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 16, padding: 16, boxShadow: "var(--shadow)" }}>
+                  <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 12, lineHeight: 1.42 }}>{sampleQ.content}</div>
+                  {sampleQ.options.map((o) => {
+                    const picked = samplePicked === o.id;
+                    let bg = "var(--surface-2)";
+                    let bd = "var(--border)";
+                    let cl = "var(--text)";
+                    if (samplePicked) {
+                      if (picked && sampleCorrect === true) {
+                        bg = "var(--correct-bg)";
+                        bd = "var(--green)";
+                        cl = "var(--green-d)";
+                      } else if (picked && sampleCorrect === false) {
+                        bg = "var(--wrong-bg)";
+                        bd = "var(--live)";
+                        cl = "var(--live)";
+                      } else {
+                        bg = "var(--surface-2)";
+                      }
+                    }
+                    return (
+                      <button
+                        key={o.id}
+                        disabled={!!samplePicked}
+                        onClick={() => pickSample(o.id)}
+                        style={{
+                          width: "100%",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 8,
+                          textAlign: "left",
+                          background: bg,
+                          border: `1.5px solid ${bd}`,
+                          color: cl,
+                          borderRadius: 12,
+                          padding: 11,
+                          marginBottom: 7,
+                          fontSize: 13.5,
+                          cursor: samplePicked ? "default" : "pointer",
+                        }}
+                      >
+                        <span>{o.text}</span>
+                        {picked && sampleCorrect != null && <b>{sampleCorrect ? "✓" : "✗"}</b>}
+                      </button>
+                    );
+                  })}
+                  {samplePicked && sampleCorrect != null && (
+                    <div style={{ marginTop: 8, fontSize: 12.5, fontWeight: 700, color: sampleCorrect ? "var(--green-d)" : "var(--live)" }}>
+                      {sampleCorrect ? t(lang, "ob_sample_correct") : t(lang, "ob_sample_wrong")}
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <div
+                style={{
+                  width: 134,
+                  height: 134,
+                  borderRadius: 42,
+                  background: `color-mix(in srgb, ${cur.accent} 14%, transparent)`,
+                  display: "grid",
+                  placeItems: "center",
+                  animation: reduceMotion ? undefined : "mpPop .5s ease both",
+                }}
+              >
+                {icons[slide]}
+              </div>
+              {slide === 0 && firstName && (
+                <div
+                  style={{
+                    fontSize: 14,
+                    fontWeight: 750,
+                    color: cur.accent,
+                    marginTop: 22,
+                    animation: reduceMotion ? undefined : "mpRise .4s ease .05s both",
+                  }}
+                >
+                  {t(lang, "ob_hello").replace("{name}", firstName)}
+                </div>
+              )}
+              <div
+                style={{
+                  fontSize: "clamp(20px, 5.5vw, 25px)",
+                  fontWeight: 850,
+                  marginTop: slide === 0 && firstName ? 6 : 30,
+                  letterSpacing: "-.3px",
+                  animation: reduceMotion ? undefined : "mpRise .4s ease .1s both",
+                }}
+              >
+                {t(lang, cur.tKey)}
+              </div>
+              <div
+                style={{
+                  fontSize: "clamp(13px, 3.6vw, 15px)",
+                  color: "var(--muted)",
+                  marginTop: 13,
+                  lineHeight: 1.62,
+                  maxWidth: 300,
+                  animation: reduceMotion ? undefined : "mpRise .4s ease .16s both",
+                }}
+              >
+                {t(lang, cur.dKey)}
+              </div>
+            </>
           )}
-          <div style={{ fontSize: 24, fontWeight: 850, marginTop: slide === 0 && firstName ? 6 : 30, letterSpacing: "-.3px" }}>
-            {t(lang, cur.tKey)}
-          </div>
-          <div style={{ fontSize: 14.5, color: "var(--muted)", marginTop: 13, lineHeight: 1.62, maxWidth: 300 }}>{t(lang, cur.dKey)}</div>
         </div>
+
         <div style={{ marginBottom: 22 }}>
           <ProgressDots index={2 + slide} active={cur.accent} inactive="var(--surface-2)" />
         </div>
@@ -449,7 +777,23 @@ function BackBtn({ onClick }: { onClick: () => void }) {
   );
 }
 
-function Circle({ top, left, right, bottom, size, a }: { top?: number; left?: number; right?: number; bottom?: number; size: number; a: number }) {
+function Circle({
+  top,
+  left,
+  right,
+  bottom,
+  size,
+  a,
+  tint,
+}: {
+  top?: number;
+  left?: number;
+  right?: number;
+  bottom?: number;
+  size: number;
+  a: number;
+  tint?: string;
+}) {
   return (
     <div
       style={{
@@ -461,7 +805,7 @@ function Circle({ top, left, right, bottom, size, a }: { top?: number; left?: nu
         width: size,
         height: size,
         borderRadius: "50%",
-        background: `rgba(255,255,255,${a})`,
+        background: tint ? `color-mix(in srgb, ${tint} ${Math.round(a * 100)}%, transparent)` : `rgba(255,255,255,${a})`,
       }}
     />
   );
