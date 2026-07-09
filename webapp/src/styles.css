@@ -14,7 +14,7 @@
   --header-bg: rgba(255,255,255,.82); --nav-bg: rgba(255,255,255,.9);
   --pad: 16px; --gap: 12px; --cardpad: 14px; --radius: 18px;
   /* Onboarding: oq matn ustidagi CTA tugmalar uchun qorong'ilashtirilgan aksentlar (WCAG AA ≥4.5:1). */
-  --brand-cta: #19678f; --live-cta: #8f2929; --cert-cta: #0b7a54;
+  --brand-cta: #19678f; --live-cta: #8f2929; --cert-cta: #0b7a54; --material-cta: #0c6e64;
   /* Onboarding: auth hero — o'ziga xos ko'k→binafsha duoton (generic Telegram-ko'k emas). */
   --onb-hero-1: #2AABEE; --onb-hero-2: #6d5ef0; --onb-hero-3: #4433a8;
 }

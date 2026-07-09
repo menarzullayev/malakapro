@@ -6,7 +6,7 @@ import { startAttempt, submitAnswer, getUserCount } from "../api";
 import type { TestListItem, Question } from "../types";
 
 /**
- * Onboarding — .dc.html `isOnboarding`/`vals_onboarding` 1:1 (3 qadam: auth→lang→welcome×3).
+ * Onboarding — .dc.html `isOnboarding`/`vals_onboarding` 1:1 (auth→lang→welcome×4).
  * Real ilova Telegram initData bilan avtomat autentifikatsiya qiladi, shuning uchun
  * bu ekran faqat BIRINCHI ochilishda ko'rsatiladi (App.tsx `mp_onboarded` localStorage
  * bayrog'i bilan gated); "continue" tugmasi haqiqiy auth'ни bloklamaydi.
@@ -29,9 +29,10 @@ const SLIDES = [
   { accent: "var(--brand)", ctaBg: "var(--brand-cta)", tKey: "ob_w1t", dKey: "ob_w1d" },
   { accent: "var(--live)", ctaBg: "var(--live-cta)", tKey: "ob_w2t", dKey: "ob_w2d" },
   { accent: "var(--cert)", ctaBg: "var(--cert-cta)", tKey: "ob_w3t", dKey: "ob_w3d" },
+  { accent: "var(--material)", ctaBg: "var(--material-cta)", tKey: "ob_w4t", dKey: "ob_w4d" },
 ] as const;
 
-const TOTAL_STEPS = 5; // auth + lang + 3 welcome slayd — yagona progress hisobi
+const TOTAL_STEPS = 2 + SLIDES.length; // auth + lang + har bir welcome slayd — yagona progress hisobi
 const SWIPE_THRESHOLD = 60;
 const SKIP_DELAY_MS = 1200;
 
@@ -54,8 +55,8 @@ function prefersReducedMotion(): boolean {
   }
 }
 
-/** 3 ta welcome-slayd ikonkasi bilan bir xil — hero-badge sikli va chip ikonkalari uchun. */
-function heroIcon(kind: 0 | 1 | 2, color: string, size: number) {
+/** Slayd/chip/hero-badge ikonkalari — bitta joyda (test/live+duel/sertifikat/kurs+material). */
+function heroIcon(kind: 0 | 1 | 2 | 3, color: string, size: number) {
   const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: color, strokeWidth: "1.7", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   if (kind === 0)
     return (
@@ -71,14 +72,21 @@ function heroIcon(kind: 0 | 1 | 2, color: string, size: number) {
         <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z" />
       </svg>
     );
+  if (kind === 2)
+    return (
+      <svg {...common}>
+        <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+        <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+        <path d="M4 22h16" />
+        <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+        <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+        <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+      </svg>
+    );
   return (
     <svg {...common}>
-      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
-      <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
-      <path d="M4 22h16" />
-      <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
-      <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
-      <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+      <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2Z" />
+      <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7Z" />
     </svg>
   );
 }
@@ -247,8 +255,9 @@ export default function Onboarding({
     }
   }
   function slideNext() {
-    haptic(slide < 2 ? "light" : "success");
-    if (slide < 2) setSlide(slide + 1);
+    const isLast = slide >= SLIDES.length - 1;
+    haptic(isLast ? "success" : "light");
+    if (!isLast) setSlide(slide + 1);
     else onDone();
   }
 
@@ -386,10 +395,11 @@ export default function Onboarding({
                 [
                   tests.length > 0 ? { icon: 0 as const, text: t(lang, "ob_chip_tests").replace("{n}", String(tests.length)) } : null,
                   { icon: 1 as const, text: t(lang, "nav_live") },
+                  { icon: 3 as const, text: t(lang, "ob_chip_courses") },
                   { icon: 2 as const, text: t(lang, "ob_chip_cert") },
                 ] as const
               )
-                .filter((c): c is { icon: 0 | 1 | 2; text: string } => Boolean(c))
+                .filter((c): c is { icon: 0 | 1 | 2 | 3; text: string } => Boolean(c))
                 .map((c) => (
                   <span
                     key={c.text}
@@ -613,24 +623,6 @@ export default function Onboarding({
 
   // ── WELCOME CAROUSEL ──
   const cur = SLIDES[slide] ?? SLIDES[0];
-  const icons = [
-    <svg key="0" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke={cur.accent} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
-      <rect x="9" y="3" width="6" height="4" rx="1" />
-      <path d="m9 14 2 2 4-4" />
-    </svg>,
-    <svg key="1" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke={cur.accent} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z" />
-    </svg>,
-    <svg key="2" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke={cur.accent} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
-      <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
-      <path d="M4 22h16" />
-      <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
-      <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
-      <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
-    </svg>,
-  ];
 
   const showSample = slide === 0 && (sampleQ || sampleLoading);
   const dragT = dragging ? "none" : "transform .25s ease";
@@ -714,11 +706,7 @@ export default function Onboarding({
                     flex: "none",
                   }}
                 >
-                  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke={cur.accent} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
-                    <rect x="9" y="3" width="6" height="4" rx="1" />
-                    <path d="m9 14 2 2 4-4" />
-                  </svg>
+                  {heroIcon(0, cur.accent, 30)}
                 </div>
                 <div style={{ minWidth: 0 }}>
                   {firstName && (
@@ -812,7 +800,7 @@ export default function Onboarding({
                   animation: reduceMotion ? undefined : "mpPop .5s ease both",
                 }}
               >
-                {icons[slide]}
+                {heroIcon(slide as 0 | 1 | 2 | 3, cur.accent, 64)}
               </div>
               {slide === 0 && firstName && (
                 <div
@@ -861,7 +849,7 @@ export default function Onboarding({
           onClick={slideNext}
           style={{ width: "100%", border: "none", borderRadius: 15, background: cur.ctaBg, color: "#fff", fontWeight: 800, fontSize: 16, padding: 16, cursor: "pointer", boxShadow: "0 10px 24px rgba(0,0,0,.16)" }}
         >
-          {slide < 2 ? t(lang, "ob_next") : t(lang, "ob_start")}
+          {slide < SLIDES.length - 1 ? t(lang, "ob_next") : t(lang, "ob_start")}
         </button>
       </div>
     </div>
