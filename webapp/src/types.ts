@@ -484,6 +484,18 @@ export interface WeakTopics {
   topics: WeakTopic[];
 }
 
+// №19: GET /user/readiness — faoliyat-agregat (prognoz emas), ochiq formula
+export interface Readiness {
+  ready: boolean;
+  score?: number;
+  accuracy?: number;
+  coveragePct?: number;
+  modulesCovered?: number;
+  modulesTotal?: number;
+  minTests: number;
+  testsCompleted: number;
+}
+
 export interface ReferralInfo {
   code: string;
   link: string;

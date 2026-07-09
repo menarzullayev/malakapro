@@ -15,6 +15,7 @@ import {
   getExamDate,
   setExamDate,
   getWeakTopics,
+  getReadiness,
 } from "../api";
 import { getTelegram, haptic, checkHomeScreenStatus, addToHomeScreen, shareViaTelegram } from "../telegram";
 import { UserAvatar } from "../UserAvatar";
@@ -31,6 +32,7 @@ import type {
   SimulatorListItem,
   MaterialModuleListItem,
   WeakTopics,
+  Readiness,
 } from "../types";
 
 /**
@@ -104,6 +106,7 @@ export function Home(props: HomeProps) {
   const [refCount, setRefCount] = useState<number | null>(null);
   const [refLink, setRefLink] = useState<string | null>(null);
   const [weak, setWeak] = useState<WeakTopics | null>(null);
+  const [readiness, setReadiness] = useState<Readiness | null>(null);
   const [examDate, setExamDateState] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshTick, setRefreshTick] = useState(0);
@@ -112,7 +115,7 @@ export function Home(props: HomeProps) {
     let alive = true;
     void (async () => {
       try {
-        const [st, wk, all, dc, atts, ref, exam, wt] = await Promise.all([
+        const [st, wk, all, dc, atts, ref, exam, wt, rd] = await Promise.all([
           getUserStats(),
           getLeaderboard("week"),
           getLeaderboard("all"),
@@ -121,6 +124,7 @@ export function Home(props: HomeProps) {
           getReferral(),
           getExamDate(),
           getWeakTopics(lang),
+          getReadiness(),
         ]);
         if (!alive) return;
         setStats(st);
@@ -132,6 +136,7 @@ export function Home(props: HomeProps) {
         setRefLink(ref.link);
         setExamDateState(exam.date);
         setWeak(wt);
+        setReadiness(rd);
       } catch {
         /* real ma'lumot yuklanmadi — halol bo'sh-holat qoladi */
       } finally {
@@ -707,6 +712,73 @@ export function Home(props: HomeProps) {
             <div style={{ fontSize: 19, fontWeight: 800, color: "var(--sim)" }}>{avgLabel}</div>
             <div style={{ fontSize: 10.5, color: "var(--muted)", marginTop: 1 }}>{t(lang, "h_avg")}</div>
           </div>
+        </div>
+      )}
+
+      {/* ── №19: tayyorgarlik ko'rsatkichi — ochiq formulali faoliyat-agregat (prognoz emas) ── */}
+      {readiness?.ready === true && readiness.score !== undefined && (
+        <div
+          style={{
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
+            borderRadius: 16,
+            padding: "13px 14px",
+            marginBottom: 14,
+            boxShadow: "var(--shadow)",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+                <span style={{ fontSize: 13.5, fontWeight: 800 }}>{t(lang, "rd_title")}</span>
+                <span style={{ fontSize: 10, color: "var(--faint)" }}>{t(lang, "rd_formula")}</span>
+              </div>
+              <div style={{ height: 7, borderRadius: 999, background: "var(--surface-2)", marginTop: 8, overflow: "hidden" }}>
+                <div
+                  style={{
+                    height: "100%",
+                    width: `${readiness.score}%`,
+                    background: readiness.score >= 70 ? "var(--green)" : readiness.score >= 40 ? "var(--gold)" : "var(--live)",
+                    borderRadius: 999,
+                    transition: "width .4s ease",
+                  }}
+                />
+              </div>
+              <div style={{ fontSize: 10.5, color: "var(--muted)", marginTop: 6 }}>
+                {t(lang, "rd_coverage", { covered: readiness.modulesCovered ?? 0, total: readiness.modulesTotal ?? 0 })}
+                {" · "}
+                {t(lang, "avg_accuracy")}: {readiness.accuracy}%
+              </div>
+            </div>
+            <div
+              style={{
+                flex: "none",
+                fontSize: 26,
+                fontWeight: 900,
+                color: readiness.score >= 70 ? "var(--green-d)" : readiness.score >= 40 ? "var(--gold)" : "var(--live)",
+              }}
+            >
+              {readiness.score}%
+            </div>
+          </div>
+        </div>
+      )}
+      {readiness?.ready === false && readiness.testsCompleted > 0 && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 9,
+            border: "1px dashed var(--border-2)",
+            borderRadius: 13,
+            padding: "9px 13px",
+            marginBottom: 14,
+            color: "var(--muted)",
+            fontSize: 12,
+          }}
+        >
+          <Icon name="trendUp" color="var(--faint)" size={15} />
+          {t(lang, "rd_locked", { n: readiness.minTests, done: readiness.testsCompleted })}
         </div>
       )}
 

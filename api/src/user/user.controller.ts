@@ -52,6 +52,11 @@ export class UserController {
     return { count: await this.users.userCount() };
   }
 
+  @Get("user/readiness")
+  readiness(@Req() req: { user: { sub: string } }) {
+    return this.users.readiness(req.user.sub);
+  }
+
   @Get("user/weak-topics")
   weakTopics(@Req() req: { user: { sub: string } }, @Query("lang") lang = "uz") {
     return this.users.weakTopics(req.user.sub, lang);

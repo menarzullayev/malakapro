@@ -362,6 +362,41 @@ export class UserService {
     return { ready: true, minAnswers: WEAK_TOPIC_MIN_ANSWERS, topics };
   }
 
+  /**
+   * №19: Tayyorgarlik ko'rsatkichi — PROGNOZ EMAS, faoliyat-agregat.
+   * Ochiq formula (UI'da ham ko'rsatiladi): score = 0.6·aniqlik + 0.4·modul-qamrov.
+   * Kamida READINESS_MIN_TESTS yakunlangan test bo'lmaguncha ready=false.
+   */
+  async readiness(userId: string) {
+    const MIN_TESTS = 3;
+    const testsCompleted = await this.prisma.attempt.count({
+      where: { userId, status: "completed" },
+    });
+    if (testsCompleted < MIN_TESTS) {
+      return { ready: false, minTests: MIN_TESTS, testsCompleted };
+    }
+    const logs = await this.prisma.answerLog.findMany({
+      where: { attempt: { userId } },
+      select: {
+        isCorrect: true,
+        attempt: { select: { test: { select: { moduleId: true } } } },
+      },
+    });
+    const total = logs.length;
+    const correct = logs.filter((l) => l.isCorrect).length;
+    const accuracy = total > 0 ? Math.round((correct / total) * 100) : 0;
+    const coveredIds = new Set(
+      logs.map((l) => l.attempt.test?.moduleId).filter((x): x is string => Boolean(x)),
+    );
+    const modulesTotal = await this.prisma.module.count({
+      where: { isDeleted: false, isActive: true, tests: { some: { isDeleted: false, isActive: true } } },
+    });
+    const modulesCovered = [...coveredIds].length;
+    const coveragePct = modulesTotal > 0 ? Math.round((Math.min(modulesCovered, modulesTotal) / modulesTotal) * 100) : 0;
+    const score = Math.round(0.6 * accuracy + 0.4 * coveragePct);
+    return { ready: true, score, accuracy, coveragePct, modulesCovered, modulesTotal, minTests: MIN_TESTS, testsCompleted };
+  }
+
   /** Foydalanuvchi O'ZI kiritgan attestatsiya sanasi (countdown uchun) — null bo'lishi mumkin. */
   async examDate(userId: string): Promise<{ date: string | null }> {
     const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { examDate: true } });

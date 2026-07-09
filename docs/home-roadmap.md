@@ -35,7 +35,7 @@
 - [ ] №14 Bot re-engagement (cron + streak/live/vazifa xabarlari, opt-out, deep-link)
 - [x] №16 Zaif mavzular paneli — GET /user/weak-topics + Home kartasi (ca54084)
 - [ ] №15 Kunlik vazifalar — 3 quest + claim (server-verified)
-- [ ] №19 Readiness skori (ochiq formula, faoliyat-agregat)
+- [x] №19 Readiness skori — GET /user/readiness + Home gauge (formula UI'da ochiq)
 - [ ] №21 E'lonlar banneri (Announcement jadvali + admin CRUD)
 - [ ] №20 Streak freeze (haftada 1; kalendarda ochiq belgi)
 - [ ] №23 Faollik kalendari (heatmap) + 7 kunlik progressiv mukofot

@@ -63,6 +63,7 @@ import type {
   TestListItem,
   TierInfo,
   UserLeaderboard,
+  Readiness,
   WeakTopics,
 } from "./types";
 
@@ -374,6 +375,9 @@ export function getUserCount(): Promise<{ count: number }> {
 }
 export function getWeakTopics(lang: string): Promise<WeakTopics> {
   return req<WeakTopics>(`/user/weak-topics?lang=${lang}`);
+}
+export function getReadiness(): Promise<Readiness> {
+  return req<Readiness>("/user/readiness");
 }
 export function getExamDate(): Promise<{ date: string | null }> {
   return req<{ date: string | null }>("/user/exam-date");
