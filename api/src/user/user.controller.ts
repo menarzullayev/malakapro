@@ -1,11 +1,36 @@
-import { Body, Controller, Get, Post, Query, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Param, Post, Query, Req, Res, UseGuards } from "@nestjs/common";
 import { JwtGuard } from "../auth/jwt.guard";
 import { UserService } from "./user.service";
+
+/** Express Response'ning bizga kerak minimal qismi (rasm binary uzatish). */
+interface ImgResponseLike {
+  statusCode: number;
+  setHeader(name: string, value: string): void;
+  end(data?: Buffer): void;
+}
 
 @UseGuards(JwtGuard)
 @Controller()
 export class UserController {
   constructor(private readonly users: UserService) {}
+
+  /**
+   * Profil surati proxy — leaderboard'дагi BOSHQA foydalanuvchilar avatarlari uchun.
+   * 200 + rasm baytlari yoki 404 (surat yo'q/maxfiy — frontend initials fallback).
+   */
+  @Get("users/:id/avatar")
+  async avatar(@Param("id") id: string, @Res({ passthrough: false }) res: ImgResponseLike) {
+    const img = await this.users.avatar(id);
+    if (!img) {
+      res.statusCode = 404;
+      res.setHeader("Cache-Control", "private, max-age=3600");
+      res.end();
+      return;
+    }
+    res.setHeader("Content-Type", img.mime);
+    res.setHeader("Cache-Control", "private, max-age=21600");
+    res.end(img.data);
+  }
 
   @Get("user/referral")
   referral(@Req() req: { user: { sub: string } }) {

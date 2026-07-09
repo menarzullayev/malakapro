@@ -5,6 +5,7 @@ import type { UserLeaderboard, UserLeaderboardRow } from "../types";
 import { t, type Lang } from "../i18n";
 import { Icon } from "../icons";
 import { fmt } from "../theme";
+import { UserAvatar } from "../UserAvatar";
 
 /**
  * Reyting — spec `vals_reyting` (1822-1877) 1:1: davr segmenti (hafta/umumiy),
@@ -60,15 +61,15 @@ function PodiumCol({ row, rank }: { row: UserLeaderboardRow; rank: number }) {
           <Icon name="crown" color="var(--gold)" size={22} />
         </div>
       )}
-      <div
+      <UserAvatar
+        userId={row.userId}
+        size={sz}
+        fallback={initialsOf(row.fullName)}
         style={{
-          width: sz, height: sz, borderRadius: "50%", background: avColor(row), display: "grid",
-          placeItems: "center", color: "#fff", fontWeight: 800, fontSize: first ? 21 : 17,
+          background: avColor(row), fontSize: first ? 21 : 17,
           border: `3px solid ${col}`, boxShadow: `0 6px 16px ${soft(col, 0.4)}`,
         }}
-      >
-        {initialsOf(row.fullName)}
-      </div>
+      />
       <div style={{ fontSize: 12, fontWeight: 750, maxWidth: 96, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", textAlign: "center" }}>
         {(row.fullName ?? row.userId).split(/\s+/)[0]}
       </div>
@@ -149,9 +150,12 @@ export function LeaderboardBoard({ lang, user }: { lang: Lang; user: UserDto | n
               <div style={{ fontSize: 22, fontWeight: 900, color: "#fff", lineHeight: 1 }}>{me ? me.rank : "—"}</div>
               <div style={{ fontSize: 8.5, letterSpacing: 0.5, color: "rgba(255,255,255,.8)", marginTop: 2 }}>{t(lang, "rank_word")}</div>
             </div>
-            <div style={{ width: 42, height: 42, flex: "none", borderRadius: "50%", background: "rgba(255,255,255,.2)", display: "grid", placeItems: "center", color: "#fff", fontWeight: 800, fontSize: 14, border: "2px solid rgba(255,255,255,.55)" }}>
-              {initialsOf(me?.fullName ?? user?.fullName)}
-            </div>
+            <UserAvatar
+              userId={me?.userId ?? user?.id}
+              size={42}
+              fallback={initialsOf(me?.fullName ?? user?.fullName)}
+              style={{ background: "rgba(255,255,255,.2)", fontSize: 14, border: "2px solid rgba(255,255,255,.55)" }}
+            />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 10.5, color: "rgba(255,255,255,.85)", fontWeight: 700 }}>{t(lang, "your_place")}</div>
               <div style={{ fontSize: 14.5, fontWeight: 800, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
@@ -183,9 +187,7 @@ export function LeaderboardBoard({ lang, user }: { lang: Lang; user: UserDto | n
                     }}
                   >
                     <span style={{ width: 20, textAlign: "center", fontSize: 14, fontWeight: 800, color: "var(--muted)" }}>{r.rank}</span>
-                    <div style={{ width: 38, height: 38, flex: "none", borderRadius: "50%", background: avColor(r), display: "grid", placeItems: "center", color: "#fff", fontSize: 13, fontWeight: 800 }}>
-                      {initialsOf(r.fullName)}
-                    </div>
+                    <UserAvatar userId={r.userId} size={38} fallback={initialsOf(r.fullName)} style={{ background: avColor(r), fontSize: 13 }} />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 13.5, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                         {r.fullName ?? r.userId.slice(0, 8)}

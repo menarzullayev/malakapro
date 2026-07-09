@@ -307,6 +307,51 @@ export function verifyCertificate(code: string): Promise<{
   return req(`/certificates/${encodeURIComponent(code)}/verify`, {}, { auth: false });
 }
 
+// ─────────────── Profil surati (server proxy, blob kesh) ───────────────
+// Backend GET /users/:id/avatar Telegram Bot API'дан suratni o'zi yuklab proxy
+// qiladi (BOT_TOKEN clientga chiqmaydi). Bu yerda blob URL sessiya keshi.
+const avatarUrlCache = new Map<string, string | null>();
+const avatarInflight = new Map<string, Promise<string | null>>();
+
+/** Sinxron kesh-qarash — birinchi render flickersiz bo'lishi uchun. */
+export function peekAvatarUrl(userId?: string | null): string | null {
+  return userId ? (avatarUrlCache.get(userId) ?? null) : null;
+}
+
+/**
+ * Profil suratini yuklaydi (auth bilan) va blob URL qaytaradi.
+ * 404 ("surat yo'q/maxfiy") sessiya davomida keshlanadi; tarmoq/auth
+ * xatolari keshlanmaydi — keyingi renderда qayta uriniladi.
+ */
+export function fetchAvatarUrl(userId: string): Promise<string | null> {
+  if (avatarUrlCache.has(userId)) return Promise.resolve(avatarUrlCache.get(userId) ?? null);
+  const inflight = avatarInflight.get(userId);
+  if (inflight) return inflight;
+  const p = (async (): Promise<string | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/users/${userId}/avatar`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("access_token") ?? ""}` },
+      });
+      if (res.status === 404) {
+        avatarUrlCache.set(userId, null);
+        return null;
+      }
+      if (!res.ok) return null;
+      const blob = await res.blob();
+      if (blob.size === 0) return null;
+      const url = URL.createObjectURL(blob);
+      avatarUrlCache.set(userId, url);
+      return url;
+    } catch {
+      return null;
+    } finally {
+      avatarInflight.delete(userId);
+    }
+  })();
+  avatarInflight.set(userId, p);
+  return p;
+}
+
 // ─────────────── Referral / Reyting / Profil (M6) ───────────────
 export function getReferral(): Promise<ReferralInfo> {
   return req<ReferralInfo>("/user/referral");

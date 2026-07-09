@@ -7,6 +7,7 @@ import { t, bcp47 } from "../i18n";
 import type { Lang } from "../i18n";
 import { getUserStats, getLeaderboard, getDailyChallenge } from "../api";
 import { getTelegram } from "../telegram";
+import { UserAvatar } from "../UserAvatar";
 import type { ProfileStats, TestListItem, LiveTestListItem, UserLeaderboardRow, DailyChallenge } from "../types";
 
 /**
@@ -154,6 +155,7 @@ export function Home(props: HomeProps) {
   // ── weekly top-3 (REAL reyting; bo'sh bo'lsa halol bo'sh-holat) ──
   const topRows = weekly.slice(0, 3).map((r, idx) => ({
     rank: r.rank,
+    userId: r.userId,
     ini: initialsOf(r.fullName ?? r.userId),
     name: r.fullName ?? r.userId.slice(0, 8),
     score: r.totalScore,
@@ -419,22 +421,7 @@ export function Home(props: HomeProps) {
             }}
           >
             <span style={{ width: 26, flex: "none", textAlign: "center", fontSize: 15 }}>{MEDALS[r.rank - 1] ?? r.rank}</span>
-            <div
-              style={{
-                width: 30,
-                height: 30,
-                flex: "none",
-                borderRadius: "50%",
-                background: r.av,
-                display: "grid",
-                placeItems: "center",
-                color: "#fff",
-                fontSize: 12,
-                fontWeight: 800,
-              }}
-            >
-              {r.ini}
-            </div>
+            <UserAvatar userId={r.userId} size={30} fallback={r.ini} style={{ background: r.av, fontSize: 12 }} />
             <span style={{ flex: 1, fontSize: 13, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</span>
             <span style={{ flex: "none", fontSize: 13, fontWeight: 800, color: "var(--gold)" }}>{fmt(r.score)}</span>
           </div>

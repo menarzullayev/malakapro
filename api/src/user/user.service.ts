@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { RedisService } from "../redis/redis.service";
 import { extendByDays } from "../payment/subscription";
 import { profileStats, rankUsers, referralReward } from "./ranking";
 
@@ -11,9 +12,84 @@ import { profileStats, rankUsers, referralReward } from "./ranking";
 const REF_PREFIX = "ref_";
 const REWARD_PER_REFERRAL = Number(process.env.REFERRAL_REWARD_DAYS ?? 3);
 
+const AVATAR_TTL = 21600; // 6 soat — profil surati kam o'zgaradi
+const AVATAR_NEG_TTL = 3600; // "surat yo'q" ham keshlanadi (Telegram API'ni urmaslik uchun)
+const AVATAR_MAX_BYTES = 1_000_000; // eng kichik PhotoSize ~5-30KB; himoya chegarasi
+
 @Injectable()
 export class UserService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly redis: RedisService,
+  ) {}
+
+  /**
+   * Foydalanuvchi profil surati — Telegram Bot API orqali server-side proxy.
+   * Frontend to'g'ridan-to'g'ri Telegram fayl-URL'ini ololmaydi (u tarkibida
+   * BOT_TOKEN ochiq bo'ladi) — shu sabab rasm baytlari shu yerda yuklanib,
+   * Redis'да keshlanadi va clientga toza binary sifatida uzatiladi.
+   * null — surat yo'q yoki maxfiylik cheklagan (frontend halol initials fallback).
+   */
+  async avatar(userId: string): Promise<{ mime: string; data: Buffer } | null> {
+    const cacheKey = `avatar:v2:${userId}`; // v2: mime normallashtirish (octet-stream→jpeg)dan keyin
+    const hit = await this.redis.get(cacheKey);
+    if (hit !== null) {
+      if (hit === "0") return null;
+      const sep = hit.indexOf("|");
+      if (sep > 0) return { mime: hit.slice(0, sep), data: Buffer.from(hit.slice(sep + 1), "base64") };
+    }
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { telegramId: true },
+    });
+    if (!user) throw new NotFoundException("Foydalanuvchi topilmadi");
+    const img = await this.fetchTelegramAvatar(user.telegramId);
+    if (!img) {
+      await this.redis.set(cacheKey, "0", AVATAR_NEG_TTL);
+      return null;
+    }
+    await this.redis.set(cacheKey, `${img.mime}|${img.data.toString("base64")}`, AVATAR_TTL);
+    return img;
+  }
+
+  /** getUserProfilePhotos → getFile → yuklab olish. Har qanday xatoda null (halol fallback). */
+  private async fetchTelegramAvatar(telegramId: string): Promise<{ mime: string; data: Buffer } | null> {
+    const token = process.env.BOT_TOKEN;
+    if (!token) return null;
+    const api = `https://api.telegram.org/bot${token}`;
+    try {
+      const photosRes = await fetch(`${api}/getUserProfilePhotos?user_id=${telegramId}&limit=1`, {
+        signal: AbortSignal.timeout(8000),
+      });
+      const photos = (await photosRes.json()) as {
+        ok: boolean;
+        result?: { photos?: { file_id: string }[][] };
+      };
+      // PhotoSize massivi kichikdan kattaga tartiblangan; [0] (~160px) 24-58px doiralar uchun yetarli.
+      const fileId = photos.ok ? photos.result?.photos?.[0]?.[0]?.file_id : undefined;
+      if (!fileId) return null;
+      const fileRes = await fetch(`${api}/getFile?file_id=${encodeURIComponent(fileId)}`, {
+        signal: AbortSignal.timeout(8000),
+      });
+      const file = (await fileRes.json()) as { ok: boolean; result?: { file_path?: string } };
+      const path = file.ok ? file.result?.file_path : undefined;
+      if (!path) return null;
+      // DIQQAT: bu URL tarkibida BOT_TOKEN bor — faqat server ichida, clientga chiqmaydi.
+      const imgRes = await fetch(`https://api.telegram.org/file/bot${token}/${path}`, {
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!imgRes.ok) return null;
+      const data = Buffer.from(await imgRes.arrayBuffer());
+      if (data.length === 0 || data.length > AVATAR_MAX_BYTES) return null;
+      // Telegram fayl-serveri odatda application/octet-stream qaytaradi; profil
+      // suratlari doim JPEG — aniq rasm-mime bo'lmasa normallashtiramiz.
+      const rawMime = imgRes.headers.get("content-type") ?? "";
+      const mime = rawMime.startsWith("image/") ? rawMime : "image/jpeg";
+      return { mime, data };
+    } catch {
+      return null; // tarmoq/timeout — surat yo'q kabi (keyingi TTL'да qayta uriniladi)
+    }
+  }
 
   /** Referral kodini userId'дан yasaydi (deep-link start-param). */
   private refCode(userId: string): string {
