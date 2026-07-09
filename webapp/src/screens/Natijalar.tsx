@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { UserDto } from "@malakapro/shared";
 import { getUserStats, getMyAttempts, getMySimulatorAttempts } from "../api";
 import type { ProfileStats, AttemptHistoryItem, SimulatorAttemptHistoryItem } from "../types";
-import { t, type Lang } from "../i18n";
+import { t, bcp47, type Lang } from "../i18n";
 import { LeaderboardBoard } from "./Reyting";
 import { StatsCard } from "./Profile";
 
@@ -31,7 +31,7 @@ interface AttemptRow {
 
 function fmtWhen(iso: string, lang: Lang): string {
   try {
-    return new Date(iso).toLocaleDateString(lang === "ru" ? "ru-RU" : lang === "en" ? "en-US" : "uz-UZ", {
+    return new Date(iso).toLocaleDateString(bcp47(lang), {
       day: "numeric",
       month: "short",
     });

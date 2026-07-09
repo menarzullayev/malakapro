@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 import type { UserDto } from "@malakapro/shared";
 import { Icon } from "../icons";
 import { fmt } from "../theme";
-import { t } from "../i18n";
+import { t, bcp47 } from "../i18n";
 import type { Lang } from "../i18n";
 import { getUserStats, getLeaderboard, getDailyChallenge } from "../api";
 import type { ProfileStats, TestListItem, LiveTestListItem, UserLeaderboardRow, DailyChallenge } from "../types";
@@ -141,7 +141,7 @@ export function Home(props: HomeProps) {
   // ── live banner (faqat REAL jonli test mavjud bo'lsa ko'rsatiladi) ──
   const liveItem = liveTests[0];
   const liveWhen = liveItem?.scheduledTime
-    ? new Date(liveItem.scheduledTime).toLocaleString(lang === "ru" ? "ru-RU" : lang === "en" ? "en-US" : "uz-UZ", {
+    ? new Date(liveItem.scheduledTime).toLocaleString(bcp47(lang), {
         day: "numeric",
         month: "short",
         hour: "2-digit",

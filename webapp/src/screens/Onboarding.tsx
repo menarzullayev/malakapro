@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { UserDto } from "@malakapro/shared";
-import { t, type Lang } from "../i18n";
+import { t, LANGS, LANG_META, type Lang } from "../i18n";
 import { haptic, getSafeAreaInsets, getTelegram } from "../telegram";
 import { startAttempt, submitAnswer, getUserCount } from "../api";
 import type { TestListItem, Question } from "../types";
@@ -16,12 +16,6 @@ import type { TestListItem, Question } from "../types";
  * Shu sabab "Davom etish" tugmasi ORQASIDA HECH QANDAY haqiqiy kutish yo'q — faqat
  * qisqa tasdiq-animatsiya (soxta "yuklanmoqda" spinner emas, honest micro-transition).
  */
-
-const LANG_DATA: { code: Lang; flag: string; native: string; sub: string }[] = [
-  { code: "uz", flag: "🇺🇿", native: "O‘zbekcha", sub: "Uzbek" },
-  { code: "ru", flag: "🇷🇺", native: "Русский", sub: "Russian" },
-  { code: "en", flag: "🇬🇧", native: "English", sub: "English" },
-];
 
 // accent — dekorativ elementlar (ikonka/nuqta) uchun CSS token; ctaBg — tugma foni,
 // oq matn bilan WCAG AA (≥4.5:1) kontrastini ta'minlaydigan qorong'ilashtirilgan variant.
@@ -564,16 +558,17 @@ export default function Onboarding({
             <div style={{ fontSize: 13.5, color: "var(--muted)", marginTop: 7, lineHeight: 1.5 }}>{t(lang, "ob_lang_sub")}</div>
           </div>
           <div role="radiogroup" aria-label={t(lang, "ob_lang_title")} style={{ display: "flex", flexDirection: "column", gap: 11, marginTop: 26 }}>
-            {LANG_DATA.map((l) => {
-              const sel = lang === l.code;
+            {LANGS.map((code) => {
+              const l = LANG_META[code];
+              const sel = lang === code;
               return (
                 <button
-                  key={l.code}
+                  key={code}
                   role="radio"
                   aria-checked={sel}
                   onClick={() => {
                     haptic("selection");
-                    onChangeLang(l.code);
+                    onChangeLang(code);
                   }}
                   style={{
                     display: "flex",
@@ -593,7 +588,7 @@ export default function Onboarding({
                   <span style={{ fontSize: 29, lineHeight: 1 }}>{l.flag}</span>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 15.5, fontWeight: 750 }}>{l.native}</div>
-                    <div style={{ fontSize: 12, color: "var(--muted)" }}>{l.sub}</div>
+                    <div style={{ fontSize: 12, color: "var(--muted)" }}>{l.enName}</div>
                   </div>
                   <span
                     style={{
