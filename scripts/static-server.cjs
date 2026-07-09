@@ -5,6 +5,9 @@ const path = require("path");
 
 const ROOT = path.join(__dirname, "..", "webapp", "dist");
 const PORT = Number(process.env.STATIC_PORT || 8011);
+// Ops: Claude usage dashboard — build'da o'chmaydigan alohida ildizdan (maxfiy prefiks)
+const USAGE_PREFIX = "/usage-f18f38e9f8";
+const USAGE_ROOT = "/home/hsm/apps/usage-monitor/public";
 const MIME = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript",
@@ -44,6 +47,29 @@ function serveIndex(res) {
 http
   .createServer((req, res) => {
     let p = decodeURIComponent((req.url || "/").split("?")[0]);
+    if (p === USAGE_PREFIX || p.startsWith(USAGE_PREFIX + "/")) {
+      let up = p.slice(USAGE_PREFIX.length) || "/";
+      if (up === "/") up = "/index.html";
+      const ufp = path.join(USAGE_ROOT, up);
+      if (!ufp.startsWith(USAGE_ROOT)) {
+        res.writeHead(403);
+        res.end();
+        return;
+      }
+      fs.readFile(ufp, (err, data) => {
+        if (err) {
+          res.writeHead(404);
+          res.end("not found");
+          return;
+        }
+        res.writeHead(200, {
+          "Content-Type": MIME[path.extname(ufp)] || "application/octet-stream",
+          "Cache-Control": "no-cache, must-revalidate",
+        });
+        res.end(data);
+      });
+      return;
+    }
     if (p === "/") p = "/index.html";
     const fp = path.join(ROOT, p);
     if (!fp.startsWith(ROOT)) {
