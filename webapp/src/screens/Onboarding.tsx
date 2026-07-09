@@ -142,11 +142,20 @@ export default function Onboarding({
   const [reduceMotion] = useState(prefersReducedMotion);
   const firstName = firstNameOf(user?.fullName);
 
+  // Telegram akkaunt-tasdiqlash kartochkasi uchun HAQIQIY avatar (rasm bo'lsa
+  // rasm, bo'lmasa Telegram'ning o'z rangli-bosh-harflar avatari) — bu yerda
+  // to'g'ri, chunki kartaning maqsadi aynan "Telegram tasdiqlagan shaxs" ekanini
+  // ko'rsatish. Yuklanmasa (onError) — halol fallback: initialsOf().
+  const [accountPhotoBroken, setAccountPhotoBroken] = useState(false);
+  const accountPhotoUrl = getTelegram()?.initDataUnsafe?.user?.photo_url;
+  const showAccountPhoto = Boolean(accountPhotoUrl) && !accountPhotoBroken;
+
   // Auth-hero badge: 3 ta ikonka aylanadi (test/Live+Duel/sertifikat, dekorativ).
   // ESLATMA: Telegram `photo_url` haqiqiy yuklangan surat bo'lmasa ham BO'SH
   // QOLMAYDI — o'zining rangli-bosh-harflar avatarini URL sifatida qaytaradi
-  // (pastdagi hisob-kartochkasidagi bilan bir xil natija) — shu sabab bu
-  // maydonni "haqiqiy surat bormi" belgisi sifatida ishlatib bo'lmaydi.
+  // (yuqoridagi hisob-kartochkasidagi bilan bir xil natija) — shu sabab bu
+  // maydonni "haqiqiy surat bormi" belgisi sifatida hero-badge uchun ishlatib
+  // bo'lmaydi (u yerda faqat dekorativ ikonka-sikl ishlatiladi).
   const [heroIconIdx, setHeroIconIdx] = useState(0);
   useEffect(() => {
     if (reduceMotion) return;
@@ -428,9 +437,19 @@ export default function Onboarding({
                   color: "#fff",
                   fontWeight: 800,
                   fontSize: 16,
+                  overflow: "hidden",
                 }}
               >
-                {initialsOf(user?.fullName)}
+                {showAccountPhoto ? (
+                  <img
+                    src={accountPhotoUrl}
+                    alt=""
+                    onError={() => setAccountPhotoBroken(true)}
+                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                  />
+                ) : (
+                  initialsOf(user?.fullName)
+                )}
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 15, fontWeight: 750, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
