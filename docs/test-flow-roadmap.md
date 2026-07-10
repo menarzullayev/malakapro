@@ -28,14 +28,14 @@
 - [x] T22 Finish modalidan javobsiz savolga sakrash (S)
 - [x] T24 Progress bar answeredCount asosiga (S)
 
-## 4-bosqich — Pedagogik yadro
-- [ ] T17 Topic kesimida natija breakdown (M)
-- [ ] T30 Zaif mavzu → maqsadli mashq deep-link (M)
-- [ ] T12 Xatolar banki + "Xatolarimdan test" rejimi (M)
-- [ ] T11 [№18] Spaced-repetition takrorlash navbati (1/3/7/16 kun, lazy) (L)
-- [ ] T10 [№24] Mashq rejimi + Question.explanation izohlari (L, parallel start)
-- [ ] T15 Interleaving takror sessiyalarda (S, T11/T12'dan keyin)
-- [ ] T14 Leech-detektor + admin "eng ko'p xato savollar" (M)
+## 4-bosqich — Pedagogik yadro — ✅ BAJARILDI (a7f158a, 16/16 jonli verify)
+- [x] T17 Topic kesimida natija breakdown (M) — eslatma: kontentda savollarga topicId biriktirish kerak (admin-kuration)
+- [x] T30 Zaif mavzu → maqsadli mashq deep-link (M)
+- [x] T12 Xatolar banki + "Xatolarimdan test" rejimi (M)
+- [x] T11 [№18] Spaced-repetition takrorlash navbati (1/3/7/16 kun, lazy) (L)
+- [x] T10 [№24] Mashq rejimi + QuestionTranslation.explanation izohlari (L) — izoh kontenti admin tomonidan to'ldiriladi
+- [x] T15 Interleaving takror sessiyalarda (S)
+- [x] T14 Leech-detektor (suspended + hint) (M) — admin "eng ko'p xato savollar" ro'yxati keyinroq
 
 ## 5-bosqich — Imtihon-sim va sayqal
 - [ ] T13 To'liq CBT semantikasi (paletteMode, reveal yo'q, fullscreen+lockOrientation) (L)
