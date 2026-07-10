@@ -4,6 +4,7 @@ import { UserService } from "./user.service";
 import { EngagementService } from "./engagement.service";
 import { ReengageService } from "./reengage.service";
 import { PathService } from "./path.service";
+import { GroupService } from "./group.service";
 
 /** Express Response'ning bizga kerak minimal qismi (rasm binary uzatish). */
 interface ImgResponseLike {
@@ -20,6 +21,7 @@ export class UserController {
     private readonly engagement: EngagementService,
     private readonly reengage: ReengageService,
     private readonly path: PathService,
+    private readonly groups: GroupService,
   ) {}
 
   /**
@@ -53,6 +55,32 @@ export class UserController {
   @Get("user/daily-challenge")
   dailyChallenge(@Req() req: { user: { sub: string } }) {
     return this.users.dailyChallenge(req.user.sub);
+  }
+
+  // ─────────────── [№22/25] Jamoa va liga ───────────────
+  @Get("groups/me")
+  myGroup(@Req() req: { user: { sub: string } }) {
+    return this.groups.myGroup(req.user.sub);
+  }
+
+  @Get("groups/leaderboard")
+  groupLeaderboard() {
+    return this.groups.leaderboard();
+  }
+
+  @Post("groups")
+  createGroup(@Req() req: { user: { sub: string } }, @Body() b: { name: string }) {
+    return this.groups.create(req.user.sub, b.name);
+  }
+
+  @Post("groups/join")
+  joinGroup(@Req() req: { user: { sub: string } }, @Body() b: { code: string }) {
+    return this.groups.join(req.user.sub, b.code);
+  }
+
+  @Post("groups/:id/leave")
+  leaveGroup(@Req() req: { user: { sub: string } }, @Param("id") id: string) {
+    return this.groups.leave(req.user.sub, id);
   }
 
   // [№17] Tayyorgarlik yo'li

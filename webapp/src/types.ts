@@ -911,3 +911,31 @@ export interface PathData {
   nodes: PathNode[];
   progress: number;
 }
+
+// [№22/25] Jamoa va liga
+export interface GroupMemberRow {
+  userId: string;
+  fullName: string;
+  score: number;
+  rank: number;
+}
+export interface MyGroup {
+  group: {
+    id: string;
+    name: string;
+    code: string | null;
+    isOwner: boolean;
+    memberCount: number;
+    totalScore: number;
+    division: string | null;
+    nextDivisionAt: number | null;
+  } | null;
+  members?: GroupMemberRow[];
+}
+export interface GroupLeaderboardRow {
+  id: string;
+  name: string;
+  memberCount: number;
+  totalScore: number;
+  rank: number;
+}

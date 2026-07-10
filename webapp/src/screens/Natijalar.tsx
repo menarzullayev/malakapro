@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { UserDto } from "@malakapro/shared";
-import { getUserStats, getMyAttempts, getMySimulatorAttempts } from "../api";
-import type { ProfileStats, AttemptHistoryItem, SimulatorAttemptHistoryItem } from "../types";
+import { getUserStats, getMyAttempts, getMySimulatorAttempts, getMyGroup, getGroupLeaderboard, createGroup, joinGroup, leaveGroup } from "../api";
+import type { ProfileStats, AttemptHistoryItem, SimulatorAttemptHistoryItem, MyGroup, GroupLeaderboardRow } from "../types";
 import { t, bcp47, type Lang } from "../i18n";
 import { LeaderboardBoard } from "./Reyting";
 import { StatsCard } from "./Profile";
@@ -115,7 +115,7 @@ export function Natijalar({
   /** [T28] yakunlangan urinish → to'liq tahlil */
   readonly onOpenReview: (attemptId: string) => void;
 }) {
-  const [sub, setSub] = useState<"rank" | "stats">("rank");
+  const [sub, setSub] = useState<"rank" | "team" | "stats">("rank");
   const [stats, setStats] = useState<ProfileStats | null>(null);
   const [attempts, setAttempts] = useState<AttemptRow[] | null>(null);
 
@@ -163,11 +163,14 @@ export function Natijalar({
     <div style={{ padding: "2px 16px 96px", maxWidth: 560, margin: "0 auto" }}>
       <div style={{ display: "flex", gap: 6, background: "var(--surface-2)", borderRadius: 13, padding: 5, marginTop: 8, marginBottom: 4 }}>
         <button onClick={() => setSub("rank")} style={sub === "rank" ? subOn : subOff}>{t(lang, "sub_rank")}</button>
+        <button onClick={() => setSub("team")} style={sub === "team" ? subOn : subOff}>{t(lang, "sub_team")}</button>
         <button onClick={() => setSub("stats")} style={sub === "stats" ? subOn : subOff}>{t(lang, "sub_stats")}</button>
       </div>
 
       {sub === "rank" ? (
         <LeaderboardBoard lang={lang} user={user} />
+      ) : sub === "team" ? (
+        <TeamPanel lang={lang} />
       ) : (
         <div style={{ paddingTop: 12 }}>
           {stats ? (
@@ -178,6 +181,172 @@ export function Natijalar({
           ) : (
             <p style={{ opacity: 0.6, textAlign: "center", padding: "40px 0", color: "var(--muted)" }}>{t(lang, "loading")}</p>
           )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+/** [№22/25] Jamoa paneli — kod bilan qo'shilish/yaratish, a'zolar reytingi, jamoalar top. */
+function TeamPanel({ lang }: { readonly lang: Lang }) {
+  const [mine, setMine] = useState<MyGroup | null>(null);
+  const [board, setBoard] = useState<GroupLeaderboardRow[]>([]);
+  const [code, setCode] = useState("");
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const [g, b] = await Promise.all([
+        getMyGroup().catch(() => null),
+        getGroupLeaderboard().catch(() => ({ groups: [] as GroupLeaderboardRow[] })),
+      ]);
+      if (!alive) return;
+      setMine(g);
+      setBoard(b.groups);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [tick]);
+
+  const cardBase = {
+    background: "var(--surface)",
+    border: "1px solid var(--border)",
+    borderRadius: 16,
+    padding: 15,
+    boxShadow: "var(--shadow)",
+    marginTop: 12,
+  } as const;
+  const inputStyle = {
+    width: "100%",
+    border: "1px solid var(--border)",
+    borderRadius: 11,
+    padding: "11px 12px",
+    fontSize: 13,
+    background: "var(--surface-2)",
+    color: "var(--text)",
+    outline: "none",
+    fontFamily: "inherit",
+  } as const;
+
+  if (mine === null) return <p style={{ opacity: 0.6, textAlign: "center", padding: "40px 0", color: "var(--muted)" }}>{t(lang, "loading")}</p>;
+
+  return (
+    <div style={{ paddingTop: 12 }}>
+      {!mine.group ? (
+        <>
+          <div style={cardBase}>
+            <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 4 }}>{t(lang, "team_join_title")}</div>
+            <div style={{ fontSize: 11.5, color: "var(--muted)", marginBottom: 10 }}>{t(lang, "team_join_sub")}</div>
+            <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="ABC123" maxLength={8} style={inputStyle} />
+            <button
+              onClick={async () => {
+                if (busy || code.trim().length < 4) return;
+                setBusy(true);
+                try {
+                  await joinGroup(code.trim());
+                  setTick((k) => k + 1);
+                } catch {
+                  /* xato toast api.ts */
+                } finally {
+                  setBusy(false);
+                }
+              }}
+              disabled={busy}
+              style={{ width: "100%", marginTop: 10, border: "none", borderRadius: 12, background: "var(--brand)", color: "#fff", fontWeight: 800, fontSize: 13.5, padding: 12, cursor: "pointer" }}
+            >
+              {t(lang, "team_join_btn")}
+            </button>
+          </div>
+          <div style={cardBase}>
+            <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 10 }}>{t(lang, "team_create_title")}</div>
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t(lang, "team_name_ph")} style={inputStyle} />
+            <button
+              onClick={async () => {
+                if (busy || name.trim().length < 2) return;
+                setBusy(true);
+                try {
+                  await createGroup(name.trim());
+                  setTick((k) => k + 1);
+                } catch {
+                  /* xato toast */
+                } finally {
+                  setBusy(false);
+                }
+              }}
+              disabled={busy}
+              style={{ width: "100%", marginTop: 10, border: "1.5px solid var(--brand)", borderRadius: 12, background: "var(--surface)", color: "var(--brand)", fontWeight: 800, fontSize: 13.5, padding: 12, cursor: "pointer" }}
+            >
+              {t(lang, "team_create_btn")}
+            </button>
+          </div>
+        </>
+      ) : (
+        <div style={cardBase}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 15, fontWeight: 850 }}>{mine.group.name}</div>
+              <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 2 }}>
+                {t(lang, "team_members", { n: String(mine.group.memberCount) })} · {mine.group.totalScore} {t(lang, "ball_word")}
+                {mine.group.division ? ` · ${t(lang, `div_${mine.group.division}`)}` : ""}
+              </div>
+            </div>
+            {mine.group.code && (
+              <span style={{ flex: "none", fontSize: 12, fontWeight: 900, letterSpacing: 1, background: "var(--surface-2)", borderRadius: 9, padding: "7px 10px", color: "var(--brand)" }}>
+                {mine.group.code}
+              </span>
+            )}
+          </div>
+          <div style={{ marginTop: 14 }}>
+            {(mine.members ?? []).map((m) => (
+              <div key={m.userId} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderBottom: "1px solid var(--border-2)" }}>
+                <span style={{ flex: "none", width: 22, fontSize: 12, fontWeight: 800, color: "var(--muted)" }}>{m.rank}</span>
+                <span style={{ flex: 1, fontSize: 13, fontWeight: 650, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.fullName}</span>
+                <span style={{ flex: "none", fontSize: 13, fontWeight: 800, color: "var(--brand)" }}>{m.score}</span>
+              </div>
+            ))}
+          </div>
+          {!mine.group.isOwner && (
+            <button
+              onClick={async () => {
+                if (busy || !mine.group) return;
+                setBusy(true);
+                try {
+                  await leaveGroup(mine.group.id);
+                  setTick((k) => k + 1);
+                } catch {
+                  /* xato toast */
+                } finally {
+                  setBusy(false);
+                }
+              }}
+              style={{ width: "100%", marginTop: 12, border: "1px solid var(--border)", borderRadius: 11, background: "var(--surface-2)", color: "var(--muted)", fontWeight: 700, fontSize: 12.5, padding: 10, cursor: "pointer" }}
+            >
+              {t(lang, "team_leave")}
+            </button>
+          )}
+        </div>
+      )}
+
+      {board.length > 0 && (
+        <div style={cardBase}>
+          <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: 0.6, color: "var(--muted)", marginBottom: 10 }}>
+            {t(lang, "team_board")}
+          </div>
+          {board.map((g) => (
+            <div key={g.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderBottom: "1px solid var(--border-2)" }}>
+              <span style={{ flex: "none", width: 22, fontSize: 12, fontWeight: 800, color: "var(--muted)" }}>{g.rank}</span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 13, fontWeight: 650, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.name}</div>
+                <div style={{ fontSize: 10.5, color: "var(--faint)" }}>{t(lang, "team_members", { n: String(g.memberCount) })}</div>
+              </div>
+              <span style={{ flex: "none", fontSize: 13, fontWeight: 800, color: "var(--brand)" }}>{g.totalScore}</span>
+            </div>
+          ))}
         </div>
       )}
     </div>

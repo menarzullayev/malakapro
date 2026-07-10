@@ -59,6 +59,8 @@ import type {
   FreezeStatus,
   ActivityCalendar,
   PathData,
+  MyGroup,
+  GroupLeaderboardRow,
   ReferralInfo,
   SimulatorChoiceResult,
   SimulatorFinishResult,
@@ -186,6 +188,23 @@ export function startAttempt(testId: string, lang: string, mode?: "practice"): P
 export function getActiveAttempt(lang: string): Promise<AttemptStart | null> {
   return req<AttemptStart | null>(`/attempts/active?lang=${lang}`);
 }
+// [№22/25] Jamoa va liga
+export function getMyGroup(): Promise<MyGroup> {
+  return req<MyGroup>("/groups/me");
+}
+export function getGroupLeaderboard(): Promise<{ groups: GroupLeaderboardRow[] }> {
+  return req<{ groups: GroupLeaderboardRow[] }>("/groups/leaderboard");
+}
+export function createGroup(name: string): Promise<{ id: string; name: string; code: string }> {
+  return req<{ id: string; name: string; code: string }>("/groups", jsonPost({ name }));
+}
+export function joinGroup(code: string): Promise<{ id: string; name: string; code: string; joined?: boolean }> {
+  return req<{ id: string; name: string; code: string; joined?: boolean }>("/groups/join", jsonPost({ code }));
+}
+export function leaveGroup(id: string): Promise<{ left: boolean }> {
+  return req<{ left: boolean }>(`/groups/${id}/leave`, { method: "POST" });
+}
+
 // [№17] Tayyorgarlik yo'li
 export function getPath(lang: string, moduleId?: string): Promise<PathData> {
   return req<PathData>(`/user/path?lang=${lang}${moduleId ? `&moduleId=${moduleId}` : ""}`);
