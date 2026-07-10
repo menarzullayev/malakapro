@@ -196,6 +196,10 @@ export function submitAnswer(attemptId: string, questionId: string, optionId: st
 export function finishAttempt(attemptId: string): Promise<FinishResult> {
   return req<FinishResult>(`/attempts/${attemptId}/finish`, { method: "POST" });
 }
+/** [T33] Natijani ulashish uchun server-tayyorlangan xabar ID'si */
+export function shareAttemptResult(attemptId: string, lang: string): Promise<{ preparedMessageId: string }> {
+  return req<{ preparedMessageId: string }>(`/attempts/${attemptId}/share?lang=${lang}`, { method: "POST" });
+}
 export function getAttemptReview(attemptId: string, lang: string): Promise<AttemptReviewResult> {
   return req<AttemptReviewResult>(`/attempts/${attemptId}/review?lang=${lang}`);
 }

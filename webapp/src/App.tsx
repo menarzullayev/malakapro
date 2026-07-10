@@ -1,6 +1,6 @@
 import { Component, useEffect, useState, type ReactNode } from "react";
 import type { UserDto } from "@malakapro/shared";
-import { getTelegram, supportsFullscreen, isFullscreenNow, setFullscreen as tgSetFullscreen } from "./telegram";
+import { getTelegram, supportsFullscreen, isFullscreenNow, setFullscreen as tgSetFullscreen, shareMessage } from "./telegram";
 import {
   finishAttempt,
   getCourse,
@@ -20,6 +20,7 @@ import {
   getActiveAttempt,
   startMistakesPractice,
   startReviewSession,
+  shareAttemptResult,
   startSimulator,
   submitAnswer,
 } from "./api";
@@ -708,6 +709,11 @@ function AppInner() {
               }
             : undefined
         }
+        onShare={async () => {
+          // [T33] server kartani tayyorlaydi → native share dialogi
+          const r = await shareAttemptResult(screen.result.attemptId, lang);
+          shareMessage(r.preparedMessageId);
+        }}
       />
     );
   }

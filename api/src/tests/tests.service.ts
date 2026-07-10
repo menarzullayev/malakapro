@@ -675,6 +675,52 @@ export class TestsService {
     };
   }
 
+  /**
+   * [T33] Natijani Telegram'da ulashish — server-tayyorlangan (soxtalashtirib
+   * bo'lmaydigan) karta: savePreparedInlineMessage → client shareMessage(id).
+   * Faqat yakunlangan HAQIQIY (practice bo'lmagan) urinishlar.
+   */
+  async shareResult(userId: string, attemptId: string, lang: string) {
+    const attempt = await this.prisma.attempt.findUnique({
+      where: { id: attemptId },
+      include: { test: { include: { translations: true } }, user: { select: { telegramId: true } } },
+    });
+    if (!attempt || attempt.userId !== userId) throw new ForbiddenException();
+    if (attempt.status !== "completed") throw new BadRequestException("Urinish yakunlanmagan");
+    if (isPracticeKind(attempt.kind)) throw new BadRequestException("Mashq natijasi ulashilmaydi");
+    const { result } = await this.computeFinish(attemptId);
+    const title = tr(attempt.test?.translations ?? [], lang)?.title ?? "Test";
+    const botUser = process.env.BOT_USERNAME || "MalakaProBot";
+    const passedMark = result.passed ? " ✅" : "";
+    const text =
+      `📊 <b>Malaka Pro</b> — "${title}"\n` +
+      `Natija: <b>${result.score}/${result.total}</b> (${result.percentage}%)${passedMark}\n\n` +
+      `🎓 Attestatsiyaga tayyorgarlik: https://t.me/${botUser}`;
+    const token = process.env.BOT_TOKEN;
+    if (!token) throw new BadRequestException("Ulashish sozlanmagan");
+    const resp = await fetch(`https://api.telegram.org/bot${token}/savePreparedInlineMessage`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        user_id: Number(attempt.user.telegramId),
+        result: {
+          type: "article",
+          id: attemptId.slice(0, 32),
+          title: "Malaka Pro natijasi",
+          input_message_content: { message_text: text, parse_mode: "HTML" },
+        },
+        allow_user_chats: true,
+        allow_group_chats: true,
+        allow_channel_chats: true,
+      }),
+    });
+    const json = (await resp.json()) as { ok: boolean; result?: { id: string }; description?: string };
+    if (!json.ok || !json.result) {
+      throw new BadRequestException("Ulashish kartasini tayyorlab bo'lmadi");
+    }
+    return { preparedMessageId: json.result.id };
+  }
+
   async myAttempts(userId: string) {
     const attempts = await this.prisma.attempt.findMany({
       where: { userId },

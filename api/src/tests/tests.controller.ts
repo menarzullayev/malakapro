@@ -63,6 +63,15 @@ export class TestsController {
     return this.tests.result(req.user.sub, id);
   }
 
+  @Post("attempts/:id/share")
+  share(
+    @Req() req: { user: { sub: string } },
+    @Param("id") id: string,
+    @Query("lang") lang = "uz",
+  ) {
+    return this.tests.shareResult(req.user.sub, id, lang);
+  }
+
   @Get("attempts/:id/review")
   review(@Req() req: { user: { sub: string } }, @Param("id") id: string, @Query("lang") lang = "uz") {
     return this.tests.reviewAttempt(req.user.sub, id, lang);

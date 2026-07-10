@@ -28,6 +28,7 @@ export function TestResult({
   onCert,
   onRetry,
   onNext,
+  onShare,
 }: {
   lang: Lang;
   result: FinishResult;
@@ -38,6 +39,8 @@ export function TestResult({
   onRetry?: () => void;
   /** [T29] keyingi mavjud test (topilganda) */
   onNext?: () => void;
+  /** [T33] natijani Telegram orqali ulashish (server-tayyorlangan karta) */
+  onShare?: () => void;
 }) {
   const pct = Math.max(0, Math.min(100, Math.round(result.percentage)));
   // [T34] Bosqichli reveal: foiz count-up (~0.9s), verdikt kechikib chiqadi
@@ -345,6 +348,31 @@ export function TestResult({
               </button>
             )}
           </div>
+        )}
+
+        {/* [T33] Ulashish — soxtalashtirib bo'lmaydigan server-karta */}
+        {!isPractice && onShare && (
+          <button
+            onClick={onShare}
+            style={{
+              width: "100%",
+              marginTop: 9,
+              border: "1.5px solid var(--border)",
+              borderRadius: 14,
+              background: "var(--surface)",
+              color: "var(--text)",
+              fontWeight: 800,
+              fontSize: 14,
+              padding: 13,
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+            }}
+          >
+            📤 {t(lang, "share_word")}
+          </button>
         )}
 
         {/* To'liq tahlil */}

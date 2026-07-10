@@ -73,10 +73,22 @@ export interface TgWebApp {
   // [Bot API 8.0] Orientatsiya qulfi (CBT imtihon-sim, T13)
   lockOrientation?: () => void;
   unlockOrientation?: () => void;
+  // [Bot API 8.0] Server-tayyorlangan xabarni ulashish (T33)
+  shareMessage?: (msgId: string, callback?: (sent: boolean) => void) => void;
 }
 
 export function getTelegram(): TgWebApp | undefined {
   return (window as unknown as { Telegram?: { WebApp?: TgWebApp } }).Telegram?.WebApp;
+}
+
+/** [T33] savePreparedInlineMessage id'sini native share dialogi orqali yuborish. */
+export function shareMessage(msgId: string, cb?: (sent: boolean) => void): void {
+  const tg = getTelegram();
+  try {
+    tg?.shareMessage?.(msgId, cb);
+  } catch {
+    cb?.(false);
+  }
 }
 
 /** [T13] CBT imtihonda orientatsiyani qulflash (qo'llab-quvvatlansa). */
