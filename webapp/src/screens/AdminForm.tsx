@@ -40,6 +40,7 @@ import {
   adminDeleteAnnouncement,
 } from "../api";
 import { getDraftQuestions, resetDraftQuestions, setDraftModuleId } from "./adminDraft";
+import { AdminMaterialContent } from "./AdminMaterialContent";
 import type { AdminModuleRow } from "../types";
 
 /**
@@ -717,6 +718,13 @@ export function AdminForm({
               </div>
               <span style={{ color: "var(--faint)", fontSize: 20 }}>›</span>
             </button>
+          )}
+
+          {/* [A3/Y2] Material kontent muharriri — modul saqlangach mavzu+fayl yozish */}
+          {entity === "materials" && editing && id && (
+            <div style={{ borderTop: "1px solid var(--border)", marginTop: 4, paddingTop: 14 }}>
+              <AdminMaterialContent moduleId={id} lang={lang} />
+            </div>
           )}
 
           {/* publish (isActive) — faqat EDIT + UPDATE mavjud entity */}

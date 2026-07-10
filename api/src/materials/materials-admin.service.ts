@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import { randomUUID } from "crypto";
 import { PrismaService } from "../prisma/prisma.service";
 import { STORAGE_PROVIDER, StorageProvider } from "../storage/storage.provider";
 import { LocalStorageProvider } from "../storage/local-storage.provider";
@@ -170,26 +171,33 @@ export class MaterialsAdminService {
     const count = await this.prisma.materialFile.count({
       where: { topicId, isDeleted: false },
     });
-    // Avval fayl yozuvi (id kerak — storage kalitini yasash uchun).
-    const file = await this.prisma.materialFile.create({
-      data: {
-        topicId,
-        type: dto.type,
-        storageKey: "",
-        sizeBytes: buffer.length,
-        mimeType: dto.mime ?? null,
-        order: dto.order ?? count + 1,
-        translations: { create: dto.translations },
-      },
-    });
+    // [A5/O11] Atomik: id'ni OLDIN generatsiya qilamiz, faylni storage'ga yozamiz,
+    // faqat SHUNDAN KEYIN to'la (storageKey bilan) DB yozuvini yaratamiz. Aks holda
+    // put xato bersa `storageKey=""` orfan yozuv "mavjud" ko'rinardi va getStream
+    // root katalogini ochib jarayonni yiqitardi.
+    const fileId = randomUUID();
     const ext = dto.ext ?? (dto.type === "pdf" ? "pdf" : dto.type === "audio" ? "mp3" : "mp4");
-    const key = LocalStorageProvider.buildKey(topicId, file.id, ext);
+    const key = LocalStorageProvider.buildKey(topicId, fileId, ext);
     await this.storage.put(key, buffer, dto.mime);
-    await this.prisma.materialFile.update({
-      where: { id: file.id },
-      data: { storageKey: key },
-    });
-    return { id: file.id, topicId, type: file.type, sizeBytes: file.sizeBytes, storageKey: key };
+    try {
+      const file = await this.prisma.materialFile.create({
+        data: {
+          id: fileId,
+          topicId,
+          type: dto.type,
+          storageKey: key,
+          sizeBytes: buffer.length,
+          mimeType: dto.mime ?? null,
+          order: dto.order ?? count + 1,
+          translations: { create: dto.translations },
+        },
+      });
+      return { id: file.id, topicId, type: file.type, sizeBytes: file.sizeBytes, storageKey: key };
+    } catch (e) {
+      // DB yozuvi bo'lmasa yozilgan bayt orfan qolmasin.
+      await this.storage.delete(key).catch(() => {});
+      throw e;
+    }
   }
 
   async softDeleteFile(id: string) {

@@ -9,8 +9,52 @@
 // Prisma SQLite yo'lini schema joyidan (api/prisma/) hisoblaydi -> jonli DB.
 
 import { PrismaClient } from "@prisma/client";
+import { randomUUID } from "crypto";
+import { writeFileSync, mkdirSync } from "fs";
+import { dirname, join, resolve } from "path";
+import { fileURLToPath } from "url";
 
 const prisma = new PrismaClient();
+
+// [A2] Material fayllari REAL bo'lsin (soxta placeholder emas): seed haqiqiy,
+// ochiladigan PDF yozadi. STORAGE_ROOT LocalStorageProvider bilan bir xil hisoblanadi
+// (api/prisma/seed.mjs -> api/storage).
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const STORAGE_ROOT = process.env.STORAGE_ROOT || resolve(__dirname, "../storage");
+
+/** Minimal, to'g'ri xref'li 1-sahifali PDF (ASCII matn). Demo materiallari uchun. */
+function makePdf(title, lines) {
+  const esc = (s) =>
+    String(s).replace(/[\\()]/g, (c) => "\\" + c);
+  const rows = [title, "", ...lines];
+  let content = "BT\n/F1 18 Tf\n60 790 Td\n";
+  content += `(${esc(rows[0])}) Tj\n/F1 12 Tf\n0 -30 TD\n`;
+  for (let i = 1; i < rows.length; i++) {
+    content += `(${esc(rows[i])}) Tj\nT*\n`;
+  }
+  content += "ET";
+
+  const objs = [
+    "<</Type/Catalog/Pages 2 0 R>>",
+    "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+    "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 4 0 R>>>>/Contents 5 0 R>>",
+    "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>",
+    `<</Length ${Buffer.byteLength(content, "latin1")}>>\nstream\n${content}\nendstream`,
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = [];
+  objs.forEach((body, i) => {
+    offsets.push(Buffer.byteLength(pdf, "latin1"));
+    pdf += `${i + 1} 0 obj\n${body}\nendobj\n`;
+  });
+  const xrefStart = Buffer.byteLength(pdf, "latin1");
+  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+  for (const off of offsets) {
+    pdf += String(off).padStart(10, "0") + " 00000 n \n";
+  }
+  pdf += `trailer\n<</Size ${objs.length + 1}/Root 1 0 R>>\nstartxref\n${xrefStart}\n%%EOF`;
+  return Buffer.from(pdf, "latin1");
+}
 
 // ─────────────── Idempotent helper'lar ───────────────
 // Tarjima jadvallari uchun qulaylik: {uz,ru,en} -> [{lang,...},...]
@@ -197,13 +241,22 @@ async function upsertMaterialModule({ category, order, tier, isPremium, translat
     let fOrder = 1;
     for (const f of t.files ?? []) {
       created.materialFiles++;
+      // [A2] Real, ochiladigan PDF yozamiz — metadata fizik fayldan olinadi (uydirma emas).
+      const fileId = randomUUID();
+      const key = `${topic.id}/${fileId}.pdf`;
+      const uzName = f.name.uz?.name ?? f.name.uz ?? "Malaka Pro materiali";
+      const pdf = makePdf(uzName, f.body ?? ["Malaka Pro — namuna material hujjati."]);
+      const dest = join(STORAGE_ROOT, key);
+      mkdirSync(dirname(dest), { recursive: true });
+      writeFileSync(dest, pdf);
       await prisma.materialFile.create({
         data: {
+          id: fileId,
           topic: { connect: { id: topic.id } },
-          type: f.type,
-          storageKey: f.storageKey,
-          sizeBytes: f.sizeBytes ?? 0,
-          mimeType: f.mimeType ?? null,
+          type: "pdf",
+          storageKey: key,
+          sizeBytes: pdf.length,
+          mimeType: "application/pdf",
           order: fOrder++,
           translations: { create: tr(f.name) },
         },
@@ -861,10 +914,17 @@ async function main() {
         },
         files: [
           {
-            type: "pdf",
-            storageKey: "seed/school/planning-annual.txt",
-            sizeBytes: 512,
-            mimeType: "text/plain",
+            body: [
+              "Maktab rahbari uchun yillik ish rejasi namunasi.",
+              "",
+              "1. Tashkiliy-pedagogik ishlar (sentyabr-may).",
+              "2. Ichki nazorat jadvali va monitoring nuqtalari.",
+              "3. Malaka oshirish va attestatsiya rejasi.",
+              "4. Ota-onalar bilan ishlash va hamkorlik.",
+              "",
+              "Ushbu shablon namuna sifatida berilgan; muassasa",
+              "sharoitiga moslab to'ldiriladi.",
+            ],
             name: {
               uz: { name: "Yillik ish rejasi — namuna" },
               ru: { name: "Годовой план работы — образец" },
@@ -881,10 +941,16 @@ async function main() {
         },
         files: [
           {
-            type: "pdf",
-            storageKey: "seed/school/monitoring-checklist.txt",
-            sizeBytes: 384,
-            mimeType: "text/plain",
+            body: [
+              "Ichki nazorat cheklisti (namuna).",
+              "",
+              "- Dars jadvali va yuklamaning me'yorga muvofiqligi.",
+              "- Hujjatlar yuritilishi (jurnal, tarbiyaviy reja).",
+              "- O'quv jarayoni sifati va o'zlashtirish tahlili.",
+              "- Xavfsizlik va sanitariya talablari.",
+              "",
+              "Har bo'lim bo'yicha holat: bajarildi / qisman / bajarilmadi.",
+            ],
             name: {
               uz: { name: "Ichki nazorat cheklisti" },
               ru: { name: "Чек-лист внутреннего контроля" },
@@ -915,10 +981,17 @@ async function main() {
         },
         files: [
           {
-            type: "pdf",
-            storageKey: "seed/kg/diagnostics-card.txt",
-            sizeBytes: 448,
-            mimeType: "text/plain",
+            body: [
+              "Bola rivojlanishini kuzatish kartasi (namuna).",
+              "",
+              "Yo'nalishlar:",
+              "- Jismoniy rivojlanish va harakat ko'nikmalari.",
+              "- Nutq va muloqot.",
+              "- Ijtimoiy-hissiy rivojlanish.",
+              "- Bilish faoliyati va tafakkur.",
+              "",
+              "Baholash: shakllangan / shakllanmoqda / boshlang'ich.",
+            ],
             name: {
               uz: { name: "Rivojlanish kuzatuv kartasi" },
               ru: { name: "Карта наблюдения развития" },

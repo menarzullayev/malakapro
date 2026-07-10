@@ -639,6 +639,37 @@ export function adminUpdateMaterialModule(id: string, dto: AdminUpdateModuleDto)
 export function adminDeleteMaterialModule(id: string): Promise<AdminMutationResult> {
   return req<AdminMutationResult>(`/admin/material-modules/${id}`, del());
 }
+// [A3/Y2] Material MAVZU + FAYL yozish qatlami — server endpointlari tayyor edi,
+// klient chaqiruvchisi yo'q edi (orfan). Endi admin modulga mavzu qo'shadi va
+// mavzuga fayl yuklaydi (base64).
+export function adminCreateMaterialTopic(
+  moduleId: string,
+  dto: { order?: number; translations: { lang: string; name: string }[] },
+): Promise<{ id: string; moduleId: string }> {
+  return req<{ id: string; moduleId: string }>(`/admin/material-modules/${moduleId}/topics`, jsonPost(dto));
+}
+export function adminDeleteMaterialTopic(id: string): Promise<{ id: string; deleted: boolean }> {
+  return req<{ id: string; deleted: boolean }>(`/admin/material-topics/${id}`, del());
+}
+export function adminUploadMaterialFile(
+  topicId: string,
+  dto: {
+    type: string;
+    ext?: string;
+    mime?: string;
+    base64: string;
+    order?: number;
+    translations: { lang: string; name: string }[];
+  },
+): Promise<{ id: string; topicId: string; type: string; sizeBytes: number }> {
+  return req<{ id: string; topicId: string; type: string; sizeBytes: number }>(
+    `/admin/materials/${topicId}/upload`,
+    jsonPost(dto),
+  );
+}
+export function adminDeleteMaterialFile(id: string): Promise<{ id: string; deleted: boolean }> {
+  return req<{ id: string; deleted: boolean }>(`/admin/material-files/${id}`, del());
+}
 
 export function adminCreateLiveTest(dto: AdminCreateLiveTestDto): Promise<AdminMutationResult> {
   return req<AdminMutationResult>("/admin/live-tests", jsonPost(dto));

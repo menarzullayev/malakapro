@@ -177,7 +177,7 @@ export class PaymentService {
     }
     return {
       requestId: req.id,
-      url: this.storage.signedUrl(req.id, Number(process.env.FILE_URL_TTL ?? 300)),
+      url: this.storage.signedUrl(req.id, userId, Number(process.env.FILE_URL_TTL ?? 300)),
     };
   }
 }

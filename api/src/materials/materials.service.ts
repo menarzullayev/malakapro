@@ -125,15 +125,22 @@ export class MaterialsService {
       name: tr(topic.translations, lang)?.name ?? "",
       order: topic.order,
       hasAccess,
-      files: topic.files.map((f) => ({
-        id: f.id,
-        name: tr(f.translations, lang)?.name ?? "",
-        type: f.type,
-        sizeBytes: f.sizeBytes,
-        order: f.order,
-        // URL faqat kirish bo'lsa beriladi (server tomonda ham qayta tekshiriladi).
-        downloadUrl: hasAccess ? this.storage.signedUrl(f.id, SIGNED_URL_TTL) : null,
-      })),
+      files: topic.files.map((f) => {
+        // [A2] Fayl fizik yozilmagan bo'lsa (storageKey bo'sh) — downloadUrl bermaymiz;
+        // klient "hali mavjud emas" halol holatini ko'rsatadi (soxta URL emas).
+        const available = !!f.storageKey;
+        return {
+          id: f.id,
+          name: tr(f.translations, lang)?.name ?? "",
+          type: f.type,
+          sizeBytes: f.sizeBytes,
+          order: f.order,
+          available,
+          // URL faqat kirish bo'lsa VA fayl mavjud bo'lsa (server tomonda qayta tekshiriladi).
+          downloadUrl:
+            hasAccess && available ? this.storage.signedUrl(f.id, userId, SIGNED_URL_TTL) : null,
+        };
+      }),
     };
   }
 
@@ -143,11 +150,14 @@ export class MaterialsService {
    */
   async getDownloadUrl(userId: string, fileId: string) {
     const { file } = await this.loadFileForUser(userId, fileId);
+    if (!file.storageKey) {
+      throw new NotFoundException("Fayl hali yuklanmagan");
+    }
     return {
       fileId: file.id,
       type: file.type,
       sizeBytes: file.sizeBytes,
-      url: this.storage.signedUrl(file.id, SIGNED_URL_TTL),
+      url: this.storage.signedUrl(file.id, userId, SIGNED_URL_TTL),
       expiresIn: SIGNED_URL_TTL,
     };
   }
@@ -163,11 +173,20 @@ export class MaterialsService {
     res: HttpResponseLike,
   ) {
     const secret = process.env.JWT_SECRET || "dev-insecure-secret-change-me";
-    if (!token || !verifyToken(fileId, token, secret)) {
+    if (!token || !verifyToken(fileId, userId, token, secret)) {
       throw new ForbiddenException("Token noto'g'ri yoki eskirgan");
     }
     const { file, name } = await this.loadFileForUser(userId, fileId);
+    // [A4/O13] Fayl diskda mavjudligini header YUBORISHDAN OLDIN tekshiramiz:
+    // yo'q bo'lsa toza 404 (500-alert spam'i emas). Real hajm HTTP uchun ham kerak.
+    const realSize = file.storageKey ? await this.storage.size(file.storageKey) : null;
+    if (realSize === null) {
+      throw new NotFoundException("Fayl mavjud emas");
+    }
     const stream = await this.storage.getStream(file.storageKey);
+    // [A4] Oqim xatosi (mijoz uzilishi / disk xatosi) jarayonni yiqitmasin.
+    stream.on("error", () => res.destroy());
+    res.on("close", () => stream.destroy());
     const mime =
       file.mimeType ??
       (file.type === "pdf"
@@ -182,7 +201,7 @@ export class MaterialsService {
       "Content-Disposition",
       `inline; filename="${encodeURIComponent(name)}"`,
     );
-    if (file.sizeBytes > 0) res.setHeader("Content-Length", String(file.sizeBytes));
+    res.setHeader("Content-Length", String(realSize));
     stream.pipe(res);
   }
 

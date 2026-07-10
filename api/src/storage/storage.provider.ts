@@ -13,10 +13,12 @@ export interface StorageProvider {
   /** Fayl baytlar hajmi (mavjud bo'lmasa null). */
   size(key: string): Promise<number | null>;
   /**
-   * Imzolangan (signed) yuklab olish URL'i — `/api/v1/files/:id/download?token=<hmac>`.
-   * Token JWT_SECRET bilan HMAC qilinadi va serverда tekshiriladi; qisqa TTL.
+   * Imzolangan (signed) yuklab olish URL'i —
+   * `/api/v1/files/:id/download?token=<hmac>&u=<userId>`.
+   * Token `userId` ga bog'langan (boshqa foydalanuvchiga ishlamaydi), JWT_SECRET
+   * bilan HMAC qilinadi va serverда tekshiriladi; qisqa TTL.
    */
-  signedUrl(id: string, ttlSec: number): string;
+  signedUrl(id: string, userId: string, ttlSec: number): string;
   /** Faylni o'chiradi (mavjud bo'lmasa jim o'tadi). */
   delete(key: string): Promise<void>;
 }

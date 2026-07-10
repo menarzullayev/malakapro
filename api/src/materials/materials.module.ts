@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { JwtModule } from "@nestjs/jwt";
 import { JwtGuard } from "../auth/jwt.guard";
+import { FileAccessGuard } from "../auth/file-access.guard";
 import { RolesGuard } from "../auth/roles.guard";
 import { STORAGE_PROVIDER } from "../storage/storage.provider";
 import { LocalStorageProvider } from "../storage/local-storage.provider";
@@ -19,6 +20,7 @@ import { MaterialsAdminController } from "./materials-admin.controller";
     // StorageProvider — hozir Local; keyin R2 shu token ostida almashadi [ADR-0027].
     { provide: STORAGE_PROVIDER, useClass: LocalStorageProvider },
     JwtGuard,
+    FileAccessGuard,
     RolesGuard,
   ],
   controllers: [MaterialsController, MaterialsAdminController],

@@ -1,17 +1,21 @@
 import { Controller, Get, Param, Query, Req, Res, UseGuards } from "@nestjs/common";
 import { JwtGuard } from "../auth/jwt.guard";
+import { FileAccessGuard } from "../auth/file-access.guard";
 import { MaterialsService, HttpResponseLike } from "./materials.service";
 
-@UseGuards(JwtGuard)
+// Guard'lar route darajasida: metadata endpointlari — JWT; fayl STREAM esa
+// header-siz brauzer navigatsiyasini ham qabul qiladigan FileAccessGuard (K1 fix).
 @Controller()
 export class MaterialsController {
   constructor(private readonly materials: MaterialsService) {}
 
+  @UseGuards(JwtGuard)
   @Get("material-modules")
   list(@Req() req: { user: { sub: string } }, @Query("lang") lang = "uz") {
     return this.materials.list(req.user.sub, lang);
   }
 
+  @UseGuards(JwtGuard)
   @Get("material-modules/:id")
   getModule(
     @Req() req: { user: { sub: string } },
@@ -21,6 +25,7 @@ export class MaterialsController {
     return this.materials.getModule(req.user.sub, id, lang);
   }
 
+  @UseGuards(JwtGuard)
   @Get("material-topics/:id")
   getTopic(
     @Req() req: { user: { sub: string } },
@@ -31,9 +36,11 @@ export class MaterialsController {
   }
 
   /**
-   * Yuklab olish: `?token=` bo'lsa signed token'ni tekshiradi + faylni STREAM qiladi;
-   * aks holda signed URL (JSON) qaytaradi. Ikkalasida ham tier/demo serverда gate.
+   * Yuklab olish: `?token=&u=` bo'lsa signed token'ni tekshiradi + faylni STREAM qiladi
+   * (header-siz brauzer navigatsiyasi); aks holda (Bearer) signed URL (JSON) qaytaradi.
+   * Ikkalasida ham tier/demo serverда qayta gate qilinadi. Guard — FileAccessGuard (K1).
    */
+  @UseGuards(FileAccessGuard)
   @Get("files/:id/download")
   async download(
     @Req() req: { user: { sub: string } },

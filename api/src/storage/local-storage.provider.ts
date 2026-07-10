@@ -20,6 +20,10 @@ export class LocalStorageProvider implements StorageProvider {
     process.env.JWT_SECRET || "dev-insecure-secret-change-me";
 
   private full(key: string): string {
+    // Bo'sh key root katalogining o'zini beradi (EISDIR/traversal xavfi) — rad etamiz.
+    if (typeof key !== "string" || key.trim() === "") {
+      throw new Error("Storage key bo'sh");
+    }
     // Path traversal himoyasi: normalizatsiya qilingan yo'l root ichida qolishi shart.
     const target = resolve(this.root, key);
     if (target !== this.root && !target.startsWith(this.root + "/")) {
@@ -50,9 +54,9 @@ export class LocalStorageProvider implements StorageProvider {
     }
   }
 
-  signedUrl(id: string, ttlSec: number): string {
-    const token = makeToken(id, this.secret, ttlSec);
-    return `/api/v1/files/${id}/download?token=${encodeURIComponent(token)}`;
+  signedUrl(id: string, userId: string, ttlSec: number): string {
+    const token = makeToken(id, userId, this.secret, ttlSec);
+    return `/api/v1/files/${id}/download?token=${encodeURIComponent(token)}&u=${encodeURIComponent(userId)}`;
   }
 
   async delete(key: string): Promise<void> {

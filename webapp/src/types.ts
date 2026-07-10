@@ -422,6 +422,7 @@ export interface MaterialFileRef {
   type: string; // pdf | audio | video
   sizeBytes: number;
   order: number;
+  available?: boolean; // [A2] fayl fizik yuklanganmi (storageKey bo'sh emas)
   downloadUrl: string | null;
 }
 
