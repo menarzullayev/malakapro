@@ -1,0 +1,60 @@
+# Test yechish oqimi — qayta qurish yo'l xaritasi (2026-07-10 audit asosida)
+
+> Manba: 18-agentli audit (Duolingo-sinf, exam-prep, rasmiy CBT, learning science, TMA, natija-UX).
+> To'liq hisobot: /home/hsm/tmp/test_flow_audit_report.md (zaxira: workflow jurnali wf_9ec7a185-acc).
+> Foydalanuvchi 35 bandning HAMMASINI tasdiqladi, tartib: 6-bosqich tavsiyasi.
+> Ekran baholari (start): Tests 64 · TestRun 55 · TestResult 52 · AttemptReview 68.
+> Qoida: har inkrement tsc+build+test → commit → deploy → real-HTTP verify → shu faylga hash.
+> Eslatma: Home-roadmap №18 → T11, №24 → T10 (shu yerda yopiladi).
+
+## 1-bosqich — Halollik poydevori (server)
+- [ ] T6 finish() scoring dedupe + answer() savol-test validatsiyasi (S)
+- [ ] T7 getTest premium/isActive gating teshigini yopish (S)
+- [ ] T16 FinishResult'ga server passed/passThreshold/skipped (S)
+- [ ] T1 Server-avtoritativ taymer: deadline enforcement + lazy avto-yakunlash (M)
+- [ ] T3 Client taymerini deadline'dan hisoblash + visibilitychange resync (S)
+
+## 2-bosqich — Mehnat himoyasi
+- [ ] T4 enableClosingConfirmation + BackButton intercept (S)
+- [ ] T5 submitAnswer/finishAttempt xato ushlash + retry + NaN/LETTERS guard (S)
+- [ ] T9 Tests/TestCollectionDetail xato holatlari + retry (S)
+- [ ] T2 Aktiv urinishni resume qilish (GET /attempts/active + startAttempt idempotent) (L)
+
+## 3-bosqich — Oqim ulanishi (retention loop)
+- [ ] T28 Natijalar tarixi → AttemptReview + pagination (S)
+- [ ] T29 Natija/review'dan davomlovchi CTA (qayta urinish / keyingi test) (S)
+- [ ] T32 Sertifikat 80% near-miss undovi + halqada 60/80 tick (S)
+- [ ] T31 Locked premium test → paywall yo'naltirish (S)
+- [ ] T22 Finish modalidan javobsiz savolga sakrash (S)
+- [ ] T24 Progress bar answeredCount asosiga (S)
+
+## 4-bosqich — Pedagogik yadro
+- [ ] T17 Topic kesimida natija breakdown (M)
+- [ ] T30 Zaif mavzu → maqsadli mashq deep-link (M)
+- [ ] T12 Xatolar banki + "Xatolarimdan test" rejimi (M)
+- [ ] T11 [№18] Spaced-repetition takrorlash navbati (1/3/7/16 kun, lazy) (L)
+- [ ] T10 [№24] Mashq rejimi + Question.explanation izohlari (L, parallel start)
+- [ ] T15 Interleaving takror sessiyalarda (S, T11/T12'dan keyin)
+- [ ] T14 Leech-detektor + admin "eng ko'p xato savollar" (M)
+
+## 5-bosqich — Imtihon-sim va sayqal
+- [ ] T13 To'liq CBT semantikasi (paletteMode, reveal yo'q, fullscreen+lockOrientation) (L)
+- [ ] T21 Savolni belgilash (flag) + palitrada uchinchi holat (S)
+- [ ] T27 Bir martalik CBT-interfeys tutoriali (S, T21'dan keyin)
+- [ ] T8 Server-side per-attempt shuffle (seed) (M)
+- [ ] T23 Taymerni yashirish + 5 daqiqa ogohlantirish (S)
+- [ ] T18 Review filtri: Hammasi/Xatolar/Tashlab ketilgan (S)
+- [ ] T26 Granulyar haptik iyerarxiya (S)
+- [ ] T34 Bosqichli natija reveal + darajali nishonlash (S)
+- [ ] T35 In-session kombo (faqat mashq rejimida) (S)
+- [ ] T19 Oldingi urinish bilan trend delta (previousPercentage) (S+)
+- [ ] T25 Variant eliminator (long-press strikethrough) (S)
+
+## 6-bosqich — O'sish
+- [ ] T33 Telegram-native ulashish (savePreparedInlineMessage + shareMessage) (M)
+
+## Rad etilgan
+- T20 per-savol vaqt tahlili — erkin navigatsiyada answeredAt farqi soxta ko'rsatkich (CONFLICT).
+
+## Bajarilganlar jurnali
+(har band tugagach commit hash bilan shu yerga)

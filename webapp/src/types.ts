@@ -56,6 +56,10 @@ export interface Question {
 export interface AttemptStart {
   attemptId: string;
   startedAt: string;
+  /** [T1/T3] server-rasmiy deadline (timeLimit yo'q testda null) */
+  deadlineAt: string | null;
+  /** [T3] client soat-skew korreksiyasi uchun server vaqti */
+  serverNow: string;
   id: string;
   title: string;
   timeLimit: number;
@@ -64,6 +68,8 @@ export interface AttemptStart {
 
 export interface AnswerResult {
   isCorrect: boolean;
+  /** [T1] deadline o'tgan — javob qabul qilinmadi, urinish serverda yakunlangan */
+  expired?: boolean;
 }
 
 export interface FinishResult {
@@ -71,6 +77,13 @@ export interface FinishResult {
   score: number;
   total: number;
   percentage: number;
+  /** [T16] server-hisoblangan: javob berilmagan savollar soni */
+  skipped: number;
+  /** [T16] server-rasmiy o'tdi/o'tmadi (passThreshold asosida) */
+  passed: boolean;
+  passThreshold: number;
+  /** [T16] sertifikatga yaroqlilik (server bilan bir manba) */
+  certEligible: boolean;
   status: string;
 }
 
@@ -779,5 +792,14 @@ export interface AttemptReviewQuestion {
 export interface AttemptReviewResult {
   attemptId: string;
   testTitle: string;
+  /** [T16] server-hisoblangan xulosa — TestResult bilan bir manba/semantika */
+  summary: {
+    score: number;
+    total: number;
+    percentage: number;
+    skipped: number;
+    passed: boolean;
+    passThreshold: number;
+  };
   questions: AttemptReviewQuestion[];
 }

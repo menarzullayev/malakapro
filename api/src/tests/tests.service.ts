@@ -12,6 +12,11 @@ function tr<T extends { lang: string }>(arr: T[], lang: string): T | undefined {
   return arr.find((x) => x.lang === lang) ?? arr.find((x) => x.lang === "uz") ?? arr[0];
 }
 
+// [T16] Sertifikatga yaroqlilik chegarasi — certificates.service bilan BIR manba (env).
+const CERT_PASS_PERCENT = Number(process.env.CERT_PASS_PERCENT ?? 60);
+// [T1] Deadline'dan keyingi tarmoq-kechikish uchun imtiyoz oynasi.
+const DEADLINE_GRACE_MS = 30_000;
+
 @Injectable()
 export class TestsService {
   constructor(
@@ -90,8 +95,34 @@ export class TestsService {
     });
   }
 
-  /** Test + savollar — VARIANTLARDA is_correct YO'Q (server-only, adolat) */
-  async getTest(id: string, lang: string) {
+  /**
+   * [T7] Test detali — kirish nazorati bilan: inactive test oddiy foydalanuvchiga
+   * ko'rinmaydi, premium test esa attempt ochmasdan ham to'lovsiz o'qilmaydi
+   * (startAttempt'dagi FIX-1 fail-closed naqshi shu yerga ham).
+   */
+  async getTest(userId: string, id: string, lang: string) {
+    const test = await this.prisma.test.findFirst({
+      where: { id, isDeleted: false },
+      select: { tier: true, isDemo: true, isActive: true },
+    });
+    if (!test) throw new NotFoundException("Test topilmadi");
+    const gated = test.tier !== "free" && !test.isDemo;
+    if (!test.isActive || gated) {
+      const u = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { isPremium: true, role: true },
+      });
+      const isAdmin = u?.role === "admin" || u?.role === "superadmin";
+      if (!test.isActive && !isAdmin) throw new NotFoundException("Test topilmadi");
+      if (gated && !isAdmin && u?.isPremium !== true) {
+        throw new ForbiddenException("Bu test premium — tarifni yangilang");
+      }
+    }
+    return this.loadTestDetail(id, lang);
+  }
+
+  /** Test + savollar — VARIANTLARDA is_correct YO'Q (server-only, adolat). Kirish nazorati YO'Q — chaqiruvchi tekshiradi. */
+  private async loadTestDetail(id: string, lang: string) {
     const test = await this.prisma.test.findFirst({
       where: { id, isDeleted: false },
       include: {
@@ -131,7 +162,10 @@ export class TestsService {
   }
 
   async startAttempt(userId: string, testId: string, lang: string) {
-    const test = await this.prisma.test.findFirst({ where: { id: testId, isDeleted: false } });
+    // [T7] isActive ham shart — o'chirib qo'yilgan test ID orqali boshlanmasin
+    const test = await this.prisma.test.findFirst({
+      where: { id: testId, isDeleted: false, isActive: true },
+    });
     if (!test) throw new NotFoundException("Test topilmadi");
     // [FIX-1] Paywall — server fail-closed: pullik (demo bo'lmagan) testga faqat premium/admin
     if (test.tier !== "free" && !test.isDemo) {
@@ -145,16 +179,115 @@ export class TestsService {
     const attempt = await this.prisma.attempt.create({
       data: { userId, testId, kind: test.kind, status: "in_progress" },
     });
-    const detail = await this.getTest(testId, lang);
-    return { attemptId: attempt.id, startedAt: attempt.startedAt, ...detail };
+    const detail = await this.loadTestDetail(testId, lang);
+    // [T1/T3] Deadline server tomonda rasmiylashadi; serverNow — client soat-skew korreksiyasi uchun
+    const deadline = this.deadlineOf(attempt.startedAt, test.timeLimit);
+    return {
+      attemptId: attempt.id,
+      startedAt: attempt.startedAt,
+      deadlineAt: deadline ? deadline.toISOString() : null,
+      serverNow: new Date().toISOString(),
+      ...detail,
+    };
+  }
+
+  /** [T1] timeLimit>0 bo'lsa deadline; aks holda null. */
+  private deadlineOf(startedAt: Date, timeLimit: number | null | undefined): Date | null {
+    if (!timeLimit || timeLimit <= 0) return null;
+    return new Date(startedAt.getTime() + timeLimit * 60_000);
+  }
+
+  /**
+   * [T6/T16] Yakuniy hisob — YAGONA semantika: har savol bo'yicha OXIRGI javob
+   * (reviewAttempt bilan bir xil), faqat testning haqiqiy savollari sanaladi
+   * (begona savol log'i score bermaydi). Skipped/passed ham shu yerdan.
+   */
+  private async computeFinish(attemptId: string) {
+    const attempt = await this.prisma.attempt.findUnique({
+      where: { id: attemptId },
+      include: {
+        answers: true,
+        test: {
+          select: {
+            passScore: true,
+            questions: { where: { isDeleted: false }, select: { id: true } },
+          },
+        },
+      },
+    });
+    if (!attempt) throw new NotFoundException("Urinish topilmadi");
+    const validIds = new Set((attempt.test?.questions ?? []).map((q) => q.id));
+    const lastByQuestion = new Map<string, (typeof attempt.answers)[number]>();
+    for (const a of attempt.answers) {
+      if (validIds.size > 0 && !validIds.has(a.questionId)) continue;
+      const prev = lastByQuestion.get(a.questionId);
+      if (!prev || a.answeredAt > prev.answeredAt) lastByQuestion.set(a.questionId, a);
+    }
+    const answered = lastByQuestion.size;
+    const total = validIds.size > 0 ? validIds.size : answered;
+    const correct = [...lastByQuestion.values()].filter((a) => a.isCorrect).length;
+    const percentage = computeScore(correct, total);
+    const passThreshold = attempt.test?.passScore ?? 60;
+    return {
+      attempt,
+      result: {
+        attemptId: attempt.id,
+        score: correct,
+        total,
+        percentage,
+        skipped: Math.max(0, total - answered),
+        passed: percentage >= passThreshold,
+        passThreshold,
+        certEligible: percentage >= CERT_PASS_PERCENT,
+        status: "completed" as const,
+      },
+    };
+  }
+
+  /** [T1] Yakunlash — idempotent: allaqachon completed bo'lsa qayta yozmaydi. */
+  private async finalizeAttempt(attemptId: string) {
+    const { attempt, result } = await this.computeFinish(attemptId);
+    if (attempt.status === "in_progress") {
+      await this.prisma.attempt.update({
+        where: { id: attemptId },
+        data: {
+          status: "completed",
+          finishedAt: new Date(),
+          score: result.score,
+          percentage: result.percentage,
+        },
+      });
+    }
+    return result;
   }
 
   /** Javob — server to'g'ri/xatoni HISOBLAYDI (client is_correct yubormaydi) */
   async answer(userId: string, attemptId: string, questionId: string, optionId: string) {
-    const attempt = await this.prisma.attempt.findUnique({ where: { id: attemptId } });
+    const attempt = await this.prisma.attempt.findUnique({
+      where: { id: attemptId },
+      include: { test: { select: { timeLimit: true } } },
+    });
     if (!attempt || attempt.userId !== userId) throw new ForbiddenException();
     if (attempt.status !== "in_progress") throw new BadRequestException("Urinish tugagan");
-    const option = await this.prisma.option.findFirst({ where: { id: optionId, questionId } });
+    // [T1] Deadline serverda: muddat (+grace) o'tgan bo'lsa javob QABUL QILINMAYDI,
+    // urinish lazy yakunlanadi — client {expired} bilan natijaga o'tadi.
+    const deadline = this.deadlineOf(attempt.startedAt, attempt.test?.timeLimit);
+    if (deadline && Date.now() > deadline.getTime() + DEADLINE_GRACE_MS) {
+      await this.finalizeAttempt(attemptId);
+      return { isCorrect: false, expired: true };
+    }
+    // [T6] Variant o'sha savolga, savol esa o'sha testga tegishli bo'lishi shart
+    const option = await this.prisma.option.findFirst({
+      where: {
+        id: optionId,
+        questionId,
+        isDeleted: false,
+        question: {
+          isDeleted: false,
+          ...(attempt.testId ? { testId: attempt.testId } : {}),
+        },
+      },
+    });
     if (!option) throw new BadRequestException("Variant topilmadi");
     await this.prisma.answerLog.create({
       data: { attemptId, questionId, optionId, isCorrect: option.isCorrect },
@@ -165,20 +298,10 @@ export class TestsService {
   async finish(userId: string, attemptId: string) {
     const attempt = await this.prisma.attempt.findUnique({
       where: { id: attemptId },
-      include: {
-        answers: true,
-        test: { include: { questions: { where: { isDeleted: false } } } },
-      },
+      select: { userId: true },
     });
     if (!attempt || attempt.userId !== userId) throw new ForbiddenException();
-    const total = attempt.test?.questions.length ?? attempt.answers.length;
-    const correct = attempt.answers.filter((a) => a.isCorrect).length;
-    const percentage = computeScore(correct, total);
-    const updated = await this.prisma.attempt.update({
-      where: { id: attemptId },
-      data: { status: "completed", finishedAt: new Date(), score: correct, percentage },
-    });
-    return { attemptId: updated.id, score: correct, total, percentage, status: updated.status };
+    return this.finalizeAttempt(attemptId);
   }
 
   async result(userId: string, attemptId: string) {
@@ -251,9 +374,24 @@ export class TestsService {
         correctText: correctOption ? tr(correctOption.translations, lang)?.text ?? "" : null,
       };
     });
+    // [T16] Xulosa — computeFinish bilan BIR semantika (oxirgi javob, faqat test
+    // savollari); TestResult va AttemptReview endi bitta raqamni ko'rsatadi.
+    const totalQ = questions.length;
+    const answered = questions.filter((q) => !q.skipped).length;
+    const correct = questions.filter((q) => q.isCorrect).length;
+    const percentage = computeScore(correct, totalQ);
+    const passThreshold = attempt.test?.passScore ?? 60;
     return {
       attemptId: attempt.id,
       testTitle: tr(attempt.test?.translations ?? [], lang)?.title ?? "",
+      summary: {
+        score: correct,
+        total: totalQ,
+        percentage,
+        skipped: totalQ - answered,
+        passed: percentage >= passThreshold,
+        passThreshold,
+      },
       questions,
     };
   }

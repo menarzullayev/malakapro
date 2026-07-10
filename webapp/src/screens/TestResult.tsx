@@ -12,8 +12,8 @@ import type { FinishResult } from "../types";
  *
  * Drop-in almashtiruv: eski inline `Result` bilan bir xil asosiy props
  * ({ lang, result, onBack }) + yangi onReview/onCert (App router ulaydi).
- * FinishResult'да faqat score/total/percentage/status bor — shu bois
- * skipped=0, wrong=total-score; XP/rank backend'дан kelmaydi (derivativ ko'rsatma).
+ * [T16] passed/skipped/certEligible SERVER'dan keladi (regex/hardcode yo'q) —
+ * halol-data; XP/rank backend'дан kelmaydi (derivativ ko'rsatma).
  */
 
 const RING_CIRC = 339; // 2·π·54, spec bilan bir xil (r=54)
@@ -34,10 +34,12 @@ export function TestResult({
   onCert: () => void;
 }) {
   const pct = Math.max(0, Math.min(100, Math.round(result.percentage)));
-  const pass = /pass|o.?t/i.test(result.status || "") || pct >= 60;
+  // [T16] O'tdi/o'tmadi va sertifikat — server-rasmiy (client regex/hardcode emas)
+  const pass = result.passed;
   const color = pass ? "#10b981" : "#ef4444";
-  const wrong = Math.max(0, result.total - result.score);
-  const canCert = pass && pct >= 80;
+  const skipped = Math.max(0, result.skipped ?? 0);
+  const wrong = Math.max(0, result.total - result.score - skipped);
+  const canCert = result.certEligible;
 
   const confetti = useMemo(
     () =>
@@ -56,7 +58,7 @@ export function TestResult({
     { n: result.total, l: t(lang, "st_total"), c: "var(--text)" },
     { n: result.score, l: t(lang, "st_correct"), c: "#22c55e" },
     { n: wrong, l: t(lang, "st_wrong"), c: "#ef4444" },
-    { n: 0, l: t(lang, "st_skip"), c: "var(--muted)" },
+    { n: skipped, l: t(lang, "st_skip"), c: "var(--muted)" }, // [T16] endi real
   ];
 
   return (

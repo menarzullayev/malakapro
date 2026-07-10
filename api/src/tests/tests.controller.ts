@@ -23,8 +23,12 @@ export class TestsController {
   }
 
   @Get("tests/:id")
-  get(@Param("id") id: string, @Query("lang") lang = "uz") {
-    return this.tests.getTest(id, lang);
+  get(
+    @Req() req: { user: { sub: string } },
+    @Param("id") id: string,
+    @Query("lang") lang = "uz",
+  ) {
+    return this.tests.getTest(req.user.sub, id, lang);
   }
 
   @Post("attempts/start")

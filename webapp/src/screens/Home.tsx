@@ -82,7 +82,7 @@ export interface HomeProps {
   simulators: SimulatorListItem[];
   materials: MaterialModuleListItem[];
   onStartTest: (id: string) => void;
-  onOpenReview: (r: FinishResult) => void;
+  onOpenReview: (attemptId: string) => void;
   onOpenCourse: (id: string) => void;
   onOpenMaterial: (id: string) => void;
   onGoTests: () => void;
@@ -1089,13 +1089,8 @@ export function Home(props: HomeProps) {
         <button
           onClick={() => {
             haptic("light");
-            props.onOpenReview({
-              attemptId: lastAttempt.attemptId,
-              score: lastAttempt.score,
-              total: lastAttempt.total,
-              percentage: lastAttempt.percentage,
-              status: lastAttempt.status,
-            });
+            // [T16] Sintetik FinishResult YO'Q — review ekrani xulosani serverdan oladi
+            props.onOpenReview(lastAttempt.attemptId);
           }}
           style={{
             marginTop: 16,

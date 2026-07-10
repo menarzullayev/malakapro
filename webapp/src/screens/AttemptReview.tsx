@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Icon } from "../icons";
 import { t } from "../i18n";
 import type { Lang } from "../i18n";
-import type { AttemptReviewResult, FinishResult } from "../types";
+import type { AttemptReviewResult } from "../types";
 import { getAttemptReview } from "../api";
 import { softColor } from "../theme";
 
@@ -11,6 +11,8 @@ import { softColor } from "../theme";
  * Xulosa hero-kartasi (halqa + verdict + 4 stat + ball chizig'i) 1:1 + real
  * per-savol tahlil (GET /attempts/:id/review — server AnswerLog'дан quradi,
  * FAQAT status==="completed" bo'lganda, adolat qoidasiga mos).
+ * [T16] Xulosa TO'LIQ server summary'sidan — client regex/fallback yo'q,
+ * TestResult bilan bir xil raqam kafolatlanadi.
  */
 
 const RING_CIRC = 339; // r=54
@@ -19,11 +21,11 @@ const BAD = "#ef4444";
 
 export function AttemptReview({
   lang,
-  result,
+  attemptId,
   onBack,
 }: {
   lang: Lang;
-  result: FinishResult;
+  attemptId: string;
   onBack: () => void;
 }) {
   const [review, setReview] = useState<AttemptReviewResult | null>(null);
@@ -34,7 +36,7 @@ export function AttemptReview({
     setLoading(true);
     void (async () => {
       try {
-        const r = await getAttemptReview(result.attemptId, lang);
+        const r = await getAttemptReview(attemptId, lang);
         if (alive) setReview(r);
       } catch {
         if (alive) setReview(null);
@@ -45,22 +47,22 @@ export function AttemptReview({
     return () => {
       alive = false;
     };
-  }, [result.attemptId, lang]);
+  }, [attemptId, lang]);
 
-  const pct = Math.max(0, Math.min(100, Math.round(result.percentage)));
-  const pass = /pass|o.?t/i.test(result.status || "") || pct >= 60;
+  const s = review?.summary;
+  const pct = s ? Math.max(0, Math.min(100, Math.round(s.percentage))) : 0;
+  const pass = s?.passed ?? false;
   const color = pct >= 80 ? "#22c55e" : pct >= 60 ? "#f59e0b" : "#ef4444";
-  const skipped = review ? review.questions.filter((q) => q.skipped).length : 0;
-  const wrong = review
-    ? review.questions.filter((q) => !q.skipped && !q.isCorrect).length
-    : Math.max(0, result.total - result.score);
+  const wrong = s ? Math.max(0, s.total - s.score - s.skipped) : 0;
 
-  const stats = [
-    { n: result.total, l: t(lang, "st_total"), c: "var(--text)" },
-    { n: result.score, l: t(lang, "st_correct"), c: "#22c55e" },
-    { n: wrong, l: t(lang, "st_wrong"), c: "#ef4444" },
-    { n: skipped, l: t(lang, "st_skip"), c: "var(--muted)" },
-  ];
+  const stats = s
+    ? [
+        { n: s.total, l: t(lang, "st_total"), c: "var(--text)" },
+        { n: s.score, l: t(lang, "st_correct"), c: "#22c55e" },
+        { n: wrong, l: t(lang, "st_wrong"), c: "#ef4444" },
+        { n: s.skipped, l: t(lang, "st_skip"), c: "var(--muted)" },
+      ]
+    : [];
 
   return (
     <div
@@ -76,7 +78,8 @@ export function AttemptReview({
       className="noscroll"
     >
       <div style={{ maxWidth: 560, margin: "0 auto", padding: "10px 16px 40px" }}>
-        {/* Xulosa hero */}
+        {/* Xulosa hero — [T16] faqat server summary'si kelganda (soxta oraliq raqam yo'q) */}
+        {s && (
         <div
           style={{
             background: "var(--surface)",
@@ -138,10 +141,11 @@ export function AttemptReview({
             }}
           >
             <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <Icon name="target" color="var(--muted)" size={15} /> {t(lang, "ball_word")}: {result.score} / {result.total}
+              <Icon name="target" color="var(--muted)" size={15} /> {t(lang, "ball_word")}: {s.score} / {s.total}
             </span>
           </div>
         </div>
+        )}
 
         {/* Tahlil sarlavhasi */}
         <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "22px 2px 12px" }}>

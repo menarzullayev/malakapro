@@ -97,7 +97,7 @@ type Screen =
   | { name: "collection-detail"; collectionId: string }
   | { name: "test"; attempt: AttemptStart }
   | { name: "result"; result: FinishResult }
-  | { name: "attempt"; result: FinishResult; from?: "home" }
+  | { name: "attempt"; attemptId: string; result?: FinishResult; from?: "home" }
   | { name: "interaktiv" }
   | { name: "sim-list" }
   | { name: "sim-intro"; sim: SimulatorListItem }
@@ -439,7 +439,8 @@ function AppInner() {
         setScreen({ name: "interaktiv" });
         break;
       case "attempt":
-        setScreen({ name: "result", result: screen.result });
+        if (screen.result) setScreen({ name: "result", result: screen.result });
+        else setScreen({ name: "list" });
         break;
       case "result":
       case "test":
@@ -647,7 +648,7 @@ function AppInner() {
         lang={lang}
         result={screen.result}
         onBack={() => setScreen({ name: "tests" })}
-        onReview={() => setScreen({ name: "attempt", result: screen.result })}
+        onReview={() => setScreen({ name: "attempt", attemptId: screen.result.attemptId, result: screen.result })}
         onCert={() => setScreen({ name: "certificates" })}
       />
     );
@@ -656,10 +657,11 @@ function AppInner() {
     return (
       <AttemptReview
         lang={lang}
-        result={screen.result}
-        onBack={() =>
-          screen.from === "home" ? setScreen({ name: "list" }) : setScreen({ name: "result", result: screen.result })
-        }
+        attemptId={screen.attemptId}
+        onBack={() => {
+          if (screen.result) setScreen({ name: "result", result: screen.result });
+          else setScreen({ name: "list" });
+        }}
       />
     );
   }
@@ -984,7 +986,7 @@ function AppInner() {
         const a = await startAttempt(id, lang);
         setScreen({ name: "test", attempt: a });
       }}
-      onOpenReview={(r) => setScreen({ name: "attempt", result: r, from: "home" })}
+      onOpenReview={(attemptId) => setScreen({ name: "attempt", attemptId, from: "home" })}
       onOpenCourse={async (id) => {
         const c = await getCourse(id, lang);
         setScreen({ name: "course-detail", course: c });

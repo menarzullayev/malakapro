@@ -47,8 +47,17 @@ export function TestRun({
   const [busy, setBusy] = useState(false);
   const [finishModal, setFinishModal] = useState(false);
   const [finishing, setFinishing] = useState(false);
-  const hasTimer = attempt.timeLimit > 0;
-  const [timeLeft, setTimeLeft] = useState(hasTimer ? attempt.timeLimit * 60 : 0);
+  // [T3] Taymer server deadline'idan hisoblanadi (dekrement emas — background'da
+  // setTimeout throttle drift bermasin). serverNow bilan client soati korreksiyalanadi.
+  const deadlineMs = useMemo(() => {
+    if (attempt.deadlineAt) return Date.parse(attempt.deadlineAt);
+    return attempt.timeLimit > 0 ? Date.parse(attempt.startedAt) + attempt.timeLimit * 60_000 : null;
+  }, [attempt]);
+  const skewRef = useRef(attempt.serverNow ? Date.parse(attempt.serverNow) - Date.now() : 0);
+  const remaining = () =>
+    deadlineMs == null ? 0 : Math.max(0, Math.floor((deadlineMs - (Date.now() + skewRef.current)) / 1000));
+  const hasTimer = deadlineMs != null;
+  const [timeLeft, setTimeLeft] = useState(hasTimer ? remaining() : 0);
 
   const q = questions[i];
   const options = useMemo(() => (q ? sortedOptions(q.options) : []), [q]);
@@ -60,23 +69,36 @@ export function TestRun({
   const finishRef = useRef(onDone);
   finishRef.current = onDone;
 
-  // Countdown timer — 0 ga yetganda avto-yakunlash.
+  // [T3] Countdown — har soniya va visibility qaytganda deadline'dan QAYTA hisoblanadi;
+  // 0 ga yetganda avto-yakunlash.
   useEffect(() => {
     if (!hasTimer) return;
     if (timeLeft <= 0) {
       void doFinish();
       return;
     }
-    const id = setTimeout(() => setTimeLeft((s) => s - 1), 1000);
-    return () => clearTimeout(id);
+    const id = setInterval(() => setTimeLeft(remaining()), 1000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") setTimeLeft(remaining());
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [timeLeft, hasTimer]);
+  }, [timeLeft <= 0, hasTimer]);
 
   async function pick(optId: string) {
     if (busy || revealed) return;
     setBusy(true);
     try {
       const res = await submitAnswer(attempt.attemptId, q.id, optId);
+      // [T1] Server deadline'i o'tgan — javob qabul qilinmadi, natijaga o'tamiz
+      if (res.expired) {
+        void doFinish();
+        return;
+      }
       setAnswers((prev) => {
         const next = [...prev];
         next[i] = { picked: optId, ok: res.isCorrect };

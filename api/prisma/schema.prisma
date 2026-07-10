@@ -132,6 +132,7 @@ model Test {
   tier         String            @default("free")
   isDemo       Boolean           @default(false) @map("is_demo")
   kind         String            @default("test") // test | attestatsiya | sinov | max20
+  passScore    Int               @default(60) @map("pass_score") // [T16] o'tish chegarasi (%)
   isActive     Boolean           @default(true) @map("is_active")
   isDeleted    Boolean           @default(false) @map("is_deleted")
   createdAt    DateTime          @default(now()) @map("created_at")
