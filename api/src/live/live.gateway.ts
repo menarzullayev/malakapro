@@ -164,8 +164,9 @@ export class LiveGateway implements OnGatewayConnection {
     @MessageBody() body: { sessionId: string },
   ) {
     try {
-      this.userId(client);
-      const res = await this.live.endSession(body.sessionId);
+      const userId = this.userId(client);
+      // [Y3] endSession'ning o'zi admin/superadmin rolini talab qiladi.
+      const res = await this.live.endSession(userId, body.sessionId);
       this.server.to(this.room(body.sessionId)).emit("session_ended", res);
       return res;
     } catch (e) {

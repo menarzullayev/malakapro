@@ -174,13 +174,19 @@ export class SimulatorService {
       throw new BadRequestException("Tanlov bu simulyatorga tegishli emas");
     }
 
-    const effects = parseJson<StatEffects>(choice.statEffects, {});
+    // [P6] Idempotentlik: bir vaziyatni faqat BIR marta baholaymiz. Qayta submit
+    // (double-tap/retry) effektni QAYTA qo'llamaydi (stat/rank farming oldi olinadi).
+    const answered = parseJson<string[]>(attempt.answeredSituations, []);
     const current = parseJson<StatMap>(attempt.stats, {});
-    const nextStats = applyEffects(current, effects);
-    await this.prisma.simulatorAttempt.update({
-      where: { id: attemptId },
-      data: { stats: JSON.stringify(nextStats) },
-    });
+    let nextStats = current;
+    if (!answered.includes(situationId)) {
+      const effects = parseJson<StatEffects>(choice.statEffects, {});
+      nextStats = applyEffects(current, effects);
+      await this.prisma.simulatorAttempt.update({
+        where: { id: attemptId },
+        data: { stats: JSON.stringify(nextStats), answeredSituations: JSON.stringify([...answered, situationId]) },
+      });
+    }
 
     // Keyingi stsenariyni tartib bo'yicha aniqlash.
     const ordered = await this.prisma.situation.findMany({
@@ -213,25 +219,24 @@ export class SimulatorService {
     const score = computeScoreFromStats(stats);
     const rank = computeRank(score, ranks);
 
-    const updated = await this.prisma.simulatorAttempt.update({
-      where: { id: attemptId },
-      data: {
-        status: "completed",
-        finishedAt: new Date(),
-        score,
-        rank: rank?.name ?? null,
-      },
-    });
+    // [O3] Status-guard: allaqachon tugatilgan urinishni QAYTA finish qilmaymiz —
+    // aks holda `finishedAt`ni har kuni yangilab streak/faoliyat farming qilinardi.
+    if (attempt.status !== "completed") {
+      await this.prisma.simulatorAttempt.update({
+        where: { id: attemptId },
+        data: { status: "completed", finishedAt: new Date(), score, rank: rank?.name ?? null },
+      });
+    }
 
     return {
-      attemptId: updated.id,
+      attemptId: attempt.id,
       stats,
       statDefs: parseJson<StatDef[]>(attempt.simulator?.stats, []), // [FIX-7] yorliqlar
       score,
       rank: rank
         ? { name: rank.name, emoji: rank.emoji ?? "", desc: rank.desc ?? "" }
         : null,
-      status: updated.status,
+      status: "completed",
     };
   }
 

@@ -515,6 +515,7 @@ model SimulatorAttempt {
   userId      String    @map("user_id")
   simulatorId String    @map("simulator_id")
   stats       String    @default("{}") // JSON: {statKey: currentValue}
+  answeredSituations String @default("[]") @map("answered_situations") // [P6] idempotentlik: javob berilgan situationId'lar
   score       Int       @default(0)
   rank        String?
   status      String    @default("in_progress") // in_progress | completed
@@ -649,8 +650,24 @@ model LiveSession {
   finishedAt   DateTime?         @map("finished_at")
   liveTest     LiveTest          @relation(fields: [liveTestId], references: [id], onDelete: Cascade)
   participants LiveParticipant[]
+  answers      LiveAnswer[]
 
   @@map("live_sessions")
+}
+
+// [O7] Live javob idempotentligi DATA qatlamida (Duel bilan bir sinf, alohida kod yo'li).
+model LiveAnswer {
+  id         String      @id @default(uuid())
+  sessionId  String      @map("session_id")
+  userId     String      @map("user_id")
+  questionId String      @map("question_id")
+  optionId   String      @map("option_id")
+  isCorrect  Boolean     @map("is_correct")
+  createdAt  DateTime    @default(now()) @map("created_at")
+  session    LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, userId, questionId])
+  @@map("live_answers")
 }
 
 model LiveParticipant {
@@ -680,8 +697,25 @@ model Duel {
   finishedAt  DateTime? @map("finished_at")
   user1       User      @relation("DuelUser1", fields: [user1Id], references: [id])
   user2       User?     @relation("DuelUser2", fields: [user2Id], references: [id])
+  answers     DuelAnswer[]
 
   @@map("duels")
+}
+
+// [Y1] Duel javob idempotentligi DATA qatlamida: bitta (duel,user,savol) — bitta javob.
+// FIX-6 (per-socket Map) reconnect/2-tab orqali chetlab o'tilardi; endi DB kafolatlaydi.
+model DuelAnswer {
+  id         String   @id @default(uuid())
+  duelId     String   @map("duel_id")
+  userId     String   @map("user_id")
+  questionId String   @map("question_id")
+  optionId   String   @map("option_id")
+  isCorrect  Boolean  @map("is_correct")
+  createdAt  DateTime @default(now()) @map("created_at")
+  duel       Duel     @relation(fields: [duelId], references: [id], onDelete: Cascade)
+
+  @@unique([duelId, userId, questionId])
+  @@map("duel_answers")
 }
 
 // Real 1v1 matchmaking navbati — real o'yinchi topilsa Duel yaratiladi (user2Id=real),

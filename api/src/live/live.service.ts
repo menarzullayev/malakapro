@@ -4,8 +4,13 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
-import { addScore, rankLeaderboard } from "./scoring";
+import { addScore, pointsForAnswer, rankLeaderboard } from "./scoring";
+
+function isUniqueViolation(e: unknown): boolean {
+  return e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
+}
 
 function tr<T extends { lang: string }>(arr: T[], lang: string): T | undefined {
   return arr.find((x) => x.lang === lang) ?? arr.find((x) => x.lang === "uz") ?? arr[0];
@@ -205,17 +210,32 @@ export class LiveService {
       !!participant.questionStartedAt &&
       Date.now() - participant.questionStartedAt.getTime() > perQ * 1000;
 
-    const nextScore = timedOut
-      ? participant.score
-      : addScore(participant.score, option.isCorrect, session.liveTest.basePoints);
-    await this.prisma.liveParticipant.update({
-      where: { id: participant.id },
-      data: { score: nextScore, questionStartedAt: null },
-    });
+    const delta = timedOut ? 0 : pointsForAnswer(option.isCorrect, session.liveTest.basePoints);
 
-    // isCorrect — HAQIQIY fakt (to'g'ri/xato tanlov); timedOut — ball berilmagani
-    // (muddat o'tgani) alohida bayroq — foydalanuvchini chalg'itmaslik uchun ikkalasi ham oshkor.
-    return { isCorrect: option.isCorrect, score: nextScore, timedOut };
+    // [O7] Idempotentlik DATA qatlamida: LiveAnswer create (unique) + atomik score
+    // increment. Reconnect/2-tab bir savolni qayta ballab leaderboard'ni shishira
+    // olmaydi. Takroriy → P2002 → oldingi holat qaytariladi.
+    try {
+      const updated = await this.prisma.$transaction(async (tx) => {
+        await tx.liveAnswer.create({
+          data: { sessionId, userId, questionId, optionId, isCorrect: option.isCorrect },
+        });
+        return tx.liveParticipant.update({
+          where: { id: participant.id },
+          data: { score: { increment: delta }, questionStartedAt: null },
+        });
+      });
+      return { isCorrect: option.isCorrect, score: updated.score, timedOut };
+    } catch (e) {
+      if (isUniqueViolation(e)) {
+        const prev = await this.prisma.liveAnswer.findUnique({
+          where: { sessionId_userId_questionId: { sessionId, userId, questionId } },
+        });
+        const p = await this.prisma.liveParticipant.findUnique({ where: { id: participant.id } });
+        return { isCorrect: prev?.isCorrect ?? option.isCorrect, score: p?.score ?? 0, timedOut, duplicate: true };
+      }
+      throw e;
+    }
   }
 
   /** Ishtirokchini tugatilgan deb belgilaydi. */
@@ -260,8 +280,19 @@ export class LiveService {
     return this.leaderboard(session.id);
   }
 
-  /** Sessiyani tugatadi (barcha ishtirokchilarni yakuniy holatga o'tkazadi). */
-  async endSession(sessionId: string) {
+  /**
+   * Sessiyani tugatadi. [Y3] FAQAT admin/superadmin qo'lda tugata oladi — ilgari
+   * har autentifikatsiyalangan user istalgan sessiyani yopib, butun xonani
+   * muzlatishi mumkin edi (grifing). Odatiy yopilish scheduler orqali (vaqt bo'yicha).
+   */
+  async endSession(userId: string, sessionId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true },
+    });
+    if (user?.role !== "admin" && user?.role !== "superadmin") {
+      throw new ForbiddenException("Sessiyani faqat administrator tugatishi mumkin");
+    }
     const session = await this.prisma.liveSession.findUnique({ where: { id: sessionId } });
     if (!session) throw new NotFoundException("Sessiya topilmadi");
     await this.prisma.liveSession.update({

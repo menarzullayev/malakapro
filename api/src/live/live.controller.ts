@@ -41,10 +41,10 @@ export class LiveController {
   @Post("duels")
   startDuel(
     @Req() req: { user: { sub: string } },
-    @Body() b: { opponentId?: string; liveTestId?: string; lang?: string },
+    @Body() b: { liveTestId?: string; lang?: string },
   ) {
+    // [P3] opponentId QABUL QILINMAYDI — real 1v1 faqat queue orqali (ikki tomon rozi).
     return this.duel.start(req.user.sub, {
-      opponentId: b?.opponentId,
       liveTestId: b?.liveTestId,
       lang: b?.lang ?? "uz",
     });

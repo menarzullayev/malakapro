@@ -4,12 +4,20 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
-import { addScore, botScore, duelWinner } from "./scoring";
+import { botScore, duelWinner, pointsForAnswer } from "./scoring";
+
+/** Prisma unique-constraint (P2002) xatosimi — idempotentlik uchun. */
+function isUniqueViolation(e: unknown): boolean {
+  return e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
+}
 
 const DUEL_BASE_POINTS = 100;
 const DUEL_QUESTION_COUNT = 5;
 const BOT_ACCURACY = 0.6;
+// [O2] Matchmaking navbati TTL — heartbeat yo'q, eski (arvoh) navbatlar tozalanadi.
+const QUEUE_TTL_MS = 60_000;
 
 function tr<T extends { lang: string }>(arr: T[], lang: string): T | undefined {
   return arr.find((x) => x.lang === lang) ?? arr.find((x) => x.lang === "uz") ?? arr[0];
@@ -30,44 +38,36 @@ export class DuelService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Duel boshlaydi. `opponentId` bo'lmasa bot bilan (user2Id=null).
-   * `liveTestId` berilsa uning savollari, aks holda mavjud savollardan
-   * DUEL_QUESTION_COUNT ta tanlanadi.
+   * Bot bilan duel boshlaydi. [P3] `opponentId` QABUL QILINMAYDI — ilgari roziliksiz
+   * ixtiyoriy foydalanuvchini "raqib" qilib soxta g'alaba yaratish mumkin edi. Real
+   * 1v1 faqat `joinQueue` orqali (ikkala tomon roziligi bilan) tuziladi.
    */
-  async start(userId: string, opts: { opponentId?: string; liveTestId?: string; lang?: string } = {}) {
+  async start(userId: string, opts: { liveTestId?: string; lang?: string } = {}) {
     const questionIds = await this.pickQuestionIds(opts.liveTestId);
     if (questionIds.length === 0) {
       throw new BadRequestException("Duel uchun savol yo'q");
     }
 
-    let opponentId: string | null = null;
-    if (opts.opponentId && opts.opponentId !== userId) {
-      const opp = await this.prisma.user.findUnique({ where: { id: opts.opponentId } });
-      if (!opp) throw new NotFoundException("Raqib topilmadi");
-      opponentId = opp.id;
-    }
-    const vsBot = opponentId === null;
-
     const duel = await this.prisma.duel.create({
       data: {
         user1Id: userId,
-        user2Id: opponentId,
+        user2Id: null, // bot
         questionIds: JSON.stringify(questionIds),
         status: "active",
         // Bot fallback: raqib bali darhol hisoblanadi (server-side, ko'rinmas).
-        score2: vsBot ? botScore(questionIds.length, DUEL_BASE_POINTS, BOT_ACCURACY) : 0,
+        score2: botScore(questionIds.length, DUEL_BASE_POINTS, BOT_ACCURACY),
       },
     });
 
     const questions = await this.loadQuestions(questionIds, opts.lang ?? "uz");
     return {
       duelId: duel.id,
-      vsBot,
-      opponentId,
+      vsBot: true,
+      opponentId: null,
       status: duel.status,
       basePoints: DUEL_BASE_POINTS,
       questions,
-      // score2 (bot/raqib bali) client'ga oshkor QILINMAYDI — natijada ko'rinadi.
+      // score2 (bot bali) client'ga oshkor QILINMAYDI — natijada ko'rinadi.
     };
   }
 
@@ -79,6 +79,12 @@ export class DuelService {
    * orqali poll qilinadi. Frontend timeout'da halol botga o'tadi (startDuel).
    */
   async joinQueue(userId: string, lang: string) {
+    // [O2] Stale (arvoh) navbatlarni tozalash — heartbeat yo'q, eski yozuvlar
+    // keyingi o'yinchini juftlab, arvoh raqib bilan soxta g'alaba yaratardi.
+    await this.prisma.duelQueue.deleteMany({
+      where: { matchedDuelId: null, createdAt: { lt: new Date(Date.now() - QUEUE_TTL_MS) } },
+    });
+
     const existing = await this.prisma.duelQueue.findUnique({ where: { userId } });
     if (existing) {
       if (existing.matchedDuelId) {
@@ -97,23 +103,35 @@ export class DuelService {
     if (other) {
       const questionIds = await this.pickQuestionIds();
       if (questionIds.length === 0) throw new BadRequestException("Duel uchun savol yo'q");
-      const duel = await this.prisma.$transaction(async (tx) => {
-        const created = await tx.duel.create({
-          data: {
-            user1Id: userId,
-            user2Id: other.userId,
-            questionIds: JSON.stringify(questionIds),
-            status: "active",
-          },
+      // [O2] Atomik juftlash: duel yaratamiz va other'ni band qilamiz; agar
+      // updateMany count===0 bo'lsa — boshqa jarayon uni allaqachon band qilgan
+      // (race) → tranzaksiyani bekor qilamiz va o'zimizni navbatga qo'shamiz.
+      const duel = await this.prisma
+        .$transaction(async (tx) => {
+          const created = await tx.duel.create({
+            data: {
+              user1Id: userId,
+              user2Id: other.userId,
+              questionIds: JSON.stringify(questionIds),
+              status: "active",
+            },
+          });
+          const claimed = await tx.duelQueue.updateMany({
+            where: { userId: other.userId, matchedDuelId: null },
+            data: { matchedDuelId: created.id },
+          });
+          if (claimed.count === 0) throw new Error("QUEUE_RACE");
+          return created;
+        })
+        .catch((e: unknown) => {
+          if (e instanceof Error && e.message === "QUEUE_RACE") return null;
+          throw e;
         });
-        await tx.duelQueue.updateMany({
-          where: { userId: other.userId, matchedDuelId: null },
-          data: { matchedDuelId: created.id },
-        });
-        return created;
-      });
-      const dto = await this.buildDuelStartFor(duel.id, userId, lang);
-      return { matched: true, duel: dto };
+      if (duel) {
+        const dto = await this.buildDuelStartFor(duel.id, userId, lang);
+        return { matched: true, duel: dto };
+      }
+      // Race — other band bo'lib qoldi; o'zimizni navbatga qo'shamiz.
     }
 
     await this.prisma.duelQueue.create({ data: { userId, lang } });
@@ -180,11 +198,37 @@ export class DuelService {
     if (!option) throw new BadRequestException("Variant topilmadi");
 
     const field = isUser1 ? "score1" : "score2";
-    const current = isUser1 ? duel.score1 : duel.score2;
-    const next = addScore(current, option.isCorrect, DUEL_BASE_POINTS);
-    await this.prisma.duel.update({ where: { id: duelId }, data: { [field]: next } });
+    const delta = pointsForAnswer(option.isCorrect, DUEL_BASE_POINTS);
 
-    return { isCorrect: option.isCorrect, score: next };
+    // [Y1] Idempotentlik DATA qatlamida: DuelAnswer create (unique) + atomik increment
+    // bir tranzaksiyada. Takroriy javob (reconnect/2-tab/REST) → P2002 → oldingi
+    // natija qaytariladi (ball QAYTA ballanmaydi). FIX-6 (per-socket Map) endi shu
+    // DB kafolatining ustidagi tez-yo'l.
+    try {
+      const updated = await this.prisma.$transaction(async (tx) => {
+        await tx.duelAnswer.create({
+          data: { duelId, userId, questionId, optionId, isCorrect: option.isCorrect },
+        });
+        return tx.duel.update({
+          where: { id: duelId },
+          data: { [field]: { increment: delta } },
+        });
+      });
+      return { isCorrect: option.isCorrect, score: isUser1 ? updated.score1 : updated.score2 };
+    } catch (e) {
+      if (isUniqueViolation(e)) {
+        const prev = await this.prisma.duelAnswer.findUnique({
+          where: { duelId_userId_questionId: { duelId, userId, questionId } },
+        });
+        const d = await this.prisma.duel.findUnique({ where: { id: duelId } });
+        return {
+          isCorrect: prev?.isCorrect ?? option.isCorrect,
+          score: isUser1 ? d?.score1 ?? 0 : d?.score2 ?? 0,
+          duplicate: true,
+        };
+      }
+      throw e;
+    }
   }
 
   /** Duelni tugatadi va natijani (g'olib) qaytaradi. */
