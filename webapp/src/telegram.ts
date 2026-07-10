@@ -70,10 +70,24 @@ export interface TgWebApp {
   // [Bot API 6.2] Yopishdan oldin tasdiq (aktiv urinish himoyasi, T4)
   enableClosingConfirmation?: () => void;
   disableClosingConfirmation?: () => void;
+  // [Bot API 8.0] Orientatsiya qulfi (CBT imtihon-sim, T13)
+  lockOrientation?: () => void;
+  unlockOrientation?: () => void;
 }
 
 export function getTelegram(): TgWebApp | undefined {
   return (window as unknown as { Telegram?: { WebApp?: TgWebApp } }).Telegram?.WebApp;
+}
+
+/** [T13] CBT imtihonda orientatsiyani qulflash (qo'llab-quvvatlansa). */
+export function setOrientationLock(on: boolean): void {
+  const tg = getTelegram();
+  try {
+    if (on) tg?.lockOrientation?.();
+    else tg?.unlockOrientation?.();
+  } catch {
+    /* eski client — jim */
+  }
 }
 
 /** [T4] Mini App'ni yopishdan oldin tasdiq so'rash (aktiv test paytida yoqiladi). */

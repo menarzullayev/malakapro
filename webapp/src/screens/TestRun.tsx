@@ -4,7 +4,7 @@ import { Icon } from "../icons";
 import { t } from "../i18n";
 import type { Lang } from "../i18n";
 import { mm, softColor } from "../theme";
-import { haptic, setClosingConfirmation } from "../telegram";
+import { haptic, setClosingConfirmation, setFullscreen, supportsFullscreen, setOrientationLock } from "../telegram";
 import { submitAnswer, finishAttempt } from "../api";
 import type { AttemptStart, FinishResult, Option } from "../types";
 
@@ -110,8 +110,13 @@ export function TestRun({
   finishRef.current = onDone;
 
   // [T4] Aktiv urinish paytida: yopishdan oldin tasdiq + Telegram Back → finish modal
+  // [T13] CBT'da qo'shimcha: fullscreen + orientatsiya qulfi (real imtihon muhiti)
   useEffect(() => {
     setClosingConfirmation(true);
+    if (!reveal) {
+      if (supportsFullscreen()) setFullscreen(true);
+      setOrientationLock(true);
+    }
     const onBack = () => {
       haptic("light");
       setFinishModal((open) => !open);
@@ -119,8 +124,13 @@ export function TestRun({
     window.addEventListener("mp:test-back", onBack);
     return () => {
       setClosingConfirmation(false);
+      if (!reveal) {
+        if (supportsFullscreen()) setFullscreen(false);
+        setOrientationLock(false);
+      }
       window.removeEventListener("mp:test-back", onBack);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // [T3] Countdown — har soniya va visibility qaytganda deadline'dan QAYTA hisoblanadi;
