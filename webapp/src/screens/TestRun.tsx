@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { isPracticeKind } from "@malakapro/shared";
 import type { CSSProperties } from "react";
 import { Icon } from "../icons";
 import { t } from "../i18n";
@@ -67,7 +68,7 @@ export function TestRun({
   const [netErr, setNetErr] = useState<null | "submit" | "finish">(null);
   // [T13] CBT rejim: to'g'rilik yakungacha yashirin, javob o'zgartiriladi, palitra neytral
   const reveal = attempt.revealAnswers !== false;
-  const isPracticeRun = ["practice", "mistakes", "review"].includes(attempt.kind ?? "");
+  const isPracticeRun = isPracticeKind(attempt.kind);
   // [T35] kombo — faqat mashq rejimlarida
   const [combo, setCombo] = useState(0);
   // [T21] belgilangan savollar (flag) — client-side imtihon strategiyasi.

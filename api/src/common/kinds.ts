@@ -1,11 +1,7 @@
 /**
- * [TF-4] Urinish turlari. PRACTICE_KINDS — o'rganish rejimlari: reyting,
- * statistika, readiness va kunlik vazifa hisobiga KIRMAYDI (halollik:
- * mashq bilan ball shishirib bo'lmaydi). Streak esa istalgan faoliyatni sanайди.
+ * [TF-4] Urinish turlari — yagona manba `@malakapro/shared` da: API va webapp
+ * bir xil ro'yxatga tayanishi SHART, aks holda mashq urinishi bir tomonda
+ * statistikaga kirib qolardi. Bu modul faqat qulay re-export.
  */
-export const PRACTICE_KINDS = ["practice", "mistakes", "review"] as const;
-export type PracticeKind = (typeof PRACTICE_KINDS)[number];
-
-export function isPracticeKind(kind: string): boolean {
-  return (PRACTICE_KINDS as readonly string[]).includes(kind);
-}
+export { PRACTICE_KINDS, isPracticeKind } from "@malakapro/shared";
+export type { PracticeKind } from "@malakapro/shared";

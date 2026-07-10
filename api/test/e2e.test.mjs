@@ -12,110 +12,26 @@
  */
 import { test } from "node:test";
 import assert from "node:assert";
-import { spawn } from "node:child_process";
-import { createHmac } from "node:crypto";
-import { copyFileSync, existsSync, rmSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { dirname, join } from "node:path";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const apiDir = join(__dirname, "..");
-
-const SEED_DB = join(apiDir, "prisma", "malakapro.db");
-const TMP_DB = join(apiDir, "prisma", `e2e-${process.pid}.db`);
-const PORT = 8000 + (process.pid % 900); // ephemeral, prod 8010/8011'dan uzoq
-const BASE = `http://127.0.0.1:${PORT}/api/v1`;
-const BOT_TOKEN = "e2e-test-bot-token-1234567890";
-
-function craftInitData(user) {
-  const p = new URLSearchParams();
-  p.set("user", JSON.stringify(user));
-  p.set("auth_date", String(Math.floor(Date.now() / 1000)));
-  p.set("query_id", "AAE_E2E");
-  const dcs = [...p.entries()].map(([k, v]) => `${k}=${v}`).sort().join("\n");
-  const secret = createHmac("sha256", "WebAppData").update(BOT_TOKEN).digest();
-  p.set("hash", createHmac("sha256", secret).update(dcs).digest("hex"));
-  return p.toString();
-}
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const jget = async (r) => ({ ok: r.ok, status: r.status, body: await r.json() });
-
-async function waitReady(timeoutMs = 25000) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    try {
-      const r = await fetch(`http://127.0.0.1:${PORT}/health`);
-      if (r.ok) return true;
-    } catch {
-      /* hali ko'tarilmadi */
-    }
-    await sleep(300);
-  }
-  return false;
-}
+import { startApi, login, jget, prerequisitesMissing } from "./_harness.mjs";
 
 test("E2E: login → tests → attempt → answer → finish → cert + refresh rotation", async (t) => {
-  if (!existsSync(SEED_DB)) {
-    t.skip("seed DB yo'q (prisma/malakapro.db) — E2E o'tkazib yuborildi");
-    return;
-  }
-  if (!existsSync(join(apiDir, "dist", "main.js"))) {
-    t.skip("dist/main.js yo'q — avval `nest build` kerak");
+  const missing = prerequisitesMissing();
+  if (missing) {
+    t.skip(`${missing} — E2E o'tkazib yuborildi`);
     return;
   }
 
-  // 1) Vaqtinchalik DB nusxasi (prod DB'ga tegilmaydi).
-  copyFileSync(SEED_DB, TMP_DB);
+  const api = await startApi({ portBase: 8000, tag: "e2e" });
+  const { BASE, prisma } = api;
 
-  const env = {
-    ...process.env,
-    PORT: String(PORT),
-    DATABASE_URL: `file:./e2e-${process.pid}.db`,
-    BOT_TOKEN,
-    JWT_SECRET: "e2e-jwt-secret",
-    JWT_ACCESS_TTL: "3600",
-    JWT_REFRESH_TTL: "2592000",
-    NODE_ENV: "test",
-    BOT_MODE: "polling",
-    CORS_ORIGINS: "",
-    ROOT_TELEGRAM_IDS: "",
-  };
-
-  const proc = spawn(process.execPath, [join(apiDir, "dist", "main.js")], {
-    cwd: apiDir,
-    env,
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  let serverLog = "";
-  proc.stdout.on("data", (d) => (serverLog += d));
-  proc.stderr.on("data", (d) => (serverLog += d));
-
-  const require2 = require;
-  let prisma;
   try {
-    const ready = await waitReady();
-    assert.ok(ready, `server ${PORT} portda ko'tarilmadi:\n${serverLog}`);
-
-    // Prisma bilan temp DB'dan to'g'ri variantlarni o'qiymiz (deterministik).
-    const { PrismaClient } = require2("@prisma/client");
-    prisma = new PrismaClient({ datasources: { db: { url: `file:${TMP_DB}` } } });
-
     // 2) Login (crafted initData).
-    const login = await jget(
-      await fetch(`${BASE}/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ initData: craftInitData({ id: 999000111, first_name: "E2E", language_code: "uz" }) }),
-      }),
-    );
-    assert.equal(login.status, 201, `login status: ${JSON.stringify(login.body)}`);
-    const access = login.body.data.accessToken;
-    const refresh1 = login.body.data.refreshToken;
+    const { access, refresh: refresh1, H } = await login(BASE, {
+      id: 999000111,
+      first_name: "E2E",
+      language_code: "uz",
+    });
     assert.ok(access && refresh1, "access/refresh token berilmadi");
-    const H = { Authorization: `Bearer ${access}` };
 
     // 3) Testlar ro'yxati.
     const list = await jget(await fetch(`${BASE}/tests?lang=uz`, { headers: H }));
@@ -199,15 +115,6 @@ test("E2E: login → tests → attempt → answer → finish → cert + refresh 
     );
     assert.equal(reuse.status, 401, `eski refresh qayta ishlatildi (kutilgan 401): ${JSON.stringify(reuse.body)}`);
   } finally {
-    if (prisma) await prisma.$disconnect().catch(() => {});
-    proc.kill("SIGKILL");
-    await sleep(200);
-    for (const f of [TMP_DB, `${TMP_DB}-journal`, `${TMP_DB}-wal`, `${TMP_DB}-shm`]) {
-      try {
-        if (existsSync(f)) rmSync(f);
-      } catch {
-        /* tozalash best-effort */
-      }
-    }
+    await api.stop();
   }
 });

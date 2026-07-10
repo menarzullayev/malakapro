@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { UserDto } from "@malakapro/shared";
+import { isPracticeKind } from "@malakapro/shared";
 import { getUserStats, getMyAttempts, getMySimulatorAttempts, getMyGroup, getGroupLeaderboard, createGroup, joinGroup, leaveGroup } from "../api";
 import type { ProfileStats, AttemptHistoryItem, SimulatorAttemptHistoryItem, MyGroup, GroupLeaderboardRow } from "../types";
 import { t, bcp47, type Lang } from "../i18n";
@@ -132,7 +133,7 @@ export function Natijalar({
           const merged: (AttemptRow & { ts: number })[] = [
             ...ta.map((a) => ({
               id: a.attemptId,
-              title: ["practice", "mistakes", "review"].includes(a.kind)
+              title: isPracticeKind(a.kind)
                 ? `${a.testTitle || t(lang, a.kind === "review" ? "rev_run_title" : "mist_run_title")} · ${t(lang, "prac_mode")}`
                 : a.testTitle || t(lang, "admin_s_tests"),
               right: `${Math.round(a.percentage)}%`,

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { isPracticeKind } from "@malakapro/shared";
 import { getAttemptReview } from "../api";
 import type { ReviewTopicAgg } from "../types";
 import { Icon } from "../icons";
@@ -73,7 +74,7 @@ export function TestResult({
 
 
   // [T12] Mashq (practice/mistakes/review) — verdiktsiz, bosimsiz natija
-  const isPractice = ["practice", "mistakes", "review"].includes(result.kind);
+  const isPractice = isPracticeKind(result.kind);
 
   // [PAST] Mavzu kesimi natija ekranida ham (ilgari faqat AttemptReview'da edi)
   const [topics, setTopics] = useState<ReviewTopicAgg[]>([]);

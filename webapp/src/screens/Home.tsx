@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, TouchEvent as ReactTouchEvent } from "react";
 import type { UserDto } from "@malakapro/shared";
+import { isPracticeKind } from "@malakapro/shared";
 import { Icon } from "../icons";
 import { fmt } from "../theme";
 import { t, bcp47 } from "../i18n";
@@ -171,12 +172,7 @@ export function Home(props: HomeProps) {
         // [Y1] Mashq (practice/mistakes/review) urinishi "oxirgi test natijasi" EMAS —
         // aks holda Home eng ko'rinadigan joyda mashqni baholangan natija deb ko'rsatardi.
         setLastAttempt(
-          atts.find(
-            (a) =>
-              a.status === "completed" &&
-              a.finishedAt &&
-              !["practice", "mistakes", "review"].includes(a.kind),
-          ) ?? null,
+          atts.find((a) => a.status === "completed" && a.finishedAt && !isPracticeKind(a.kind)) ?? null,
         );
         setRefCount(ref.count);
         setRefLink(ref.link);

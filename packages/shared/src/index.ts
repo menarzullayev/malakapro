@@ -61,3 +61,19 @@ export interface TierInfo {
   price: number; // so'm (free = 0)
   features: string[];
 }
+
+// ─────────────── Urinish turlari (TF-4) ───────────────
+/**
+ * O'rganish rejimlari: reyting, statistika, readiness, kunlik vazifa va
+ * sertifikatga KIRMAYDI (halollik: mashq bilan ball shishirib bo'lmaydi).
+ * Streak esa istalgan faoliyatni sanaydi.
+ *
+ * Bu invariant API va webapp'da bir xil bo'lishi SHART — shu sababli
+ * ro'yxat shu yerda, yagona manbada turadi.
+ */
+export const PRACTICE_KINDS = ["practice", "mistakes", "review"] as const;
+export type PracticeKind = (typeof PRACTICE_KINDS)[number];
+
+export function isPracticeKind(kind: string | null | undefined): boolean {
+  return (PRACTICE_KINDS as readonly string[]).includes(kind ?? "");
+}
