@@ -30,10 +30,12 @@ export function DuelResult({
   lang,
   result,
   onBack,
+  onRematch,
 }: {
   lang: Lang;
   result: DuelResultData;
   onBack: () => void;
+  onRematch?: () => void;
 }) {
   const won = result.winner === "user1";
   const draw = result.winner === "draw";
@@ -138,20 +140,43 @@ export function DuelResult({
             </div>
           </div>
 
+          {/* [P20] Retention: "Yana o'ynash" (rematch) — asosiy CTA */}
+          {onRematch && (
+            <button
+              onClick={onRematch}
+              style={{
+                width: "100%",
+                marginTop: 26,
+                border: "none",
+                borderRadius: 14,
+                background: "linear-gradient(120deg,#ec4899,#8b5cf6)",
+                color: "#fff",
+                fontWeight: 800,
+                fontSize: 15,
+                padding: 15,
+                cursor: "pointer",
+                boxShadow: "0 8px 20px rgba(139,92,246,.32)",
+                fontFamily: "inherit",
+              }}
+            >
+              {t(lang, "duel_rematch")}
+            </button>
+          )}
           <button
             onClick={onBack}
             style={{
               width: "100%",
-              marginTop: 26,
+              marginTop: onRematch ? 10 : 26,
               border: "none",
               borderRadius: 14,
-              background: "linear-gradient(120deg,#ec4899,#8b5cf6)",
-              color: "#fff",
-              fontWeight: 800,
-              fontSize: 15,
-              padding: 15,
+              background: onRematch ? "var(--surface-2)" : "linear-gradient(120deg,#ec4899,#8b5cf6)",
+              color: onRematch ? "var(--text)" : "#fff",
+              fontWeight: onRematch ? 700 : 800,
+              fontSize: onRematch ? 14 : 15,
+              padding: onRematch ? 13 : 15,
               cursor: "pointer",
-              boxShadow: "0 8px 20px rgba(139,92,246,.32)",
+              boxShadow: onRematch ? "none" : "0 8px 20px rgba(139,92,246,.32)",
+              fontFamily: "inherit",
             }}
           >
             {t(lang, "back")}

@@ -986,7 +986,14 @@ function AppInner() {
     );
   }
   if (screen.name === "duel-result") {
-    return <DuelResultScreen lang={lang} result={screen.result} onBack={() => setScreen({ name: "interaktiv" })} />;
+    return (
+      <DuelResultScreen
+        lang={lang}
+        result={screen.result}
+        onBack={() => setScreen({ name: "interaktiv" })}
+        onRematch={() => setScreen({ name: "duel-intro" })}
+      />
+    );
   }
   if (screen.name === "premium") {
     return (
