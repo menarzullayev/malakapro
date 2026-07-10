@@ -398,8 +398,12 @@ function AppInner() {
         setMaterials(mats);
         setLiveTests(lts);
         setPhase("ready");
-        // [№14] Deep-link: bot xabaridagi startapp=<target> → kerakli ekran
-        const sp = tg?.initDataUnsafe?.start_param;
+        // [№14] Deep-link: `?p=<target>` (bot tugmasidan — har doim ishlaydi) yoki
+        // `startapp=<target>` (faqat Main Mini App yoqilganda) → kerakli ekran.
+        const sp =
+          tg?.initDataUnsafe?.start_param ||
+          new URLSearchParams(window.location.search).get("p") ||
+          "";
         if (sp === "live") setScreen({ name: "live-list" });
         else if (sp === "tests") setScreen({ name: "tests" });
         else if (sp === "review") {

@@ -2,7 +2,35 @@ import { config } from "dotenv";
 import { resolve } from "path";
 config({ path: resolve(__dirname, "../../.env") });
 
+import { closeSync, openSync, utimesSync } from "fs";
 import { Bot, InlineKeyboard } from "grammy";
+
+/**
+ * Heartbeat — jarayon PID-namespace tufayli jaildan `ps` bilan ko'rinmaydi.
+ * Shu fayl mtime'i "bot tirik" signalidir (watchdog shuni o'qiydi).
+ */
+const HEARTBEAT = "/home/hsm/logs/malakapro/bot.heartbeat";
+function beat(): void {
+  try {
+    utimesSync(HEARTBEAT, new Date(), new Date());
+  } catch {
+    try {
+      closeSync(openSync(HEARTBEAT, "w"));
+    } catch {
+      /* log papkasi yo'q — e'tibor bermaymiz */
+    }
+  }
+}
+
+// Jim o'lishning oldini olamiz: sabab HAR DOIM logga tushsin.
+process.on("unhandledRejection", (e) => {
+  // eslint-disable-next-line no-console
+  console.error("[malakapro-bot] unhandledRejection", e);
+});
+process.on("uncaughtException", (e) => {
+  // eslint-disable-next-line no-console
+  console.error("[malakapro-bot] uncaughtException", e);
+});
 
 const token = process.env.BOT_TOKEN;
 if (!token) {
@@ -14,18 +42,79 @@ const webAppUrl = process.env.WEBAPP_URL || "https://example.com";
 
 const bot = new Bot(token);
 
+/**
+ * [№14] Deep-link payloadlari: `/start <target>` (re-engagement xabarlaridagi
+ * tugmadan keladi). `?startapp=` ishlatilmaydi — u BotFather'да "Main Mini App"
+ * yoqilishini talab qiladi (has_main_web_app), aks holda klient
+ * "Bot Application not found" deydi. `?start=` esa har doim ishlaydi.
+ * Target Mini App'ga URL query (`?p=`) orqali uzatiladi.
+ */
+const START_TARGETS: Record<string, string> = {
+  tests: "📝 Testlarga o'tish",
+  live: "⚡️ Jonli testga o'tish",
+  review: "🔁 Takrorlashni boshlash",
+};
+
+/** `?p=<target>` ni xavfsiz qo'shadi (yo'l/slash normallashtiriladi). */
+function appUrlWith(target: string): string {
+  if (!target) return webAppUrl;
+  try {
+    const u = new URL(webAppUrl);
+    u.searchParams.set("p", target);
+    return u.toString();
+  } catch {
+    return webAppUrl;
+  }
+}
+
 bot.command("start", async (ctx) => {
-  const kb = new InlineKeyboard().webApp("🚀 Malaka Pro'ni ochish", webAppUrl);
-  await ctx.reply(
-    "Assalomu alaykum! <b>Malaka Pro</b> — ta'lim menejerlari uchun super-app.\n\nMini App'ni ochish uchun tugmani bosing 👇",
-    { parse_mode: "HTML", reply_markup: kb },
-  );
+  const payload = (ctx.match ?? "").trim();
+  const target = Object.hasOwn(START_TARGETS, payload) ? payload : "";
+  const url = appUrlWith(target);
+  const label = target ? START_TARGETS[target] : "🚀 Malaka Pro'ni ochish";
+  const text = target
+    ? "Davom etamizmi? Quyidagi tugma sizni to'g'ridan-to'g'ri kerakli bo'limga olib boradi 👇"
+    : "Assalomu alaykum! <b>Malaka Pro</b> — ta'lim menejerlari uchun super-app.\n\nMini App'ni ochish uchun tugmani bosing 👇";
+  await ctx.reply(text, {
+    parse_mode: "HTML",
+    reply_markup: new InlineKeyboard().webApp(label, url),
+  });
 });
 
 bot.catch((err) => {
   // eslint-disable-next-line no-console
   console.error("[malakapro-bot] error", err.error);
 });
+
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Deploy paytida eski nusxa o'ldirilsa ham Telegram uning long-poll ulanishini
+ * ~30 soniyagacha ushlab turadi va yangi nusxa `409 Conflict` oladi. Ilgari bu
+ * jarayonni butunlay o'ldirar edi (supervisor yo'q — bot o'lik qolardi).
+ * Endi 409/tarmoq xatosida qayta urinamiz.
+ */
+async function startWithRetry(): Promise<void> {
+  const MAX_TRIES = 24; // ~2 daqiqa
+  for (let i = 1; i <= MAX_TRIES; i++) {
+    try {
+      await bot.start({
+        onStart: () => {
+          // eslint-disable-next-line no-console
+          console.log("[malakapro-bot] polling ishga tushdi");
+        },
+      });
+      return; // bot.stop() chaqirilganda normal chiqish
+    } catch (e) {
+      const code = (e as { error_code?: number }).error_code;
+      const fatal = code != null && code !== 409;
+      if (fatal || i === MAX_TRIES) throw e;
+      // eslint-disable-next-line no-console
+      console.warn(`[malakapro-bot] ${code ?? "tarmoq"} — 5s dan keyin qayta urinish (${i}/${MAX_TRIES})`);
+      await sleep(5000);
+    }
+  }
+}
 
 async function main(): Promise<void> {
   await bot.api
@@ -37,15 +126,23 @@ async function main(): Promise<void> {
     .setMyCommands([{ command: "start", description: "Botni ishga tushirish" }])
     .catch(() => undefined);
 
+  beat();
+  setInterval(beat, 30_000).unref(); // tirik ekanini doimiy bildiradi (retry paytida ham)
+
   const mode = process.env.BOT_MODE || "polling";
   if (mode === "polling") {
-    // eslint-disable-next-line no-console
-    console.log("[malakapro-bot] polling ishga tushdi");
-    await bot.start();
+    await startWithRetry();
   } else {
     // eslint-disable-next-line no-console
     console.log("[malakapro-bot] webhook rejimi — update'lar api orqali qabul qilinadi");
   }
 }
 
-void main();
+// Testlar uchun (handler'ni Telegram'siz tekshirish): jonli oqimga ta'sir qilmaydi.
+export { bot };
+
+void main().catch((e) => {
+  // eslint-disable-next-line no-console
+  console.error("[malakapro-bot] ishga tushmadi", e);
+  process.exit(1);
+});

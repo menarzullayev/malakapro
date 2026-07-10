@@ -161,11 +161,20 @@ export class ReengageService {
     return n;
   }
 
-  /** Deep-link: startapp bilan Mini App'ning kerakli bo'limiga. */
+  /**
+   * Deep-link Mini App'ning kerakli bo'limiga.
+   * `?startapp=` FAQAT BotFather'да "Main Mini App" yoqilganda ishlaydi
+   * (getMe → has_main_web_app); aks holda klient "Bot Application not found"
+   * deydi. Shu bois default — har doim ishlaydigan `?start=` payload
+   * (bot javobidagi web_app tugmasi `?p=<target>` bilan ochadi).
+   * Main Mini App yoqilgach `MINIAPP_MAIN=1` qo'yilsa — bir tap'lik havola.
+   */
   private deepLink(reason: Reason): string {
     const bot = process.env.BOT_USERNAME || "MalakaProBot";
     const target = reason === "live_soon" ? "live" : reason === "review_due" ? "review" : "tests";
-    return `https://t.me/${bot}/app?startapp=${target}`;
+    return process.env.MINIAPP_MAIN === "1"
+      ? `https://t.me/${bot}?startapp=${target}`
+      : `https://t.me/${bot}?start=${target}`;
   }
 
   private async send(c: Candidate): Promise<boolean> {
