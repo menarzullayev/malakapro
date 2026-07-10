@@ -2,9 +2,12 @@ import { useEffect, useState } from "react";
 import { Icon } from "../icons";
 import { t, type Lang } from "../i18n";
 import { softColor } from "../theme";
-import { getDraftQuestions, setDraftQuestions, type DraftQuestion } from "./adminDraft";
+import { getDraftQuestions, setDraftQuestions, getDraftModuleId, type DraftQuestion } from "./adminDraft";
+import type { AdminTopicRow } from "../types";
 import {
   adminGetTestDetail,
+  adminListTopics,
+  adminCreateTopic,
   adminAddQuestion,
   adminUpdateQuestion,
   adminDeleteQuestion,
@@ -35,6 +38,8 @@ interface EditQ {
   text: string;
   /** [T10] javob izohi (mashq rejimida darhol, review'da doim) */
   exp: string;
+  /** [T17/T15] mavzu — mavzu kesimi va interleaving shunga tayanadi */
+  topicId: string;
   opts: EditOpt[];
   correct: number;
   points: number;
@@ -44,19 +49,39 @@ interface EditQ {
 const LETTERS = "ABCDEF";
 
 function fromDraft(qs: DraftQuestion[]): EditQ[] {
-  return qs.map((q, i) => ({ text: q.text, exp: q.exp ?? "", opts: q.opts.map((o) => ({ text: o })), correct: q.correct, points: 1, order: i + 1 }));
+  return qs.map((q, i) => ({ text: q.text, exp: q.exp ?? "", topicId: q.topicId ?? "", opts: q.opts.map((o) => ({ text: o })), correct: q.correct, points: 1, order: i + 1 }));
 }
 function toDraft(qs: EditQ[]): DraftQuestion[] {
-  return qs.map((q) => ({ text: q.text, opts: q.opts.map((o) => o.text), correct: q.correct, exp: q.exp }));
+  return qs.map((q) => ({ text: q.text, opts: q.opts.map((o) => o.text), correct: q.correct, exp: q.exp, topicId: q.topicId }));
 }
 
-export function AdminQuestions({ lang, testId, onDone }: { lang: Lang; testId?: string; onDone: () => void }) {
+export function AdminQuestions({ lang, testId, moduleId, onDone }: { lang: Lang; testId?: string; moduleId?: string | null; onDone: () => void }) {
   const [qs, setQs] = useState<EditQ[]>(() => (testId ? [] : fromDraft(getDraftQuestions())));
   const [original, setOriginal] = useState<EditQ[]>([]);
   const [open, setOpen] = useState<number | null>(null);
   const [loading, setLoading] = useState(!!testId);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState("");
+  // [T17] Test moduli mavzulari — savolga biriktirish uchun
+  const [topics, setTopics] = useState<AdminTopicRow[]>([]);
+  const [modId, setModId] = useState<string | null>(moduleId ?? getDraftModuleId());
+  const [newTopic, setNewTopic] = useState("");
+  const [topicBusy, setTopicBusy] = useState(false);
+
+  useEffect(() => {
+    if (!modId) return;
+    let alive = true;
+    void adminListTopics(modId)
+      .then((rows) => {
+        if (alive) setTopics(rows);
+      })
+      .catch(() => {
+        /* mavzu ro'yxati yo'q — tanlagich yashiriladi */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [modId]);
 
   useEffect(() => {
     if (!testId) return;
@@ -65,10 +90,12 @@ export function AdminQuestions({ lang, testId, onDone }: { lang: Lang; testId?: 
     void (async () => {
       try {
         const detail = await adminGetTestDetail(testId);
+        if (alive && detail.moduleId) setModId(detail.moduleId); // [T17]
         const loaded: EditQ[] = detail.questions.map((q) => ({
           id: q.id,
           text: q.content,
           exp: q.explanation ?? "", // [T10]
+          topicId: q.topicId ?? "", // [T17]
           points: q.points,
           order: q.order,
           opts: q.options.map((o) => ({ id: o.id, text: o.text })),
@@ -121,6 +148,7 @@ export function AdminQuestions({ lang, testId, onDone }: { lang: Lang; testId?: 
           await adminAddQuestion(testId, {
             order: qi + 1,
             points: q.points || 1,
+            topicId: q.topicId || null, // [T17]
             translations: [{ lang: "uz", content: text, explanation: q.exp.trim() || null }],
             options: validOpts.map((o, oi) => ({
               order: oi + 1,
@@ -133,11 +161,17 @@ export function AdminQuestions({ lang, testId, onDone }: { lang: Lang; testId?: 
 
         const orig = original.find((o) => o.id === q.id);
         const changed =
-          !orig || orig.text !== text || orig.order !== qi + 1 || orig.points !== q.points || orig.exp !== q.exp;
+          !orig ||
+          orig.text !== text ||
+          orig.order !== qi + 1 ||
+          orig.points !== q.points ||
+          orig.exp !== q.exp ||
+          orig.topicId !== q.topicId;
         if (changed) {
           await adminUpdateQuestion(q.id, {
             order: qi + 1,
             points: q.points || 1,
+            topicId: q.topicId || null, // [T17]
             translations: [{ lang: "uz", content: text, explanation: q.exp.trim() || null }],
           });
         }
@@ -175,12 +209,30 @@ export function AdminQuestions({ lang, testId, onDone }: { lang: Lang; testId?: 
 
   const mut = (fn: (list: EditQ[]) => EditQ[]) => setQs((p) => fn(p.map((q) => ({ ...q, opts: q.opts.map((o) => ({ ...o })) }))));
 
+  /** [T17] Joyida yangi mavzu yaratish — modul bor bo'lsa. */
+  async function createTopicInline() {
+    const name = newTopic.trim();
+    if (!modId || name.length < 2 || topicBusy) return;
+    setTopicBusy(true);
+    try {
+      const { id } = await adminCreateTopic({ moduleId: modId, translations: [{ lang: "uz", name }] });
+      setTopics((prev) => [...prev, { id, moduleId: modId, name, questionCount: 0 }]);
+      setNewTopic("");
+      flash(t(lang, "admin_q_topic_added"));
+    } catch {
+      /* xato toast api.ts orqali */
+    } finally {
+      setTopicBusy(false);
+    }
+  }
+
   function addQuestion() {
-    setQs((p) => [...p, { text: "", exp: "", opts: [{ text: "" }, { text: "" }], correct: 0, points: 1, order: p.length + 1 }]);
+    setQs((p) => [...p, { text: "", exp: "", topicId: "", opts: [{ text: "" }, { text: "" }], correct: 0, points: 1, order: p.length + 1 }]);
     setOpen(qs.length);
   }
   const setField = (i: number, v: string) => mut((l) => ((l[i] = { ...l[i], text: v }), l));
   const setExp = (i: number, v: string) => mut((l) => ((l[i] = { ...l[i], exp: v }), l)); // [T10]
+  const setTopic = (i: number, v: string) => mut((l) => ((l[i] = { ...l[i], topicId: v }), l)); // [T17]
   const setCorrect = (i: number, oi: number) => mut((l) => ((l[i] = { ...l[i], correct: oi }), l));
   const setOpt = (i: number, oi: number, v: string) => mut((l) => ((l[i].opts[oi] = { ...l[i].opts[oi], text: v }), l));
   const addOpt = (i: number) => mut((l) => (l[i].opts.length < 6 && l[i].opts.push({ text: "" }), l));
@@ -244,6 +296,34 @@ export function AdminQuestions({ lang, testId, onDone }: { lang: Lang; testId?: 
               <div style={{ padding: "0 13px 14px" }}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", margin: "2px 0 6px" }}>{t(lang, "admin_q_text_label")}</div>
                 <input value={q.text} onChange={(e) => setField(i, e.target.value)} placeholder={t(lang, "admin_q_text_ph")} style={{ width: "100%", border: "1px solid var(--border)", borderRadius: 10, padding: "12px 11px", fontSize: 13, background: "var(--surface-2)", color: "var(--text)", outline: "none", fontFamily: "inherit", lineHeight: 1.4 }} />
+                {/* [T17] Mavzu — mavzu kesimi (AttemptReview) va interleaving shunga tayanadi */}
+                {modId && (
+                  <>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", margin: "10px 0 6px" }}>
+                      🏷 {t(lang, "admin_q_topic_label")}
+                    </div>
+                    <div style={{ display: "flex", gap: 7 }}>
+                      <select
+                        value={q.topicId}
+                        onChange={(e) => setTopic(i, e.target.value)}
+                        style={{ flex: 1, border: "1px solid var(--border)", borderRadius: 10, padding: "11px 10px", fontSize: 12.5, background: "var(--surface-2)", color: "var(--text)", fontFamily: "inherit" }}
+                      >
+                        <option value="">{t(lang, "admin_q_topic_none")}</option>
+                        {topics.map((tp) => (
+                          <option key={tp.id} value={tp.id}>
+                            {tp.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {topics.length === 0 && (
+                      <div style={{ fontSize: 10.5, color: "var(--faint)", marginTop: 5, lineHeight: 1.4 }}>
+                        {t(lang, "admin_q_topic_empty")}
+                      </div>
+                    )}
+                  </>
+                )}
+
                 {/* [T10] Izoh — nega shu javob to'g'ri (mashqda darhol, tahlilda doim) */}
                 <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", margin: "10px 0 6px" }}>💡 {t(lang, "admin_q_exp_label")}</div>
                 <textarea
@@ -295,6 +375,30 @@ export function AdminQuestions({ lang, testId, onDone }: { lang: Lang; testId?: 
           </div>
         );
       })}
+
+      {/* [T17] Modul mavzulari — bo'sh bo'lsa admin shu yerdan qo'shadi */}
+      {modId && (
+        <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 13, padding: 12, marginBottom: 12 }}>
+          <div style={{ fontSize: 11, fontWeight: 800, color: "var(--muted)", marginBottom: 7 }}>
+            🏷 {t(lang, "admin_q_topics_hdr")} ({topics.length})
+          </div>
+          <div style={{ display: "flex", gap: 7 }}>
+            <input
+              value={newTopic}
+              onChange={(e) => setNewTopic(e.target.value)}
+              placeholder={t(lang, "admin_q_topic_ph")}
+              style={{ flex: 1, border: "1px solid var(--border)", borderRadius: 10, padding: "10px 11px", fontSize: 12.5, background: "var(--surface-2)", color: "var(--text)", outline: "none", fontFamily: "inherit" }}
+            />
+            <button
+              onClick={() => void createTopicInline()}
+              disabled={topicBusy || newTopic.trim().length < 2}
+              style={{ flex: "none", border: "none", borderRadius: 10, background: "var(--brand)", color: "#fff", fontWeight: 800, fontSize: 12.5, padding: "10px 14px", cursor: "pointer", opacity: topicBusy || newTopic.trim().length < 2 ? 0.55 : 1 }}
+            >
+              +
+            </button>
+          </div>
+        </div>
+      )}
 
       <button onClick={addQuestion} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, border: "1px dashed var(--brand)", borderRadius: 13, background: "var(--surface)", color: "var(--brand)", fontWeight: 800, fontSize: 14, padding: 13, cursor: "pointer", margin: "4px 0 12px", fontFamily: "inherit" }}>
         <Icon name="plus" color="var(--brand)" size={18} />

@@ -197,4 +197,30 @@ export class AdminController {
   deleteAnnouncement(@Param("id") id: string) {
     return this.admin.deleteAnnouncement(id);
   }
+
+  // ─────────────── [T17/T30] Modullar va mavzular ───────────────
+  @Get("modules")
+  listModules() {
+    return this.admin.listModules();
+  }
+
+  @Get("topics")
+  listTopics(@Query("moduleId") moduleId?: string) {
+    return this.admin.listTopics(moduleId);
+  }
+
+  @Post("topics")
+  createTopic(@Body() dto: Parameters<AdminService["createTopic"]>[0]) {
+    return this.admin.createTopic(dto);
+  }
+
+  @Patch("topics/:id")
+  updateTopic(@Param("id") id: string, @Body() dto: Parameters<AdminService["updateTopic"]>[1]) {
+    return this.admin.updateTopic(id, dto);
+  }
+
+  @Delete("topics/:id")
+  deleteTopic(@Param("id") id: string) {
+    return this.admin.deleteTopic(id);
+  }
 }

@@ -55,6 +55,8 @@ import type {
   PracticeSummary,
   AnnouncementItem,
   AdminAnnouncementRow,
+  AdminModuleRow,
+  AdminTopicRow,
   QuestsState,
   FreezeStatus,
   ActivityCalendar,
@@ -233,6 +235,20 @@ export function useFreeze(): Promise<{ frozen: string; source: string }> {
 }
 export function getActivityCalendar(): Promise<ActivityCalendar> {
   return req<ActivityCalendar>("/user/calendar");
+}
+
+// [T17/T30] Admin: modullar va mavzular
+export function adminListModules(): Promise<AdminModuleRow[]> {
+  return req<AdminModuleRow[]>("/admin/modules");
+}
+export function adminListTopics(moduleId?: string): Promise<AdminTopicRow[]> {
+  return req<AdminTopicRow[]>(`/admin/topics${moduleId ? `?moduleId=${moduleId}` : ""}`);
+}
+export function adminCreateTopic(dto: { moduleId: string; translations: { lang: string; name: string }[] }): Promise<{ id: string }> {
+  return req<{ id: string }>("/admin/topics", jsonPost(dto));
+}
+export function adminDeleteTopic(id: string): Promise<{ id: string; deleted: boolean }> {
+  return req<{ id: string; deleted: boolean }>(`/admin/topics/${id}`, { method: "DELETE" });
 }
 
 // [№21] E'lonlar

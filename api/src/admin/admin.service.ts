@@ -10,27 +10,30 @@ interface TrIn {
 }
 
 interface CreateTestDto {
-  moduleId?: string;
+  moduleId?: string | null;
   timeLimit?: number;
   tier?: string;
   isDemo?: boolean;
   kind?: string;
+  passScore?: number; // [T16]
   translations: { lang: string; title: string; description?: string }[];
   questions: {
     type?: string;
     points?: number;
     order?: number;
+    topicId?: string | null;
     translations: { lang: string; content: string; explanation?: string | null }[];
     options: { order?: number; isCorrect: boolean; translations: { lang: string; text: string }[] }[];
   }[];
 }
 
 interface UpdateTestDto {
-  moduleId?: string;
+  moduleId?: string | null;
   timeLimit?: number;
   tier?: string;
   isDemo?: boolean;
   kind?: string;
+  passScore?: number; // [T16] per-test o'tish chegarasi
   isActive?: boolean;
 }
 
@@ -38,6 +41,7 @@ interface AddQuestionDto {
   type?: string;
   points?: number;
   order?: number;
+  topicId?: string | null; // [T17/T15] mavzu kesimi va interleaving shunga tayanadi
   translations: { lang: string; content: string; explanation?: string | null }[];
   options: { order?: number; isCorrect: boolean; translations: { lang: string; text: string }[] }[];
 }
@@ -46,6 +50,7 @@ interface UpdateQuestionDto {
   type?: string;
   points?: number;
   order?: number;
+  topicId?: string | null; // [T17]
   isActive?: boolean;
   translations?: { lang: string; content: string; explanation?: string | null }[];
 }
@@ -177,10 +182,12 @@ export class AdminService {
         tier: dto.tier ?? "free",
         isDemo: dto.isDemo ?? false,
         kind: dto.kind ?? "test",
+        passScore: dto.passScore ?? 60, // [T16]
         translations: { create: dto.translations },
         questions: {
           create: (dto.questions ?? []).map((q, qi) => ({
             type: q.type ?? "single_choice",
+            topicId: q.topicId ?? null, // [T17]
             points: q.points ?? 1,
             order: q.order ?? qi + 1,
             translations: {
@@ -258,9 +265,12 @@ export class AdminService {
       tier: test.tier,
       isDemo: test.isDemo,
       kind: test.kind,
+      moduleId: test.moduleId, // [T30/№16]
+      passScore: test.passScore, // [T16]
       isActive: test.isActive,
       questions: test.questions.map((q) => ({
         id: q.id,
+        topicId: q.topicId, // [T17]
         content: q.translations.find((x) => x.lang === "uz")?.content ?? q.translations[0]?.content ?? "",
         explanation: q.translations.find((x) => x.lang === "uz")?.explanation ?? q.translations[0]?.explanation ?? null, // [T10]
         points: q.points,
@@ -281,11 +291,12 @@ export class AdminService {
     const updated = await this.prisma.test.update({
       where: { id },
       data: {
-        moduleId: dto.moduleId ?? undefined,
+        moduleId: dto.moduleId !== undefined ? dto.moduleId : undefined, // null = uzish
         timeLimit: dto.timeLimit ?? undefined,
         tier: dto.tier ?? undefined,
         isDemo: dto.isDemo ?? undefined,
         kind: dto.kind ?? undefined,
+        passScore: dto.passScore ?? undefined, // [T16]
         isActive: dto.isActive ?? undefined,
       },
     });
@@ -302,6 +313,7 @@ export class AdminService {
         type: dto.type ?? "single_choice",
         points: dto.points ?? 1,
         order: dto.order ?? 0,
+        topicId: dto.topicId ?? null, // [T17]
         translations: {
           create: dto.translations.map((t) => ({
             lang: t.lang,
@@ -331,6 +343,7 @@ export class AdminService {
         type: dto.type ?? undefined,
         points: dto.points ?? undefined,
         order: dto.order ?? undefined,
+        topicId: dto.topicId !== undefined ? dto.topicId : undefined, // [T17] null = uzish
         isActive: dto.isActive ?? undefined,
       },
     });
@@ -782,6 +795,80 @@ export class AdminService {
     const a = await this.prisma.announcement.findFirst({ where: { id, isDeleted: false } });
     if (!a) throw new NotFoundException("E'lon topilmadi");
     await this.prisma.announcement.update({ where: { id }, data: { isDeleted: true, isActive: false } });
+    return { id, deleted: true };
+  }
+
+  // ─────────────── [T17/T30] Modullar va mavzular (admin-yozish qatlami) ───────────────
+  /** Test/savol formalarida tanlash uchun faol modullar. */
+  async listModules() {
+    const rows = await this.prisma.module.findMany({
+      where: { isDeleted: false },
+      include: { translations: true, _count: { select: { topics: true, tests: true } } },
+      orderBy: { order: "asc" },
+    });
+    return rows.map((m) => ({
+      id: m.id,
+      name: m.translations.find((x) => x.lang === "uz")?.name ?? m.translations[0]?.name ?? "",
+      category: m.category,
+      isActive: m.isActive,
+      topicCount: m._count.topics,
+      testCount: m._count.tests,
+    }));
+  }
+
+  /** Modul mavzulari — savolga topicId biriktirish uchun. */
+  async listTopics(moduleId?: string) {
+    const rows = await this.prisma.topic.findMany({
+      where: { isDeleted: false, ...(moduleId ? { moduleId } : {}) },
+      include: { translations: true, _count: { select: { questions: true } } },
+      orderBy: { order: "asc" },
+    });
+    return rows.map((t) => ({
+      id: t.id,
+      moduleId: t.moduleId,
+      name: t.translations.find((x) => x.lang === "uz")?.name ?? t.translations[0]?.name ?? "",
+      questionCount: t._count.questions,
+    }));
+  }
+
+  async createTopic(dto: { moduleId: string; order?: number; translations: { lang: string; name: string }[] }) {
+    const m = await this.prisma.module.findFirst({ where: { id: dto.moduleId, isDeleted: false } });
+    if (!m) throw new NotFoundException("Modul topilmadi");
+    const t = await this.prisma.topic.create({
+      data: {
+        moduleId: dto.moduleId,
+        order: dto.order ?? 0,
+        translations: { create: dto.translations },
+      },
+    });
+    return { id: t.id };
+  }
+
+  async updateTopic(id: string, dto: { order?: number; isActive?: boolean; translations?: { lang: string; name: string }[] }) {
+    const t = await this.prisma.topic.findFirst({ where: { id, isDeleted: false } });
+    if (!t) throw new NotFoundException("Mavzu topilmadi");
+    await this.prisma.topic.update({
+      where: { id },
+      data: { order: dto.order ?? undefined, isActive: dto.isActive ?? undefined },
+    });
+    for (const tr2 of dto.translations ?? []) {
+      await this.prisma.topicTranslation.upsert({
+        where: { topicId_lang: { topicId: id, lang: tr2.lang } },
+        create: { topicId: id, lang: tr2.lang, name: tr2.name },
+        update: { name: tr2.name },
+      });
+    }
+    return { id, updated: true };
+  }
+
+  /** Soft-delete: savollardagi topicId uziladi (fabrikatsiya emas — halol bo'sh). */
+  async deleteTopic(id: string) {
+    const t = await this.prisma.topic.findFirst({ where: { id, isDeleted: false } });
+    if (!t) throw new NotFoundException("Mavzu topilmadi");
+    await this.prisma.$transaction([
+      this.prisma.question.updateMany({ where: { topicId: id }, data: { topicId: null } }),
+      this.prisma.topic.update({ where: { id }, data: { isDeleted: true, isActive: false } }),
+    ]);
     return { id, deleted: true };
   }
 }

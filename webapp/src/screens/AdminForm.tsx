@@ -32,12 +32,15 @@ import {
   adminDeleteCollection,
   adminListCollections,
   getTestCollection,
+  adminGetTestDetail,
+  adminListModules,
   adminListAnnouncements,
   adminCreateAnnouncement,
   adminUpdateAnnouncement,
   adminDeleteAnnouncement,
 } from "../api";
-import { getDraftQuestions, resetDraftQuestions } from "./adminDraft";
+import { getDraftQuestions, resetDraftQuestions, setDraftModuleId } from "./adminDraft";
+import type { AdminModuleRow } from "../types";
 
 /**
  * Admin — qo'shish/tahrirlash formasi.
@@ -74,6 +77,9 @@ interface Draft {
   collTestIds?: string[];
   isPremium?: boolean;
   isBlocked?: boolean;
+  moduleId?: string;   // [T30/№16] test qaysi modulga tegishli
+  kind?: string;       // [T13] test | attestatsiya | sinov | max20
+  passScore?: string;  // [T16] o'tish chegarasi (%)
 }
 
 const label: CSSProperties = { fontSize: 12, fontWeight: 700, color: "var(--muted)", marginBottom: 6 };
@@ -106,6 +112,22 @@ export function AdminForm({
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(editing);
   const [allTests, setAllTests] = useState<{ id: string; title: string }[]>([]);
+  // [T30] Test formasida modul tanlagich uchun real modullar
+  const [modules, setModules] = useState<AdminModuleRow[]>([]);
+  useEffect(() => {
+    if (entity !== "tests") return;
+    let alive = true;
+    void adminListModules()
+      .then((rows) => {
+        if (alive) setModules(rows.filter((r) => r.isActive));
+      })
+      .catch(() => {
+        /* modul ro'yxati yuklanmadi — tanlagich yashiriladi (halol) */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [entity]);
 
   // To'plam (collections) — testlar checklisti uchun barcha real testlar.
   useEffect(() => {
@@ -143,8 +165,21 @@ export function AdminForm({
     void (async () => {
       try {
         if (entity === "tests") {
-          const x = (await getTests(lang)).find((r) => r.id === id);
-          if (x && alive) setF((p) => ({ ...p, title: x.title, tier: x.isDemo ? "demo" : x.tier, time: String(x.timeLimit || "") }));
+          const [x, detail] = await Promise.all([
+            getTests(lang).then((rows) => rows.find((r) => r.id === id)),
+            adminGetTestDetail(id!).catch(() => null),
+          ]);
+          if (alive)
+            setF((p) => ({
+              ...p,
+              title: x?.title ?? detail?.title ?? "",
+              tier: (detail ?? x)?.isDemo ? "demo" : (detail ?? x)?.tier ?? "free",
+              time: String((detail ?? x)?.timeLimit || ""),
+              moduleId: detail?.moduleId ?? "",
+              kind: detail?.kind ?? "test",
+              passScore: String(detail?.passScore ?? 60),
+              pub: detail?.isActive ?? true,
+            }));
         } else if (entity === "sims") {
           const x = (await getSimulators(lang)).find((r) => r.id === id);
           if (x && alive) setF((p) => ({ ...p, name: x.name, desc: x.description, tier: x.isDemo ? "demo" : x.tier }));
@@ -226,6 +261,9 @@ export function AdminForm({
             timeLimit: Number(f.time) || 0,
             tier: f.tier,
             isDemo: f.tier === "demo",
+            kind: f.kind || "test",
+            moduleId: f.moduleId ? f.moduleId : null,
+            passScore: Number(f.passScore) || 60,
             isActive: f.pub,
           });
         } else {
@@ -244,6 +282,9 @@ export function AdminForm({
             timeLimit: Number(f.time) || 0,
             tier: f.tier || "free",
             isDemo: f.tier === "demo",
+            kind: f.kind || "test",
+            moduleId: f.moduleId ? f.moduleId : null,
+            passScore: Number(f.passScore) || 60,
             translations: [{ lang: "uz", title: f.title!.trim() }],
             questions,
           });
@@ -597,6 +638,60 @@ export function AdminForm({
               <div style={label}>{t(lang, "admin_f_time")}</div>
               <input value={f.time || ""} onChange={(e) => num("time", e.target.value)} inputMode="numeric" style={field} />
             </div>
+          )}
+
+          {/* [T13/T30/T16] Test: modul + tur + o'tish chegarasi */}
+          {entity === "tests" && (
+            <>
+              {modules.length > 0 && (
+                <div style={{ marginBottom: 13 }}>
+                  <div style={label}>{t(lang, "admin_f_module")}</div>
+                  <select
+                    value={f.moduleId || ""}
+                    onChange={(e) => {
+                      set("moduleId", e.target.value);
+                      setDraftModuleId(e.target.value || null); // [T17] create oqimida savol mavzulari uchun
+                    }}
+                    style={{ ...field, appearance: "auto" }}
+                  >
+                    <option value="">{t(lang, "admin_module_none")}</option>
+                    {modules.map((m2) => (
+                      <option key={m2.id} value={m2.id}>
+                        {m2.name}
+                      </option>
+                    ))}
+                  </select>
+                  <div style={{ fontSize: 10.5, color: "var(--faint)", marginTop: 5, lineHeight: 1.4 }}>
+                    {t(lang, "admin_module_hint")}
+                  </div>
+                </div>
+              )}
+              <div style={{ marginBottom: 13 }}>
+                <div style={label}>{t(lang, "admin_f_kind")}</div>
+                <Seg
+                  opts={[
+                    { k: "test", l: t(lang, "kind_test") },
+                    { k: "attestatsiya", l: t(lang, "kind_attestatsiya") },
+                    { k: "sinov", l: t(lang, "kind_sinov") },
+                    { k: "max20", l: t(lang, "kind_max20") },
+                  ]}
+                  cur={f.kind || "test"}
+                  onPick={(k) => set("kind", k)}
+                />
+                <div style={{ fontSize: 10.5, color: "var(--faint)", marginTop: 5, lineHeight: 1.4 }}>
+                  {t(lang, "admin_kind_hint")}
+                </div>
+              </div>
+              <div style={{ marginBottom: 13 }}>
+                <div style={label}>{t(lang, "admin_f_pass")}</div>
+                <input
+                  value={f.passScore ?? "60"}
+                  onChange={(e) => num("passScore", e.target.value)}
+                  inputMode="numeric"
+                  style={field}
+                />
+              </div>
+            </>
           )}
 
           {/* tier — to'plamlarда tarif tushunchasi yo'q */}

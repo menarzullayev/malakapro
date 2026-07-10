@@ -14,9 +14,12 @@ export interface DraftQuestion {
   opts: string[];
   correct: number;
   exp: string;
+  topicId?: string;
 }
 
 let questions: DraftQuestion[] = [];
+/** [T17] CREATE oqimida tanlangan modul — AdminQuestions mavzularni shu bo'yicha yuklaydi. */
+let draftModuleId: string | null = null;
 
 export function getDraftQuestions(): DraftQuestion[] {
   return questions;
@@ -26,4 +29,11 @@ export function setDraftQuestions(q: DraftQuestion[]): void {
 }
 export function resetDraftQuestions(): void {
   questions = [];
+  draftModuleId = null;
+}
+export function getDraftModuleId(): string | null {
+  return draftModuleId;
+}
+export function setDraftModuleId(id: string | null): void {
+  draftModuleId = id;
 }

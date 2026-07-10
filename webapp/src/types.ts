@@ -633,16 +633,18 @@ interface AdminTranslationName {
   description?: string;
 }
 export interface AdminCreateTestDto {
-  moduleId?: string;
+  moduleId?: string | null;
   timeLimit?: number;
   tier?: string;
   isDemo?: boolean;
   kind?: string;
+  passScore?: number;
   translations: AdminTranslationTitle[];
   questions: {
     type?: string;
     points?: number;
     order?: number;
+    topicId?: string | null;
     translations: { lang: string; content: string; explanation?: string | null }[];
     options: { order?: number; isCorrect: boolean; translations: { lang: string; text: string }[] }[];
   }[];
@@ -721,11 +723,12 @@ export interface AdminMutationResult {
 }
 
 export interface AdminUpdateTestDto {
-  moduleId?: string;
+  moduleId?: string | null;
   timeLimit?: number;
   tier?: string;
   isDemo?: boolean;
   kind?: string;
+  passScore?: number;
   isActive?: boolean;
 }
 export interface AdminTestDetailOption {
@@ -739,6 +742,8 @@ export interface AdminTestDetailQuestion {
   content: string;
   /** [T10] javob izohi */
   explanation: string | null;
+  /** [T17] mavzu */
+  topicId: string | null;
   points: number;
   order: number;
   options: AdminTestDetailOption[];
@@ -751,6 +756,8 @@ export interface AdminTestDetail {
   tier: string;
   isDemo: boolean;
   kind: string;
+  moduleId: string | null;
+  passScore: number;
   isActive: boolean;
   questions: AdminTestDetailQuestion[];
 }
@@ -758,12 +765,14 @@ export interface AdminAddQuestionDto {
   type?: string;
   points?: number;
   order?: number;
+  topicId?: string | null;
   translations: { lang: string; content: string; explanation?: string | null }[];
   options: { order?: number; isCorrect: boolean; translations: { lang: string; text: string }[] }[];
 }
 export interface AdminUpdateQuestionDto {
   points?: number;
   order?: number;
+  topicId?: string | null;
   translations?: { lang: string; content: string; explanation?: string | null }[];
 }
 export interface AdminAddOptionDto {
@@ -938,4 +947,20 @@ export interface GroupLeaderboardRow {
   memberCount: number;
   totalScore: number;
   rank: number;
+}
+
+// [T17/T30] Admin: modullar va mavzular
+export interface AdminModuleRow {
+  id: string;
+  name: string;
+  category: string;
+  isActive: boolean;
+  topicCount: number;
+  testCount: number;
+}
+export interface AdminTopicRow {
+  id: string;
+  moduleId: string;
+  name: string;
+  questionCount: number;
 }
