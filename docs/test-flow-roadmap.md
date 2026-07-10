@@ -53,10 +53,57 @@
 ## 6-bosqich — O'sish — ✅ BAJARILDI (jonli prepared-message verify)
 - [x] T33 Telegram-native ulashish (savePreparedInlineMessage + shareMessage) (M)
 
-## 🏁 YAKUN: 35/35 band bajarildi (2026-07-10)
+## 🏁 35/35 band bajarildi (2026-07-10)
 Bosqich commitlari: 1) 367a7b4 · 2) 3f867c8 · 3) 2dc5750 · 4) a7f158a · 5) b74b0ce+66e2e44 · 6) T33.
-Kontent-qarzlar (kod emas): savollarga topicId biriktirish (T17 to'liq ishlashi uchun),
-Question.explanation matnlarini to'ldirish (T10), attestatsiya-kind testlar yaratish (T13 CBT).
+
+## 7-bosqich — Qayta-audit tuzatishlari — ✅ BAJARILDI (2026-07-10)
+
+> Manba: /home/hsm/tmp/test_flow_reaudit.md (mustaqil qayta-audit).
+> "35/35 bajarildi" raqami YOLG'IZ o'qilmasin edi: audit ikkita KRITIK
+> ekspluatatsiyani jonli tizimda isbotladi va bir necha band dormant holatda edi.
+
+### ⚠️ Oldingi bandning tuzatilishi
+Yuqorida "kontent-qarzlar (kod emas)" deb yozilgan narsa **noto'g'ri** edi.
+topicId / moduleId / kind / passScore admin uchun **hech qanday UI yoki DTO orqali
+kiritilmasdi** — bu kontent-qarz emas, **kod-bo'shliq** edi. Ya'ni "admin to'ldirsa
+jonlanadi" degan taassurot xato: T15/T17 (mavzu), T13 (operator CBT), T30/№16
+(zaif mavzu), T16 (per-test chegara) operator kontentida umuman ishlamas edi.
+Endi yozish qatlami yopildi (f4eb976) — bandlar rostdan jonli.
+Chinakam kontent-qarz bo'lib faqat bittasi qoldi: savollarga izoh matnini yozish (T10).
+
+### Kritik (sertifikat/reyting yaxlitligi)
+- [x] **K1 — javob qulfi** (049f197): non-CBT baholanadigan testda `answer()` har submit'da
+      `isCorrect` qaytarardi va oxirgi javob sanalardi → A→B→…→to'g'ri bilan **kafolatlangan 100%**
+      (soxta sertifikat + reyting shishishi). Endi `AnswerLog @@unique([attemptId, questionId])`
+      (migratsiya m13) + first-wins: boshqa variant 400, ayni variant idempotent (T5 retry saqlanadi).
+      CBT'da javobni o'zgartirish oldingidek ruxsat (T13).
+- [x] **K2 — CBT kaliti imtihon paytida sizishi** (049f197): xatolar banki/takrorlash navbati
+      tugallanmagan urinishlar loglarini ham o'qirdi → CBT savolini belgilab, "Xatolar mashqi"ni
+      ochib to'g'ri javobni bilib olish mumkin edi. Endi bank faqat `status='completed'` dan
+      yig'iladi; CBT xatolari navbatga faqat `finalizeAttempt()` da qo'yiladi.
+- [x] **Regressiya qorovuli** (4d9056e): `api/test/integrity-e2e.test.mjs` — real HTTP + real DB.
+      Mutatsiya bilan tasdiqlangan: eski (buzuq) mantiq tiklansa test ikkala holatda ham yiqiladi.
+
+### Yuqori / Orta
+- [x] Y1 Home "Oxirgi natija" kartasi mashq urinishini baholangan natija deb ko'rsatardi (52dee93)
+- [x] Y2/O4/O5/O7 **Admin-yozish qatlami** (f4eb976): AdminForm'da kind + modul + passScore;
+      AdminQuestions'da mavzu tanlagich; Topic CRUD + DTO. Bu bitta ish T13/T15/T17/T30/№16/T16 ni jonlantirdi.
+- [x] O1 Onboarding namunasi orfan urinish qoldirardi (har yangi userga "davom ettirish" modali) (52dee93)
+- [x] O2 `?p=review` deep-link eskirgan `lang` closure ishlatardi (52dee93)
+- [x] O3 Premium paywall resume'da chetlab o'tilardi (049f197)
+- [x] O6 Izoh (explanation) ko'p tilli yozilmasdi (52dee93)
+
+### Past (12 sayqal, e32be24)
+- [x] T23 banner auto-dismiss · flag/eliminator localStorage · savol almashganda skroll reset
+- [x] Xatolar banki ro'yxati ekrani (o'lik `GET /practice/mistakes` jonlandi; to'g'ri javob KO'RSATILMAYDI)
+- [x] Natijada mavzu kesimi · takrorlash navbati kalendari (`nextDueAt`) · natijadan mashqqa CTA
+- [x] Kind chip i18n · Natijalarda mashq nomi · `types.ts` `isCorrect: boolean | null`
+- [x] a11y: aria-pressed/aria-live, taymer aria-label i18n · nav-palitra 20+ savolda flexWrap
+
+### Yakuniy holat (2026-07-10)
+- Jonli verifikatsiya: TF-1 **12/12** · TF-2 **6/6** · TF-4 **16/16**
+- `pnpm --filter api test`: **116/116** (yangi yaxlitlik testi bilan)
+- `PRACTICE_KINDS` endi `@malakapro/shared` da yagona manba (ilgari 5 joyda takrorlangan) — 4d9056e
 
 ## Rad etilgan
 - T20 per-savol vaqt tahlili — erkin navigatsiyada answeredAt farqi soxta ko'rsatkich (CONFLICT).

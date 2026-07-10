@@ -50,5 +50,13 @@
 ## 🏁 YAKUN: 25/25 band bajarildi (2026-07-10)
 Har band jonli verify bilan. Liga (№25) faol baza o'sganda `LEAGUES_ENABLED=1` bilan yoqiladi.
 
+### Qayta-audit izohi (2026-07-10)
+Test-oqimi qayta-auditi aniqladi: **№16 (zaif mavzular)** kodi to'g'ri bo'lsa-da, amalda
+DORMANT edi — u `Test.moduleId` va `Question.topicId` ga tayanadi, lekin admin bu maydonlarni
+hech qanday UI orqali kirita olmasdi (operator yaratgan har test `moduleId=null`). Xuddi shu
+sabab bilan №24 (mashq izohlari) banneri hech qachon ko'rinmasdi. Bu **kontent-qarz emas,
+kod-bo'shliq** edi; admin-yozish qatlami bilan yopildi (f4eb976) — batafsil:
+`docs/test-flow-roadmap.md` → 7-bosqich.
+
 ## Bajarilganlar jurnali
 (har band tugagach commit hash bilan shu yerga ko'chadi)
