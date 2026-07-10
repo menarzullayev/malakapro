@@ -163,18 +163,26 @@ export class PathService {
     let activeUsed = false;
     const nodes: PathNode[] = raw.map((n) => {
       let state: NodeState;
-      if (n.done) state = "done";
+      if (n.kind === "material") {
+        // [C2/O8] Material — ixtiyoriy ma'lumot manbai, o'qish kuzatilmaydi.
+        // PASS-THROUGH: doim ochiq (active), lekin yagona "active" slotini band
+        // qilmaydi va keyingi qadamni bloklamaydi (aks holda widget 1-qadamda
+        // muzlab qolardi). Progressga ham kirmaydi.
+        state = n.gated && !premium ? "premium" : "active";
+      } else if (n.done) state = "done";
       else if (!activeUsed) {
         activeUsed = true;
         state = n.gated && !premium ? "premium" : "active";
       } else state = n.gated && !premium ? "premium" : "locked";
       return { kind: n.kind, id: n.id, title: n.title, state, meta: n.meta };
     });
-    const doneCount = nodes.filter((n) => n.state === "done").length;
+    // Progress — baholanadigan node'lardan (material ixtiyoriy, hisobga olinmaydi).
+    const gradable = nodes.filter((n) => n.kind !== "material");
+    const doneCount = gradable.filter((n) => n.state === "done").length;
     return {
       module: { id: mod.id, name: tr(mod.translations, lang)?.name ?? "" },
       nodes,
-      progress: nodes.length ? Math.round((doneCount / nodes.length) * 100) : 0,
+      progress: gradable.length ? Math.round((doneCount / gradable.length) * 100) : 0,
     };
   }
 

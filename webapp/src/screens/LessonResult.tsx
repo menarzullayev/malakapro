@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { Icon } from "../icons";
 import { t } from "../i18n";
 import type { Lang } from "../i18n";
 import { softColor } from "../theme";
@@ -27,6 +28,8 @@ export function LessonResult({
   rows,
   onAgain,
   onBack,
+  saveError,
+  onRetrySave,
 }: {
   lang: Lang;
   accent: string;
@@ -37,6 +40,8 @@ export function LessonResult({
   rows: { ok: boolean }[];
   onAgain: () => void;
   onBack: () => void;
+  saveError?: boolean;
+  onRetrySave?: () => void;
 }) {
   const scored = total > 0;
   const pct = scored ? Math.round((correct / total) * 100) : Math.max(0, Math.min(100, progressPercent || 100));
@@ -62,6 +67,18 @@ export function LessonResult({
     <div style={fill}>
       <div className="noscroll" style={{ flex: 1, overflowY: "auto", overflowX: "hidden" }}>
         <div style={{ maxWidth: 640, margin: "0 auto", padding: "10px 16px 120px", textAlign: "center" }}>
+          {/* [C4/P1] Tugatish saqlanmadi — halol ogohlantirish + qayta urinish */}
+          {saveError && (
+            <div style={{ display: "flex", alignItems: "center", gap: 9, textAlign: "left", background: softColor("#f59e0b", 0.12), border: `1px solid ${softColor("#f59e0b", 0.3)}`, borderRadius: 13, padding: "11px 13px", marginBottom: 14 }}>
+              <Icon name="alert" color="#f59e0b" size={17} />
+              <span style={{ flex: 1, fontSize: 12, color: "var(--text)", lineHeight: 1.4 }}>{t(lang, "lesson_save_failed")}</span>
+              {onRetrySave && (
+                <button onClick={onRetrySave} style={{ flex: "none", border: "none", borderRadius: 9, background: "#f59e0b", color: "#fff", fontWeight: 800, fontSize: 12, padding: "7px 12px", cursor: "pointer", fontFamily: "inherit" }}>
+                  {t(lang, "err_retry")}
+                </button>
+              )}
+            </div>
+          )}
           {/* Halqa */}
           <div
             style={{

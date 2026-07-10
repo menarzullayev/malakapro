@@ -36,15 +36,16 @@ export function FileViewer({
   onBack: () => void;
 }) {
   const kind = typeOf(file.type);
+  // [A2/C1] Fayl fizik yuklanmagan bo'lsa (available===false) — URL so'ramaymiz,
+  // halol "hali yuklanmagan" holatini ko'rsatamiz (soxta ko'ruvchi emas).
+  const notUploaded = file.available === false;
   const [url, setUrl] = useState<string | null>(file.downloadUrl ? fileStreamUrl(file.downloadUrl) : null);
   const [err, setErr] = useState(false);
-  // PDF boshqaruvi
   const [zoom, setZoom] = useState(100);
-  const [page, setPage] = useState(1); // vizual pager (iframe'ni boshqarmaydi)
 
   useEffect(() => {
     let alive = true;
-    if (!url) {
+    if (!url && !notUploaded) {
       getFileDownload(file.id)
         .then((dl) => {
           if (alive) setUrl(fileStreamUrl(dl.url));
@@ -120,28 +121,36 @@ export function FileViewer({
 
       <div className="noscroll" style={{ flex: 1, overflowY: "auto", overflowX: "hidden" }}>
         <div style={{ maxWidth: 640, margin: "0 auto", padding: "14px 16px 28px" }}>
-          {err && (
-            <p style={{ textAlign: "center", color: "var(--live)", padding: "24px 0", fontSize: 13 }}>
-              {t(lang, "error")}
-            </p>
+          {/* [A2/C1] Fayl hali yuklanmagan — halol bo'sh holat (xato emas) */}
+          {notUploaded && (
+            <div style={{ textAlign: "center", padding: "40px 20px", color: "var(--muted)" }}>
+              <Icon name="doc" color="var(--faint)" size={30} style={{ display: "block", margin: "0 auto 10px" }} />
+              <div style={{ fontSize: 13, fontWeight: 700 }}>{t(lang, "file_not_ready")}</div>
+            </div>
+          )}
+
+          {!notUploaded && err && (
+            <div style={{ textAlign: "center", padding: "36px 20px" }}>
+              <Icon name="xCircle" color="#ef4444" size={28} style={{ display: "block", margin: "0 auto 10px" }} />
+              <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>{t(lang, "file_load_err")}</div>
+            </div>
           )}
 
           {/* ── PDF ── */}
-          {!err && kind === "pdf" && (
+          {!notUploaded && !err && kind === "pdf" && (
             <>
               <div
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  justifyContent: "space-between",
+                  justifyContent: "flex-end",
                   gap: 10,
                   marginBottom: 12,
                 }}
               >
-                <div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 650 }}>
-                  {page} {t(lang, "pages_word")}
-                </div>
                 <div
+                  role="group"
+                  aria-label={t(lang, "zoom_reset")}
                   style={{
                     display: "flex",
                     alignItems: "center",
@@ -153,11 +162,11 @@ export function FileViewer({
                     boxShadow: "var(--shadow)",
                   }}
                 >
-                  <button onClick={() => zoomBy(-25)} style={zoomBtn}>
+                  <button onClick={() => zoomBy(-25)} aria-label="−" style={zoomBtn}>
                     −
                   </button>
                   <span style={{ fontSize: 11.5, fontWeight: 750, minWidth: 44, textAlign: "center" }}>{zoom}%</span>
-                  <button onClick={() => zoomBy(25)} style={zoomBtn}>
+                  <button onClick={() => zoomBy(25)} aria-label="+" style={zoomBtn}>
                     +
                   </button>
                   <button onClick={() => setZoom(100)} aria-label={t(lang, "zoom_reset")} style={zoomBtn}>
@@ -187,6 +196,7 @@ export function FileViewer({
                     <iframe
                       title={file.name}
                       src={url}
+                      onError={() => setErr(true)}
                       style={{
                         width: "100%",
                         height: 620,
@@ -204,30 +214,28 @@ export function FileViewer({
                 )}
               </div>
 
-              {/* Sahifa pager (vizual) */}
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 16, marginTop: 14 }}>
-                <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} style={pagerBtn(page <= 1)}>
-                  <Icon name="chevLeft" color="var(--text)" size={19} />
+              {/* [C5/P3] Soxta pager olib tashlandi (iframe sahifani boshqarmasdi).
+                  O'rniga: to'liq ekranda ochish (openLink — TMA'da ishlaydi). */}
+              {url && (
+                <button
+                  onClick={() => openLink(url)}
+                  style={{ display: "block", margin: "12px auto 0", background: "none", border: "none", color: "var(--brand)", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}
+                >
+                  {t(lang, "open_new_tab")}
                 </button>
-                <div style={{ fontSize: 13, fontWeight: 750, minWidth: 80, textAlign: "center" }}>
-                  {page} {t(lang, "pages_word")}
-                </div>
-                <button onClick={() => setPage((p) => p + 1)} style={pagerBtn(false)}>
-                  <Icon name="chevRight" color="var(--text)" size={19} />
-                </button>
-              </div>
-              <p style={{ textAlign: "center", fontSize: 10.5, color: "var(--faint)", marginTop: 8 }}>
-                {t(lang, "open_new_tab")}
-              </p>
+              )}
             </>
           )}
 
           {/* ── Video ── */}
-          {!err && kind === "video" &&
+          {!notUploaded && !err && kind === "video" &&
             (url ? (
               <video
                 controls
+                playsInline
+                preload="metadata"
                 src={url}
+                onError={() => setErr(true)}
                 style={{
                   width: "100%",
                   borderRadius: 16,
@@ -252,7 +260,7 @@ export function FileViewer({
             ))}
 
           {/* ── Audio ── */}
-          {!err && kind === "audio" && (
+          {!notUploaded && !err && kind === "audio" && (
             <div
               style={{
                 background: "var(--surface)",
@@ -280,7 +288,7 @@ export function FileViewer({
               </div>
               <div style={{ width: "100%", textAlign: "center", fontSize: 13.5, fontWeight: 700 }}>{file.name}</div>
               {url ? (
-                <audio controls src={url} style={{ width: "100%" }} />
+                <audio controls preload="metadata" src={url} onError={() => setErr(true)} style={{ width: "100%" }} />
               ) : (
                 <div style={{ color: "var(--faint)", fontSize: 12 }}>{t(lang, "loading")}</div>
               )}
@@ -288,7 +296,7 @@ export function FileViewer({
           )}
 
           {/* ── Boshqa turlar ── */}
-          {!err && kind === "other" && (
+          {!notUploaded && !err && kind === "other" && (
             <div
               style={{
                 background: "var(--surface)",
@@ -319,7 +327,7 @@ export function FileViewer({
           )}
 
           {/* Yuklab olish — [B5/O6] TMA'da <a> no-op, Telegram.WebApp.openLink() */}
-          {!err && (
+          {!notUploaded && !err && (
             <button
               onClick={() => url && openLink(url)}
               disabled={!url}
@@ -368,18 +376,3 @@ const zoomBtn = {
   placeItems: "center",
   fontFamily: "inherit",
 } as const;
-
-function pagerBtn(disabled: boolean) {
-  return {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    border: "1px solid var(--border)",
-    background: "var(--surface)",
-    cursor: disabled ? "default" : "pointer",
-    opacity: disabled ? 0.45 : 1,
-    display: "grid",
-    placeItems: "center",
-    boxShadow: "var(--shadow)",
-  } as const;
-}

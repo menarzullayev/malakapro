@@ -248,7 +248,7 @@ export function MaterialTopic({
                         >
                           {f.name}
                         </div>
-                        <div style={{ fontSize: 10.5, color: "var(--faint)", fontWeight: 600, marginTop: 2 }}>
+                        <div style={{ fontSize: 10.5, color: "var(--muted)", fontWeight: 600, marginTop: 2 }}>
                           {g.kind.toUpperCase()}
                           {sz ? ` · ${sz}` : ""}
                         </div>

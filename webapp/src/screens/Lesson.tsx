@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { Icon } from "../icons";
 import { t } from "../i18n";
@@ -141,6 +141,23 @@ export function Lesson({
   const [results, setResults] = useState<Record<number, boolean>>({});
   const [progressPct, setProgressPct] = useState<number>(lesson.progressPercent || 0);
   const [busy, setBusy] = useState(false);
+  const [saveErr, setSaveErr] = useState(false); // [C4/P1] tugatishni saqlab bo'lmadi
+  // [C4/P1] Dars ochilganda urinish boshlanadi (in_progress) — resume tirik bo'ladi.
+  const attemptRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void startLesson(lesson.id)
+      .then((a) => {
+        if (alive) attemptRef.current = a.attemptId;
+      })
+      .catch(() => {
+        /* start bo'lmasa ham dars o'qish davom etadi; finish qayta urinadi */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [lesson.id]);
 
   const step = steps[lStep];
 
@@ -155,12 +172,20 @@ export function Lesson({
   async function finishLesson() {
     if (busy) return;
     setBusy(true);
+    setSaveErr(false);
     try {
-      const started = await startLesson(lesson.id);
-      const done = await completeLesson(started.attemptId);
+      // Mount'da boshlangan urinishни ishlatamiz; bo'lmasa qayta boshlaymiz.
+      let attemptId = attemptRef.current;
+      if (!attemptId) {
+        const started = await startLesson(lesson.id);
+        attemptId = started.attemptId;
+        attemptRef.current = attemptId;
+      }
+      const done = await completeLesson(attemptId);
       setProgressPct(done.progressPercent || 100);
     } catch {
-      setProgressPct(lesson.progressPercent || 100);
+      // [C4/P1] Halol: tarmoq uzilishida SOXTA 100% ko'rsatmaymiz.
+      setSaveErr(true);
     } finally {
       setBusy(false);
       setPhase("result");
@@ -208,6 +233,8 @@ export function Lesson({
         rows={rows}
         onAgain={restart}
         onBack={() => onBack(lesson.courseId)}
+        saveError={saveErr}
+        onRetrySave={() => void finishLesson()}
       />
     );
   }
@@ -226,7 +253,10 @@ export function Lesson({
       }}
     />
   ));
-  const progWidth = Math.round(((lStep + (reveal ? 1 : 0)) / total) * 100);
+  // [C5/P8] Learn qadamda "reveal" hech qachon bo'lmaydi — qadam ochilishi = to'lgan
+  // (aks holda yagona learn-darsda progress-bar butun davomida 0% qolardi).
+  const stepSeen = reveal || step?.k === "l";
+  const progWidth = Math.round(((lStep + (stepSeen ? 1 : 0)) / total) * 100);
   const nextLabel = lStep + 1 < total ? `${t(lang, "resume_lesson")} →` : `${t(lang, "do_finish")} →`;
 
   const ctaStyle: CSSProperties = {
@@ -838,7 +868,8 @@ export function Lesson({
                 {key && (
                   <button
                     onClick={() => remove(idx)}
-                    style={{ border: "none", background: "none", color: "var(--faint)", fontSize: 17, cursor: "pointer", padding: "0 2px", lineHeight: 1 }}
+                    aria-label={t(lang, "admin_delete")}
+                    style={{ border: "none", background: "none", color: "var(--muted)", fontSize: 20, cursor: "pointer", padding: "0 6px", lineHeight: 1, minWidth: 28, minHeight: 28 }}
                   >
                     ×
                   </button>
