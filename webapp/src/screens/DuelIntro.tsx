@@ -148,7 +148,9 @@ export function DuelIntro({
                 }}
               >
                 <Icon name="clock" color="var(--muted)" size={13} />
-                8:00
+                {/* [P4] Real davomiylik: 5 savol × ~15s ≈ 1:15 (ilgari "8:00" yolg'on edi;
+                    taymer dekorativ — avto-submit yo'q, faqat vizual sur'at ko'rsatkichi). */}
+                ~1:15
               </span>
             </div>
             <button

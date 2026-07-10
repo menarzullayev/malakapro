@@ -257,7 +257,7 @@ export class UserService {
    * standart "joriy streak" semantikasi. Fabrikatsiya YO'Q — DB dan derived.
    */
   private async streak(userId: string): Promise<number> {
-    const [a, s, l] = await Promise.all([
+    const [a, s, l, d] = await Promise.all([
       this.prisma.attempt.findMany({
         where: { userId, status: "completed", finishedAt: { not: null } },
         select: { finishedAt: true },
@@ -276,9 +276,23 @@ export class UserService {
         orderBy: { finishedAt: "desc" },
         take: 400,
       }),
+      // [P7] Faqat REAL 1v1 duel (user2Id != null) kuni streak faoliyatiga kiradi.
+      // Bot-duel (user2Id null) ATAYLAB istisno — aks holda botga cheksiz o'ynab
+      // streak farming qilinardi. Duel g'alaba emas, ISHTIROK kuni sanaladi.
+      this.prisma.duel.findMany({
+        where: {
+          status: "finished",
+          finishedAt: { not: null },
+          user2Id: { not: null },
+          OR: [{ user1Id: userId }, { user2Id: userId }],
+        },
+        select: { finishedAt: true },
+        orderBy: { finishedAt: "desc" },
+        take: 400,
+      }),
     ]);
     const days = new Set<string>();
-    for (const row of [...a, ...s, ...l]) {
+    for (const row of [...a, ...s, ...l, ...d]) {
       if (row.finishedAt) days.add(row.finishedAt.toISOString().slice(0, 10));
     }
     // [№20] Muzlatilgan kunlar seriyani UZMAYDI (kalendarda ochiq "freeze" deb ko'rsatiladi)

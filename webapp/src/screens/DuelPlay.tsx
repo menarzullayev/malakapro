@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Icon } from "../icons";
 import { t } from "../i18n";
 import type { Lang } from "../i18n";
@@ -47,6 +47,45 @@ const fill: CSSProperties = {
 type PipState = "win" | "lose" | "neutral" | "empty";
 type RoundResult = { you: boolean; foe: boolean | null }; // foe=null → real duel'да noma'lum (halol)
 
+/**
+ * [P15] Raund + taymer alohida memo-komponent — taymer har 100ms yangilanadi,
+ * ilgari butun DuelPlay (variantlar, pip, sarlavha) qayta chizilardi. Endi faqat
+ * shu blok re-render bo'ladi. `i` o'zgarganda (yangi savol) taymer qayta boshlanadi.
+ */
+const TimerBar = memo(function TimerBar({ i, active, lang }: { i: number; active: boolean; lang: Lang }) {
+  const [elapsed, setElapsed] = useState(0);
+  const startRef = useRef(Date.now());
+  useEffect(() => {
+    startRef.current = Date.now();
+    setElapsed(0);
+    if (!active) return;
+    const id = setInterval(() => setElapsed(Math.min(WINDOW, Date.now() - startRef.current)), 100);
+    return () => clearInterval(id);
+  }, [active, i]);
+  const frac = Math.max(0, Math.min(1, 1 - elapsed / WINDOW));
+  const tcol = frac > 0.5 ? "#22c55e" : frac > 0.25 ? "#f59e0b" : "#ef4444";
+  return (
+    <>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 9 }}>
+        <span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 700 }}>
+          {t(lang, "duel_round")} {i + 1}/{TOTAL}
+        </span>
+        {active && (
+          <span style={{ fontSize: 12, fontWeight: 800, color: tcol, display: "inline-flex", alignItems: "center", gap: 3 }}>
+            <Icon name="clock" color={tcol} size={12} />
+            {(frac * (WINDOW / 1000)).toFixed(1)}s
+          </span>
+        )}
+      </div>
+      {active && (
+        <div style={{ height: 5, borderRadius: 999, background: "var(--surface-2)", overflow: "hidden", marginBottom: 14 }}>
+          <div style={{ height: "100%", width: `${Math.round(frac * 100)}%`, background: tcol, borderRadius: 999, transition: "width .12s linear" }} />
+        </div>
+      )}
+    </>
+  );
+});
+
 function pipColor(st: PipState): string {
   return st === "win" ? "#22c55e" : st === "lose" ? "#ef4444" : st === "neutral" ? "#94a3b8" : "var(--surface-2)";
 }
@@ -70,7 +109,6 @@ export function DuelPlay({
   // (client bot ballini bilmasligi kerak; server yakunда ochadi).
   const [foeAnswered, setFoeAnswered] = useState(false);
   const [rounds, setRounds] = useState<RoundResult[]>([]);
-  const [elapsed, setElapsed] = useState(0);
   const [disconnected, setDisconnected] = useState(false); // [P10] real-time uzilish
   const [explanation, setExplanation] = useState<string | null>(null); // [P8] javob izohi
 
@@ -88,7 +126,6 @@ export function DuelPlay({
   foeAnsweredRef.current = foeAnswered;
   const foeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const watchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null); // [P14] busy watchdog
-  const qStartRef = useRef(Date.now());
 
   // [O1] Bot "javob berdi" holatini belgilaydi (jonli ball/natija YO'Q — soxta emas).
   // Real duel'да chaqirilmaydi. Bot natijasi server score2'da, yakunда ochiladi.
@@ -135,20 +172,15 @@ export function DuelPlay({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Har savolда: taymerni tiklash + raqibni tasodifiy vaqtда javob berishga rejalash.
+  // Har savolда: raqibni (BOT) tasodifiy vaqtда javob berishga rejalash.
+  // [P15] Taymer artiq TimerBar ichida (elapsed shu komponent'ni re-render qiladi,
+  // DuelPlay'ni emas).
   useEffect(() => {
-    qStartRef.current = Date.now();
-    setElapsed(0);
-    const tick = setInterval(() => {
-      if (feedbackRef.current !== null) return;
-      setElapsed(Math.min(WINDOW, Date.now() - qStartRef.current));
-    }, 100);
     if (!isReal) {
       const foeTime = 1500 + Math.random() * 3000;
       foeTimerRef.current = setTimeout(foeAnswer, foeTime);
     }
     return () => {
-      clearInterval(tick);
       if (foeTimerRef.current) clearTimeout(foeTimerRef.current);
       if (watchdogRef.current) clearTimeout(watchdogRef.current); // [P14] dangling setBusy oldi
     };
@@ -204,10 +236,8 @@ export function DuelPlay({
   }
 
   const answered = feedback !== null;
-  // Real duel'да raqib holati noma'lum — foydalanuvchi o'z sur'atida davom etadi.
+  // Real duel'да raqib holati noma'lum — foydalanuvchi o'z sur'atида davom etadi.
   const bothDone = isReal ? answered : answered && foeAnswered;
-  const frac = Math.max(0, Math.min(1, 1 - elapsed / WINDOW));
-  const tcol = frac > 0.5 ? "#22c55e" : frac > 0.25 ? "#f59e0b" : "#ef4444";
 
   // Pip qatorlari (5 raund). [O1] Raqib TO'G'RI/XATO natijasi jonli ko'rsatilmaydi —
   // client (bot ham, real ham) buni bilmaydi; server yakunда ochadi. Raqib "javob
@@ -381,48 +411,9 @@ export function DuelPlay({
             </div>
           </div>
 
-          {/* Raund + taymer */}
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 9 }}>
-            <span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 700 }}>
-              {t(lang, "duel_round")} {i + 1}/{TOTAL}
-            </span>
-            {!answered && (
-              <span
-                style={{
-                  fontSize: 12,
-                  fontWeight: 800,
-                  color: tcol,
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 3,
-                }}
-              >
-                <Icon name="clock" color={tcol} size={12} />
-                {(frac * (WINDOW / 1000)).toFixed(1)}s
-              </span>
-            )}
-          </div>
-          {!answered && (
-            <div
-              style={{
-                height: 5,
-                borderRadius: 999,
-                background: "var(--surface-2)",
-                overflow: "hidden",
-                marginBottom: 14,
-              }}
-            >
-              <div
-                style={{
-                  height: "100%",
-                  width: `${Math.round(frac * 100)}%`,
-                  background: tcol,
-                  borderRadius: 999,
-                  transition: "width .12s linear",
-                }}
-              />
-            </div>
-          )}
+          {/* Raund + taymer — [P15] alohida memo-komponent (DuelPlay'ni har 100ms
+              qayta chizmaydi) */}
+          <TimerBar i={i} active={!answered} lang={lang} />
 
           {/* Savol */}
           <div style={{ fontSize: 17, fontWeight: 750, lineHeight: 1.35, marginBottom: 14 }}>{q.content}</div>

@@ -43,6 +43,7 @@ import { getDraftQuestions, resetDraftQuestions, setDraftModuleId } from "./admi
 import { AdminMaterialContent } from "./AdminMaterialContent";
 import { AdminSimContent } from "./AdminSimContent";
 import { AdminCourseContent } from "./AdminCourseContent";
+import { AdminLiveContent } from "./AdminLiveContent";
 import type { AdminModuleRow, StatDef } from "../types";
 
 /**
@@ -819,6 +820,13 @@ export function AdminForm({
           {entity === "courses" && editing && id && (
             <div style={{ borderTop: "1px solid var(--border)", marginTop: 4, paddingTop: 14 }}>
               <AdminCourseContent courseId={id} lang={lang} />
+            </div>
+          )}
+
+          {/* [Y2] Live-test savol muharriri — live-test saqlangach */}
+          {entity === "live" && editing && id && (
+            <div style={{ borderTop: "1px solid var(--border)", marginTop: 4, paddingTop: 14 }}>
+              <AdminLiveContent liveTestId={id} lang={lang} />
             </div>
           )}
 

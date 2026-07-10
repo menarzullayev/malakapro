@@ -249,10 +249,31 @@ export class DuelService {
     if (!duel) throw new NotFoundException("Duel topilmadi");
     if (duel.user1Id !== userId && duel.user2Id !== userId) throw new ForbiddenException();
     if (duel.status !== "finished") {
-      await this.prisma.duel.update({
-        where: { id: duelId },
-        data: { status: "finished", finishedAt: new Date() },
-      });
+      // [P2] Real 1v1'da duel FAQAT ikkala tomon barcha savollarga javob bergач
+      // "finished" bo'ladi — aks holda tez tugatgan o'yinchi raqib javoblarини
+      // muzlatib qo'yardi. Bot-duelda esa darhol yakunlanadi. Har holda chaqiruvchi
+      // o'z natijasini ko'radi (buildResult joriy ballni qaytaradi).
+      if (duel.user2Id) {
+        const qCount = parseIds(duel.questionIds).length;
+        const grouped = await this.prisma.duelAnswer.groupBy({
+          by: ["userId"],
+          where: { duelId },
+          _count: { _all: true },
+        });
+        const answered = (uid: string) => grouped.find((g) => g.userId === uid)?._count._all ?? 0;
+        const bothDone = answered(duel.user1Id) >= qCount && answered(duel.user2Id) >= qCount;
+        if (bothDone) {
+          await this.prisma.duel.update({
+            where: { id: duelId },
+            data: { status: "finished", finishedAt: new Date() },
+          });
+        }
+      } else {
+        await this.prisma.duel.update({
+          where: { id: duelId },
+          data: { status: "finished", finishedAt: new Date() },
+        });
+      }
     }
     return this.buildResult(duel.id);
   }

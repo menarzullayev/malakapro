@@ -146,7 +146,10 @@ export class LiveService {
 
     const participant = await this.prisma.liveParticipant.upsert({
       where: { sessionId_userId: { sessionId: session.id, userId } },
-      create: { sessionId: session.id, userId },
+      // [P5] Deadline'ni SERVER arm qiladi (birinchi savol) — client `question_view`
+      // yubormasa ham per-savol muddat ishlaydi. Reconnect (update {}) deadline'ni
+      // saqlaydi.
+      create: { sessionId: session.id, userId, questionStartedAt: new Date() },
       update: {},
     });
 
@@ -222,7 +225,8 @@ export class LiveService {
         });
         return tx.liveParticipant.update({
           where: { id: participant.id },
-          data: { score: { increment: delta }, questionStartedAt: null },
+          // [P5] Keyingi savol deadline'ini SERVER arm qiladi (client question_view'siz).
+          data: { score: { increment: delta }, questionStartedAt: new Date() },
         });
       });
       return { isCorrect: option.isCorrect, score: updated.score, timedOut };

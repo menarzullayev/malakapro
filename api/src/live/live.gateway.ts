@@ -213,19 +213,7 @@ export class LiveGateway implements OnGatewayConnection {
       client.emit("duel_error", { message: (e as Error).message });
     }
   }
-
-  @SubscribeMessage("duel_result")
-  async onDuelResult(
-    @ConnectedSocket() client: AuthedSocket,
-    @MessageBody() body: { duelId: string },
-  ) {
-    try {
-      const userId = this.userId(client);
-      const res = await this.duel.finish(userId, body.duelId);
-      client.emit("duel_result", res);
-      return res;
-    } catch (e) {
-      client.emit("duel_error", { message: (e as Error).message });
-    }
-  }
+  // [P13] "duel_result" socket handleri OLIB TASHLANDI — client duelni REST
+  // (POST /duels/:id/finish) orqali yakunlaydi, socket variantini hech qachon
+  // chaqirmaydi (o'lik kod + ortiqcha yuza).
 }
