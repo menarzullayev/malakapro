@@ -38,10 +38,15 @@ const SESSION_CAP = 20;
 export class PracticeService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Foydalanuvchining "oxirgi javobi xato" savollari (eng so'nggisi birinchi). */
+  /**
+   * Foydalanuvchining "oxirgi javobi xato" savollari (eng so'nggisi birinchi).
+   * [K2] FAQAT YAKUNLANGAN urinishlardan: aks holda davom etayotgan imtihon
+   * (ayniqsa CBT) savollari bankka tushib, to'g'ri javob kaliti mashq orqali
+   * imtihon paytida sizib chiqardi.
+   */
   private async wrongQuestionIds(userId: string): Promise<{ questionId: string; lastAt: Date }[]> {
     const logs = await this.prisma.answerLog.findMany({
-      where: { attempt: { userId } },
+      where: { attempt: { userId, status: "completed" } },
       orderBy: { answeredAt: "asc" },
       select: { questionId: true, isCorrect: true, answeredAt: true },
     });

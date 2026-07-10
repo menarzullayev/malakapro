@@ -387,6 +387,11 @@ model AnswerLog {
   answeredAt DateTime @default(now()) @map("answered_at")
   attempt    Attempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
 
+  // [K1] Bir urinishda bir savolga BITTA javob qatori. Bu qulf bo'lmasa,
+  // baholanadigan (reveal) testda foydalanuvchi API'ga qayta-submit qilib
+  // kafolatlangan 100% oladi (server har javobda isCorrect'ni oshkor qiladi).
+  // CBT'da javobni o'zgartirish shu qatorni UPDATE qilish orqali bo'ladi.
+  @@unique([attemptId, questionId])
   @@map("answer_logs")
 }
 

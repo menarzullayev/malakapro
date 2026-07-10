@@ -214,6 +214,17 @@ export class TestsService {
     };
   }
 
+  /** [O3] Paywall — fail-closed: pullik (demo bo'lmagan) testga faqat premium/admin. */
+  private async assertCanAccess(userId: string, test: { tier: string; isDemo: boolean }) {
+    if (test.tier === "free" || test.isDemo) return;
+    const u = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { isPremium: true, role: true },
+    });
+    const allowed = u?.role === "admin" || u?.role === "superadmin" || u?.isPremium === true;
+    if (!allowed) throw new ForbiddenException("Bu test premium — tarifni yangilang");
+  }
+
   async startAttempt(userId: string, testId: string, lang: string, mode?: string) {
     // [T7] isActive ham shart — o'chirib qo'yilgan test ID orqali boshlanmasin
     const test = await this.prisma.test.findFirst({
@@ -222,6 +233,10 @@ export class TestsService {
     if (!test) throw new NotFoundException("Test topilmadi");
     // [T10] Mashq rejimi — statistikaga kirmaydi, izohlar darhol ochiladi
     const kind = mode === "practice" ? "practice" : test.kind;
+    // [O3] Paywall resume'dan OLDIN tekshiriladi — obunasi tugagan foydalanuvchi
+    // ochiq qolgan premium urinishga qaytib kira olmasin (ilgari FIX-1 resume'dan
+    // KEYIN turgani uchun chetlab o'tilardi).
+    await this.assertCanAccess(userId, test);
     // [T2] Mavjud in_progress urinish bo'lsa — yangisini ochmaymiz, O'SHANI qaytaramiz
     // (TMA swipe-down'da mehnat yo'qolmasin); muddati o'tgan bo'lsa avval yakunlaymiz.
     const existing = await this.prisma.attempt.findFirst({
@@ -236,15 +251,6 @@ export class TestsService {
       } else {
         return this.attemptPayload(existing, limit, lang, true);
       }
-    }
-    // [FIX-1] Paywall — server fail-closed: pullik (demo bo'lmagan) testga faqat premium/admin
-    if (test.tier !== "free" && !test.isDemo) {
-      const u = await this.prisma.user.findUnique({
-        where: { id: userId },
-        select: { isPremium: true, role: true },
-      });
-      const allowed = u?.role === "admin" || u?.role === "superadmin" || u?.isPremium === true;
-      if (!allowed) throw new ForbiddenException("Bu test premium — tarifni yangilang");
     }
     const attempt = await this.prisma.attempt.create({
       // [T8] per-attempt seed — savol/variant tartibi serverda fiksatsiya qilinadi
@@ -318,15 +324,21 @@ export class TestsService {
     const open = await this.prisma.attempt.findMany({
       where: { userId, status: "in_progress", testId: { not: null } },
       orderBy: { startedAt: "desc" },
-      include: { test: { select: { timeLimit: true, isDeleted: true, isActive: true } } },
+      include: { test: { select: { timeLimit: true, isDeleted: true, isActive: true, tier: true, isDemo: true } } },
       take: 10,
     });
     for (const a of open) {
-      if (!a.test || a.test.isDeleted) continue;
+      if (!a.test || a.test.isDeleted || !a.test.isActive) continue;
       const limit = isPracticeKind(a.kind) ? 0 : a.test.timeLimit; // [T10]
       const dl = this.deadlineOf(a.startedAt, limit);
       if (dl && Date.now() > dl.getTime() + DEADLINE_GRACE_MS) {
         await this.finalizeAttempt(a.id);
+        continue;
+      }
+      // [O3] Obunasi tugagan bo'lsa premium urinish resume taklifi qilinmaydi
+      try {
+        await this.assertCanAccess(userId, a.test);
+      } catch {
         continue;
       }
       return this.attemptPayload(a, limit, lang, true);
@@ -424,6 +436,14 @@ export class TestsService {
           percentage: result.percentage,
         },
       });
+      // [K2] CBT'da xato javoblar navbatga FAQAT shu yerda (imtihon yakunlangach)
+      // qo'shiladi — imtihon paytida mashq orqali kalit sizib chiqmasin.
+      if (isCbtKind(attempt.kind)) {
+        const wrong = attempt.answers.filter((a) => !a.isCorrect);
+        for (const a of wrong) {
+          await this.enqueueReviewItem(attempt.userId, a.questionId);
+        }
+      }
     }
     return result;
   }
@@ -463,26 +483,53 @@ export class TestsService {
       },
     });
     if (!option) throw new BadRequestException("Variant topilmadi");
-    await this.prisma.answerLog.create({
-      data: { attemptId, questionId, optionId, isCorrect: option.isCorrect },
+
+    // [K1] JAVOB QULFI — server-adolatning yetishmayotgan qismi. Reveal rejimlarida
+    // answer() isCorrect'ni oshkor qiladi, ya'ni orakl bo'lib xizmat qiladi. Qulfsiz
+    // holda API'ga qayta-submit qilib kafolatlangan 100% olish mumkin edi. Endi:
+    //   • ayni variant qayta yuborilsa — idempotent (T5 tarmoq-retry xavfsiz);
+    //   • boshqa variant yuborilsa — reveal rejimida RAD ETILADI;
+    //   • CBT'da (to'g'rilik yashirin) javobni o'zgartirish RUXSAT etiladi.
+    const cbt = isCbtKind(attempt.kind);
+    const prev = await this.prisma.answerLog.findUnique({
+      where: { attemptId_questionId: { attemptId, questionId } },
     });
-    // [T11] Takrorlash navbati: imtihon/mashqdagi xato → navbatga; review'da → zinapoya
+    if (prev) {
+      if (prev.optionId === optionId) {
+        return cbt
+          ? { isCorrect: null, explanation: null }
+          : { isCorrect: prev.isCorrect, explanation: await this.explanationOf(attempt.kind, questionId, lang) };
+      }
+      if (!cbt) throw new BadRequestException("Bu savolga allaqachon javob berilgan");
+      await this.prisma.answerLog.update({
+        where: { id: prev.id },
+        data: { optionId, isCorrect: option.isCorrect, answeredAt: new Date() },
+      });
+    } else {
+      await this.prisma.answerLog.create({
+        data: { attemptId, questionId, optionId, isCorrect: option.isCorrect },
+      });
+    }
+
+    // [T11/K2] Takrorlash navbati. CBT'da xato javob DARHOL navbatga tushsa,
+    // foydalanuvchi imtihon tugamasdan "Takrorlash"/"Xatolar" mashqi orqali to'g'ri
+    // javobni bilib olardi. Shu bois CBT'da enqueue finalizeAttempt()ga kechiktiriladi.
     if (attempt.kind === "review") {
       await this.updateReviewItem(userId, questionId, option.isCorrect);
-    } else if (!option.isCorrect) {
+    } else if (!option.isCorrect && !cbt) {
       await this.enqueueReviewItem(userId, questionId);
     }
-    // [T10] Mashq rejimlarida izoh DARHOL (imtihonda faqat review'da — adolat saqlanadi)
-    let explanation: string | null = null;
-    if (isPracticeKind(attempt.kind)) {
-      const qt = await this.prisma.questionTranslation.findMany({ where: { questionId } });
-      explanation = tr(qt, lang)?.explanation ?? null;
-    }
+
     // [T13] CBT: to'g'rilik YAKUNGACHA yashirin — javob qabul qilindi, xolos
-    if (isCbtKind(attempt.kind)) {
-      return { isCorrect: null, explanation: null };
-    }
-    return { isCorrect: option.isCorrect, explanation }; // submit'DAN KEYIN oshkor — adolatli
+    if (cbt) return { isCorrect: null, explanation: null };
+    return { isCorrect: option.isCorrect, explanation: await this.explanationOf(attempt.kind, questionId, lang) };
+  }
+
+  /** [T10] Izoh faqat mashq rejimlarida darhol oshkor bo'ladi (imtihonda — review'da). */
+  private async explanationOf(kind: string, questionId: string, lang: string): Promise<string | null> {
+    if (!isPracticeKind(kind)) return null;
+    const qt = await this.prisma.questionTranslation.findMany({ where: { questionId } });
+    return tr(qt, lang)?.explanation ?? null;
   }
 
   /** [T11] Xato javob berilgan savolni takrorlash navbatiga qo'shish (bor bo'lsa — jonlantirish). */
