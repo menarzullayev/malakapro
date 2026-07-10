@@ -649,5 +649,11 @@ export const messages: Translations = {
   frz_use: "Freeze yesterday",
   notif_title: "Notifications",
   notif_sub: "Streak risk, live test and review reminders (at most one per day)",
+  path_title: "Preparation path",
+  path_now: "now",
+  path_k_material: "Material",
+  path_k_lesson: "Lesson",
+  path_k_test: "Test",
+  path_k_simulator: "Simulator",
   tests_banner: "Test your knowledge and climb the ranking",
 };

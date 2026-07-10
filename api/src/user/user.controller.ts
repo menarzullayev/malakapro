@@ -3,6 +3,7 @@ import { JwtGuard } from "../auth/jwt.guard";
 import { UserService } from "./user.service";
 import { EngagementService } from "./engagement.service";
 import { ReengageService } from "./reengage.service";
+import { PathService } from "./path.service";
 
 /** Express Response'ning bizga kerak minimal qismi (rasm binary uzatish). */
 interface ImgResponseLike {
@@ -18,6 +19,7 @@ export class UserController {
     private readonly users: UserService,
     private readonly engagement: EngagementService,
     private readonly reengage: ReengageService,
+    private readonly path: PathService,
   ) {}
 
   /**
@@ -51,6 +53,16 @@ export class UserController {
   @Get("user/daily-challenge")
   dailyChallenge(@Req() req: { user: { sub: string } }) {
     return this.users.dailyChallenge(req.user.sub);
+  }
+
+  // [№17] Tayyorgarlik yo'li
+  @Get("user/path")
+  getPath(
+    @Req() req: { user: { sub: string } },
+    @Query("lang") lang = "uz",
+    @Query("moduleId") moduleId?: string,
+  ) {
+    return this.path.path(req.user.sub, lang, moduleId);
   }
 
   // [№14] Bildirishnoma sozlamasi (opt-out)

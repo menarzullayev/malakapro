@@ -1123,6 +1123,23 @@ function AppInner() {
         a.title = t(lang, "rev_run_title");
         setScreen({ name: "test", attempt: a });
       }}
+      onPathNode={async (kind, id) => {
+        // [№17] Yo'l node'i → tegishli ekran (real kontent)
+        if (kind === "test") {
+          const a = await startAttempt(id, lang);
+          setScreen({ name: "test", attempt: a });
+        } else if (kind === "lesson") {
+          const l = await getLesson(id, lang);
+          setScreen({ name: "lesson", lesson: l });
+        } else if (kind === "material") {
+          const m = await getMaterialModule(id, lang);
+          setScreen({ name: "material-detail", module: m });
+        } else if (kind === "simulator") {
+          const sim = simulators.find((x) => x.id === id);
+          if (sim) setScreen({ name: "sim-intro", sim });
+          else setScreen({ name: "sim-list" });
+        }
+      }}
       onOpenCourse={async (id) => {
         const c = await getCourse(id, lang);
         setScreen({ name: "course-detail", course: c });

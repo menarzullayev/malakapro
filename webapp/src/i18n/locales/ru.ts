@@ -649,5 +649,11 @@ export const messages: Translations = {
   frz_use: "Заморозить вчерашний день",
   notif_title: "Уведомления",
   notif_sub: "Напоминания о серии, живом тесте и повторении (не чаще 1 раза в день)",
+  path_title: "Путь подготовки",
+  path_now: "сейчас",
+  path_k_material: "Материал",
+  path_k_lesson: "Урок",
+  path_k_test: "Тест",
+  path_k_simulator: "Симулятор",
   tests_banner: "Проверьте знания и поднимитесь в рейтинге",
 };

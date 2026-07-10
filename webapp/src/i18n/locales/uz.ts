@@ -673,5 +673,11 @@ export const messages = {
   frz_use: "Kechagi kunni muzlatish",
   notif_title: "Bildirishnomalar",
   notif_sub: "Seriya xavfi, jonli test va takrorlash eslatmalari (kuniga ko‘pi bilan 1 ta)",
+  path_title: "Tayyorgarlik yo‘li",
+  path_now: "hozir",
+  path_k_material: "Material",
+  path_k_lesson: "Dars",
+  path_k_test: "Test",
+  path_k_simulator: "Simulyator",
   tests_banner: "Bilimingizni sinang va reytingda yuqoriga chiqing",
 } as const satisfies Record<string, string>;

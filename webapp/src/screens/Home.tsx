@@ -22,6 +22,7 @@ import {
   getFreezeStatus,
   useFreeze,
   getActivityCalendar,
+  getPath,
   getReadiness,
 } from "../api";
 import { getTelegram, haptic, checkHomeScreenStatus, addToHomeScreen, shareViaTelegram } from "../telegram";
@@ -45,6 +46,7 @@ import type {
   QuestsState,
   FreezeStatus,
   ActivityCalendar,
+  PathData,
 } from "../types";
 
 /**
@@ -103,6 +105,8 @@ export interface HomeProps {
   /** [TF-4] mashq markazi */
   onStartMistakes: () => void;
   onStartReview: () => void;
+  /** [№17] yo'l node'ini ochish */
+  onPathNode: (kind: string, id: string) => void;
   onGoSim: () => void;
   onGoCourses: () => void;
   onGoMaterials: () => void;
@@ -128,6 +132,7 @@ export function Home(props: HomeProps) {
   const [quests, setQuests] = useState<QuestsState | null>(null); // [№15]
   const [freeze, setFreeze] = useState<FreezeStatus | null>(null); // [№20]
   const [cal, setCal] = useState<ActivityCalendar | null>(null); // [№23]
+  const [path, setPath] = useState<PathData | null>(null); // [№17] tayyorgarlik yo'li
   const [claiming, setClaiming] = useState(false);
   const [freezing, setFreezing] = useState(false);
   const [readiness, setReadiness] = useState<Readiness | null>(null);
@@ -139,7 +144,7 @@ export function Home(props: HomeProps) {
     let alive = true;
     void (async () => {
       try {
-        const [st, wk, all, dc, atts, ref, exam, wt, rd, ps, an, qs, fz, cl] = await Promise.all([
+        const [st, wk, all, dc, atts, ref, exam, wt, rd, ps, an, qs, fz, cl, pth] = await Promise.all([
           getUserStats(),
           getLeaderboard("week"),
           getLeaderboard("all"),
@@ -154,6 +159,7 @@ export function Home(props: HomeProps) {
           getQuests().catch(() => null), // [№15]
           getFreezeStatus().catch(() => null), // [№20]
           getActivityCalendar().catch(() => null), // [№23]
+          getPath(lang).catch(() => null), // [№17]
         ]);
         if (!alive) return;
         setStats(st);
@@ -171,6 +177,7 @@ export function Home(props: HomeProps) {
         setQuests(qs);
         setFreeze(fz);
         setCal(cl);
+        setPath(pth);
       } catch {
         /* real ma'lumot yuklanmadi — halol bo'sh-holat qoladi */
       } finally {
@@ -1279,6 +1286,95 @@ export function Home(props: HomeProps) {
           </div>
         );
       })()}
+
+      {/* ── [№17] Tayyorgarlik yo'li — real progressdan; kontent yo'q bo'lsa yashirin ── */}
+      {path?.module && path.nodes.length > 0 && (
+        <div
+          style={{
+            marginTop: 16,
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
+            borderRadius: 18,
+            padding: "14px 15px",
+            boxShadow: "var(--shadow)",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 3 }}>
+            <Icon name="cap" color="var(--brand)" size={17} />
+            <span style={{ flex: 1, fontSize: 13.5, fontWeight: 800 }}>{t(lang, "path_title")}</span>
+            <span style={{ fontSize: 11.5, fontWeight: 800, color: "var(--brand)" }}>{path.progress}%</span>
+          </div>
+          <div style={{ fontSize: 11.5, color: "var(--muted)", marginBottom: 12 }}>{path.module.name}</div>
+          <div style={{ position: "relative" }}>
+            {path.nodes.map((n, ix) => {
+              const done = n.state === "done";
+              const active = n.state === "active";
+              const clickable = done || active;
+              const color = done ? "var(--green)" : active ? "var(--brand)" : "var(--faint)";
+              const icon = n.kind === "material" ? "materials" : n.kind === "lesson" ? "book" : n.kind === "test" ? "tests" : "sim";
+              return (
+                <div key={n.kind + n.id} style={{ display: "flex", gap: 11, alignItems: "stretch" }}>
+                  {/* Vertikal chiziq + tugun */}
+                  <div style={{ flex: "none", width: 30, display: "flex", flexDirection: "column", alignItems: "center" }}>
+                    <div
+                      style={{
+                        width: 30,
+                        height: 30,
+                        borderRadius: 999,
+                        background: done ? "var(--green)" : active ? "var(--brand)" : "var(--surface-2)",
+                        border: active ? "2px solid color-mix(in srgb, var(--brand) 40%, transparent)" : "none",
+                        display: "grid",
+                        placeItems: "center",
+                        boxShadow: active ? "0 0 0 4px color-mix(in srgb, var(--brand) 14%, transparent)" : "none",
+                      }}
+                    >
+                      {n.state === "premium" ? (
+                        <Icon name="lock" color="var(--muted)" size={14} />
+                      ) : (
+                        <Icon name={done ? "check" : icon} color={done || active ? "#fff" : "var(--faint)"} size={14} />
+                      )}
+                    </div>
+                    {ix < path.nodes.length - 1 && (
+                      <div style={{ flex: 1, width: 2, minHeight: 16, background: done ? "var(--green)" : "var(--border)", opacity: 0.65 }} />
+                    )}
+                  </div>
+                  {/* Matn */}
+                  <button
+                    onClick={() => {
+                      if (!clickable) {
+                        if (n.state === "premium") props.onGoPremium();
+                        return;
+                      }
+                      haptic("light");
+                      props.onPathNode(n.kind, n.id);
+                    }}
+                    disabled={!clickable && n.state !== "premium"}
+                    style={{
+                      flex: 1,
+                      textAlign: "left",
+                      border: "none",
+                      background: "transparent",
+                      padding: "3px 0 14px",
+                      cursor: clickable || n.state === "premium" ? "pointer" : "default",
+                      opacity: done ? 0.72 : n.state === "locked" ? 0.5 : 1,
+                    }}
+                  >
+                    <div style={{ fontSize: 13, fontWeight: 750, color: "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {n.title}
+                    </div>
+                    <div style={{ fontSize: 10.5, color, fontWeight: 700, marginTop: 2 }}>
+                      {t(lang, `path_k_${n.kind}`)}
+                      {n.state === "premium" ? ` · ${t(lang, "premium")}` : ""}
+                      {done && n.meta ? ` · ${n.meta}%` : ""}
+                      {active ? ` · ${t(lang, "path_now")}` : ""}
+                    </div>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* ── [№15] Kunlik vazifalar (3 quest, server-verified) + [№23] progressiv mukofot ── */}
       {quests && (

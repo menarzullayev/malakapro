@@ -653,5 +653,11 @@ export const messages: Translations = {
   frz_use: "Кешегі күнді мұздату",
   notif_title: "Хабарламалар",
   notif_sub: "Топтама қаупі, тікелей тест және қайталау еске салулары (күніне 1 реттен көп емес)",
+  path_title: "Дайындық жолы",
+  path_now: "қазір",
+  path_k_material: "Материал",
+  path_k_lesson: "Сабақ",
+  path_k_test: "Тест",
+  path_k_simulator: "Симулятор",
   tests_banner: "Білімді сынаңыз және рейтингте жоғары көтеріліңіз",
 };

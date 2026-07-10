@@ -897,3 +897,17 @@ export interface ActivityCalendar {
   days: CalendarDay[];
   activeDays: number;
 }
+
+// [№17] Tayyorgarlik yo'li
+export interface PathNode {
+  kind: "material" | "lesson" | "test" | "simulator";
+  id: string;
+  title: string;
+  state: "done" | "active" | "locked" | "premium";
+  meta?: string;
+}
+export interface PathData {
+  module: { id: string; name: string } | null;
+  nodes: PathNode[];
+  progress: number;
+}

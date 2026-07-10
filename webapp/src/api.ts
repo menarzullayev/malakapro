@@ -58,6 +58,7 @@ import type {
   QuestsState,
   FreezeStatus,
   ActivityCalendar,
+  PathData,
   ReferralInfo,
   SimulatorChoiceResult,
   SimulatorFinishResult,
@@ -185,6 +186,11 @@ export function startAttempt(testId: string, lang: string, mode?: "practice"): P
 export function getActiveAttempt(lang: string): Promise<AttemptStart | null> {
   return req<AttemptStart | null>(`/attempts/active?lang=${lang}`);
 }
+// [№17] Tayyorgarlik yo'li
+export function getPath(lang: string, moduleId?: string): Promise<PathData> {
+  return req<PathData>(`/user/path?lang=${lang}${moduleId ? `&moduleId=${moduleId}` : ""}`);
+}
+
 // [№14] Bildirishnoma sozlamasi
 export function getNotifyPref(): Promise<{ notifyOptOut: boolean }> {
   return req<{ notifyOptOut: boolean }>("/user/notify");
