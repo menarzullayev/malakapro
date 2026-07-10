@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Icon } from "../icons";
 import { getFileDownload, fileStreamUrl } from "../api";
 import { openLink } from "../telegram";
 import { t } from "../i18n";
 import type { Lang } from "../i18n";
 import type { MaterialFileRef } from "../types";
+
+// PDF.js render — lazy: pdfjs faqat PDF ochilganda yuklanadi (asosiy bundle kichik).
+const PdfView = lazy(() => import("./PdfView").then((m) => ({ default: m.PdfView })));
 
 /**
  * Fayl ko'ruvchi — .dc.html spec `isFileViewer` / `vals_file_viewer`
@@ -184,29 +187,18 @@ export function FileViewer({
                   minHeight: 460,
                 }}
               >
+                {/* PDF.js bilan canvas-render — Telegram webview'da native plugin
+                    shart emas, har joyda ishlaydi. */}
                 {url ? (
-                  <div
-                    style={{
-                      transform: `scale(${zoom / 100})`,
-                      transformOrigin: "top center",
-                      width: "100%",
-                      margin: "0 auto",
-                    }}
+                  <Suspense
+                    fallback={
+                      <div style={{ display: "grid", placeItems: "center", minHeight: 440, color: "var(--faint)" }}>
+                        {t(lang, "loading")}
+                      </div>
+                    }
                   >
-                    <iframe
-                      title={file.name}
-                      src={url}
-                      onError={() => setErr(true)}
-                      style={{
-                        width: "100%",
-                        height: 620,
-                        border: "none",
-                        borderRadius: 6,
-                        background: "#fff",
-                        boxShadow: "0 8px 30px rgba(0,0,0,.18)",
-                      }}
-                    />
-                  </div>
+                    <PdfView url={url} zoom={zoom} lang={lang} onError={() => setErr(true)} />
+                  </Suspense>
                 ) : (
                   <div style={{ display: "grid", placeItems: "center", minHeight: 440, color: "var(--faint)" }}>
                     {t(lang, "loading")}
@@ -243,9 +235,6 @@ export function FileViewer({
                     <Icon name="eye" color="#fff" size={17} />
                     {t(lang, "open_new_tab")}
                   </button>
-                  <p style={{ textAlign: "center", fontSize: 10.5, color: "var(--muted)", marginTop: 7, lineHeight: 1.4 }}>
-                    {t(lang, "pdf_preview_hint")}
-                  </p>
                 </>
               )}
             </>

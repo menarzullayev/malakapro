@@ -11,6 +11,7 @@ const USAGE_ROOT = "/home/hsm/apps/usage-monitor/public";
 const MIME = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript",
+  ".mjs": "text/javascript", // pdf.js worker (module) — octet-stream bilan yuklanmaydi
   ".css": "text/css",
   ".json": "application/json",
   ".svg": "image/svg+xml",
