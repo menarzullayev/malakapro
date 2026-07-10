@@ -167,7 +167,7 @@ export function AdminForm({
         if (entity === "tests") {
           const [x, detail] = await Promise.all([
             getTests(lang).then((rows) => rows.find((r) => r.id === id)),
-            adminGetTestDetail(id!).catch(() => null),
+            adminGetTestDetail(id!, lang).catch(() => null),
           ]);
           if (alive)
             setF((p) => ({

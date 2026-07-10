@@ -408,8 +408,9 @@ function AppInner() {
         else if (sp === "tests") setScreen({ name: "tests" });
         else if (sp === "review") {
           try {
-            const a = await startReviewSession(lang);
-            a.title = t(lang, "rev_run_title");
+            // [O2] `lang` — eskirgan closure qiymati; `effective` real tanlangan til
+            const a = await startReviewSession(effective);
+            a.title = t(effective, "rev_run_title");
             setScreen({ name: "test", attempt: a });
           } catch {
             setScreen({ name: "tests" }); // navbat bo'sh — halol fallback

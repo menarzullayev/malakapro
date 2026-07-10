@@ -21,8 +21,8 @@ export class AdminController {
   }
 
   @Get("tests/:id")
-  getOne(@Param("id") id: string) {
-    return this.admin.getTestDetail(id);
+  getOne(@Param("id") id: string, @Query("lang") lang = "uz") {
+    return this.admin.getTestDetail(id, lang);
   }
 
   @Patch("tests/:id")

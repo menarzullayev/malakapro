@@ -550,8 +550,8 @@ const del = (): RequestInit => ({ method: "DELETE" });
 export function adminCreateTest(dto: AdminCreateTestDto): Promise<AdminMutationResult> {
   return req<AdminMutationResult>("/admin/tests", jsonPost(dto));
 }
-export function adminGetTestDetail(id: string): Promise<AdminTestDetail> {
-  return req<AdminTestDetail>(`/admin/tests/${id}`);
+export function adminGetTestDetail(id: string, lang = "uz"): Promise<AdminTestDetail> {
+  return req<AdminTestDetail>(`/admin/tests/${id}?lang=${lang}`);
 }
 export function adminUpdateTest(id: string, dto: AdminUpdateTestDto): Promise<AdminMutationResult> {
   return req<AdminMutationResult>(`/admin/tests/${id}`, jsonPatch(dto));

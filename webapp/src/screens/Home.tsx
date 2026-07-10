@@ -166,7 +166,16 @@ export function Home(props: HomeProps) {
         setWeekly(wk.leaderboard);
         setMe(all.leaderboard.find((r) => r.userId === user?.id) ?? null);
         setDaily(dc);
-        setLastAttempt(atts.find((a) => a.status === "completed" && a.finishedAt) ?? null);
+        // [Y1] Mashq (practice/mistakes/review) urinishi "oxirgi test natijasi" EMAS —
+        // aks holda Home eng ko'rinadigan joyda mashqni baholangan natija deb ko'rsatardi.
+        setLastAttempt(
+          atts.find(
+            (a) =>
+              a.status === "completed" &&
+              a.finishedAt &&
+              !["practice", "mistakes", "review"].includes(a.kind),
+          ) ?? null,
+        );
         setRefCount(ref.count);
         setRefLink(ref.link);
         setExamDateState(exam.date);

@@ -89,7 +89,7 @@ export function AdminQuestions({ lang, testId, moduleId, onDone }: { lang: Lang;
     setLoading(true);
     void (async () => {
       try {
-        const detail = await adminGetTestDetail(testId);
+        const detail = await adminGetTestDetail(testId, lang);
         if (alive && detail.moduleId) setModId(detail.moduleId); // [T17]
         const loaded: EditQ[] = detail.questions.map((q) => ({
           id: q.id,
@@ -153,7 +153,7 @@ export function AdminQuestions({ lang, testId, moduleId, onDone }: { lang: Lang;
             options: validOpts.map((o, oi) => ({
               order: oi + 1,
               isCorrect: oi === q.correct,
-              translations: [{ lang: "uz", text: o.text.trim() }],
+              translations: [{ lang, text: o.text.trim() }],
             })),
           });
           continue;
@@ -172,7 +172,7 @@ export function AdminQuestions({ lang, testId, moduleId, onDone }: { lang: Lang;
             order: qi + 1,
             points: q.points || 1,
             topicId: q.topicId || null, // [T17]
-            translations: [{ lang: "uz", content: text, explanation: q.exp.trim() || null }],
+            translations: [{ lang, content: text, explanation: q.exp.trim() || null }], // [O6]
           });
         }
 
@@ -187,12 +187,12 @@ export function AdminQuestions({ lang, testId, moduleId, onDone }: { lang: Lang;
           if (!ot) continue;
           const isCorrect = oi === q.correct;
           if (!o.id) {
-            await adminAddOption(q.id, { order: oi + 1, isCorrect, translations: [{ lang: "uz", text: ot }] });
+            await adminAddOption(q.id, { order: oi + 1, isCorrect, translations: [{ lang, text: ot }] });
             continue;
           }
           const origOpt = orig?.opts.find((x) => x.id === o.id);
           if (!origOpt || origOpt.text !== ot || !origOptIds.has(o.id)) {
-            await adminUpdateOption(o.id, { order: oi + 1, isCorrect, translations: [{ lang: "uz", text: ot }] });
+            await adminUpdateOption(o.id, { order: oi + 1, isCorrect, translations: [{ lang, text: ot }] });
           } else {
             // Matn o'zgarmagan bo'lsa ham to'g'ri-javob belgisi o'zgargan bo'lishi mumkin.
             await adminUpdateOption(o.id, { order: oi + 1, isCorrect });

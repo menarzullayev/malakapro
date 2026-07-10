@@ -237,8 +237,12 @@ export class AdminService {
     return { id, deleted: true };
   }
 
-  /** Admin-only to'liq test detali — options.isCorrect BILAN (tahrirlash uchun). */
-  async getTestDetail(id: string) {
+  /**
+   * Admin-only to'liq test detali — options.isCorrect BILAN (tahrirlash uchun).
+   * [O6] `lang` bo'yicha tarjima qaytariladi (fallback: uz → birinchi mavjud),
+   * shunda admin qaysi tilda o'qisa, o'sha tilda saqlaydi.
+   */
+  async getTestDetail(id: string, lang = "uz") {
     const test = await this.prisma.test.findFirst({
       where: { id, isDeleted: false },
       include: {
@@ -258,9 +262,11 @@ export class AdminService {
       },
     });
     if (!test) throw new NotFoundException("Test topilmadi");
+    const pick = <T extends { lang: string }>(arr: T[]): T | undefined =>
+      arr.find((x) => x.lang === lang) ?? arr.find((x) => x.lang === "uz") ?? arr[0];
     return {
       id: test.id,
-      title: test.translations.find((x) => x.lang === "uz")?.title ?? test.translations[0]?.title ?? "",
+      title: pick(test.translations)?.title ?? "",
       timeLimit: test.timeLimit,
       tier: test.tier,
       isDemo: test.isDemo,
@@ -271,13 +277,13 @@ export class AdminService {
       questions: test.questions.map((q) => ({
         id: q.id,
         topicId: q.topicId, // [T17]
-        content: q.translations.find((x) => x.lang === "uz")?.content ?? q.translations[0]?.content ?? "",
-        explanation: q.translations.find((x) => x.lang === "uz")?.explanation ?? q.translations[0]?.explanation ?? null, // [T10]
+        content: pick(q.translations)?.content ?? "",
+        explanation: pick(q.translations)?.explanation ?? null, // [T10]
         points: q.points,
         order: q.order,
         options: q.options.map((o) => ({
           id: o.id,
-          text: o.translations.find((x) => x.lang === "uz")?.text ?? o.translations[0]?.text ?? "",
+          text: pick(o.translations)?.text ?? "",
           isCorrect: o.isCorrect,
           order: o.order,
         })),

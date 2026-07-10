@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { UserDto } from "@malakapro/shared";
 import { t, LANGS, LANG_META, type Lang } from "../i18n";
 import { haptic, getSafeAreaInsets, getTelegram } from "../telegram";
-import { startAttempt, submitAnswer, getUserCount } from "../api";
+import { startAttempt, submitAnswer, finishAttempt, getUserCount } from "../api";
 import type { TestListItem, Question } from "../types";
 
 /**
@@ -192,7 +192,10 @@ export default function Onboarding({
     if (step !== "welcome" || slide !== 0 || !sampleTest || sampleQ || sampleLoading || sampleFailed) return;
     let cancelled = false;
     setSampleLoading(true);
-    startAttempt(sampleTest.id, lang)
+    // [O1] Namuna MASHQ rejimida ochiladi: (a) urinish statistikaga/reytingga kirmaydi,
+    // (b) CBT (attestatsiya) testda ham javob to'g'riligi ochiladi — aks holda
+    // namunaviy savol feedbacksiz qolardi, (c) taymer bosimi yo'q.
+    startAttempt(sampleTest.id, lang, "practice")
       .then((start) => {
         if (cancelled) return;
         const q = start.questions[Math.floor(Math.random() * start.questions.length)];
@@ -218,10 +221,15 @@ export default function Onboarding({
   function pickSample(optId: string) {
     if (!sampleAttemptId || !sampleQ || samplePicked) return;
     setSamplePicked(optId);
-    submitAnswer(sampleAttemptId, sampleQ.id, optId)
+    submitAnswer(sampleAttemptId, sampleQ.id, optId, lang)
       .then((res) => {
-        setSampleCorrect(res.isCorrect);
-        haptic(res.isCorrect ? "success" : "error");
+        setSampleCorrect(res.isCorrect ?? null);
+        // [O1] isCorrect null bo'lsa (kutilmagan holat) noto'g'ri "xato" titrashi bo'lmasin
+        if (res.isCorrect === true) haptic("success");
+        else if (res.isCorrect === false) haptic("error");
+        // [O1] Namuna urinishini DARHOL yakunlaymiz — aks holda u in_progress qolib,
+        // keyin Home'da "Yakunlanmagan test bor" modalini chiqarardi.
+        void finishAttempt(sampleAttemptId).catch(() => undefined);
       })
       .catch(() => setSampleCorrect(null));
   }
