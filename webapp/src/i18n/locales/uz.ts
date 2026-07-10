@@ -386,6 +386,7 @@ export const messages = {
   duel_matched: "Raqib topildi",
   duel_vs: "VS",
   duel_siz: "Siz",
+  duel_reconnecting: "Aloqa uzildi — qayta ulanmoqda...",
   duel_round: "Raund",
   duel_answered: "javob berdi",
   duel_foe_answering: "Raqib javob bermoqda…",

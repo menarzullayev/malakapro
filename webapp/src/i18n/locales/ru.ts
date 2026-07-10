@@ -373,6 +373,7 @@ export const messages: Translations = {
   duel_matched: "Соперник найден",
   duel_vs: "VS",
   duel_siz: "Вы",
+  duel_reconnecting: "Связь потеряна — переподключение...",
   duel_round: "Раунд",
   duel_answered: "ответил(а)",
   duel_foe_answering: "Соперник отвечает…",

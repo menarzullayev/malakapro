@@ -377,6 +377,7 @@ export const messages: Translations = {
   duel_matched: "Қарсылас табылды",
   duel_vs: "VS",
   duel_siz: "Сіз",
+  duel_reconnecting: "Байланыс үзілді — қайта қосылуда...",
   duel_round: "Раунд",
   duel_answered: "жауап берді",
   duel_foe_answering: "Қарсылас жауап беруде…",

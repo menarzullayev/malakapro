@@ -58,6 +58,20 @@ a:hover { color: var(--brand-d); }
  */
 button { color: inherit; font-family: inherit; }
 
+/*
+ * [P12] Harakatni kamaytirish afzalligini hurmat qilamiz — Duel/Simulyator/HUB'da
+ * cheksiz pulse/rise animatsiyalari vestibulyar bezovtalikni kuchaytirishi mumkin.
+ * Bu global qoida barcha keyframe animatsiya va o'tishlarni deyarli o'chiradi.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 .noscroll::-webkit-scrollbar { width: 0; height: 0; }
 .noscroll { scrollbar-width: none; }
 

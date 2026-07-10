@@ -71,6 +71,7 @@ export function DuelPlay({
   const [foeAnswered, setFoeAnswered] = useState(false);
   const [rounds, setRounds] = useState<RoundResult[]>([]);
   const [elapsed, setElapsed] = useState(0);
+  const [disconnected, setDisconnected] = useState(false); // [P10] real-time uzilish
 
   const isReal = !start.vsBot; // real raqib — dekorativ simulyatsiya taqiqlanadi
   const foe = opponentFromDuel(start, lang); // real bo'lsa HAQIQIY ism, aks holda halol bot
@@ -115,11 +116,19 @@ export function DuelPlay({
       foeAnsweredRef.current = true;
       setFoeAnswered(true);
     };
+    // [P10] Uzilish/qayta-ulanish holati — foydalanuvchiga halol ko'rsatamiz.
+    // socket.io avtomatik qayta ulanadi; banner faqat uzilgan oynada ko'rinadi.
+    const onDisc = () => setDisconnected(true);
+    const onConn = () => setDisconnected(false);
     socket.on("duel_answer_result", onResult);
     socket.on("duel_opponent_answered", onFoe);
+    socket.on("disconnect", onDisc);
+    socket.on("connect", onConn);
     return () => {
       socket.off("duel_answer_result", onResult);
       socket.off("duel_opponent_answered", onFoe);
+      socket.off("disconnect", onDisc);
+      socket.off("connect", onConn);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -263,6 +272,12 @@ export function DuelPlay({
       >
         {feedback !== null ? `${feedback ? t(lang, "correct") : t(lang, "wrong")} · ${t(lang, "duel_siz")} ${score}` : ""}
       </div>
+      {/* [P10] Uzilish banneri — auto-reconnect ishlayotganini halol bildiradi */}
+      {disconnected && (
+        <div role="alert" style={{ flex: "none", background: "#f59e0b", color: "#fff", fontSize: 12, fontWeight: 700, textAlign: "center", padding: "7px 12px" }}>
+          {t(lang, "duel_reconnecting")}
+        </div>
+      )}
       <div className="noscroll" style={{ flex: 1, overflowY: "auto", overflowX: "hidden" }}>
         <div style={{ maxWidth: 640, margin: "0 auto", padding: "10px 16px 40px" }}>
           {/* Siz vs Raqib sarlavhasi */}
