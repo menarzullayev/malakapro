@@ -647,5 +647,7 @@ export const messages: Translations = {
   cal_active: "{n} active days",
   cal_frozen: "frozen",
   frz_use: "Freeze yesterday",
+  notif_title: "Notifications",
+  notif_sub: "Streak risk, live test and review reminders (at most one per day)",
   tests_banner: "Test your knowledge and climb the ranking",
 };

@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Patch, Post, Query, Req, Res, UseGuards }
 import { JwtGuard } from "../auth/jwt.guard";
 import { UserService } from "./user.service";
 import { EngagementService } from "./engagement.service";
+import { ReengageService } from "./reengage.service";
 
 /** Express Response'ning bizga kerak minimal qismi (rasm binary uzatish). */
 interface ImgResponseLike {
@@ -16,6 +17,7 @@ export class UserController {
   constructor(
     private readonly users: UserService,
     private readonly engagement: EngagementService,
+    private readonly reengage: ReengageService,
   ) {}
 
   /**
@@ -49,6 +51,17 @@ export class UserController {
   @Get("user/daily-challenge")
   dailyChallenge(@Req() req: { user: { sub: string } }) {
     return this.users.dailyChallenge(req.user.sub);
+  }
+
+  // [№14] Bildirishnoma sozlamasi (opt-out)
+  @Get("user/notify")
+  getNotify(@Req() req: { user: { sub: string } }) {
+    return this.reengage.getOptOut(req.user.sub);
+  }
+
+  @Patch("user/notify")
+  setNotify(@Req() req: { user: { sub: string } }, @Body() b: { optOut: boolean }) {
+    return this.reengage.setOptOut(req.user.sub, !!b.optOut);
   }
 
   // ─────────────── [№15/20/23] Questlar, freeze, kalendar ───────────────

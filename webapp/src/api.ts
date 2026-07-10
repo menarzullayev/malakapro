@@ -185,6 +185,14 @@ export function startAttempt(testId: string, lang: string, mode?: "practice"): P
 export function getActiveAttempt(lang: string): Promise<AttemptStart | null> {
   return req<AttemptStart | null>(`/attempts/active?lang=${lang}`);
 }
+// [№14] Bildirishnoma sozlamasi
+export function getNotifyPref(): Promise<{ notifyOptOut: boolean }> {
+  return req<{ notifyOptOut: boolean }>("/user/notify");
+}
+export function setNotifyPref(optOut: boolean): Promise<{ notifyOptOut: boolean }> {
+  return req<{ notifyOptOut: boolean }>("/user/notify", { ...jsonPost({ optOut }), method: "PATCH" });
+}
+
 // [№15/20/23] Questlar, freeze, kalendar
 export function getQuests(): Promise<QuestsState> {
   return req<QuestsState>("/user/quests");

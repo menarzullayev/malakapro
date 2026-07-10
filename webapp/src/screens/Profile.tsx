@@ -1,6 +1,9 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import type { UserDto } from "@malakapro/shared";
-import { getUserStats, getReferral, claimReferral, getMyRank } from "../api";
+import { getUserStats, getReferral, claimReferral, getMyRank,
+  getNotifyPref,
+  setNotifyPref,
+} from "../api";
 import type { ProfileStats, ReferralInfo } from "../types";
 import { t, LANGS, type Lang } from "../i18n";
 import { Icon } from "../icons";
@@ -308,6 +311,9 @@ export function Profile({
         </div>
       </div>
 
+      {/* [№14] Bildirishnomalar — opt-out */}
+      <NotifyCard lang={lang} />
+
       {/* language */}
       <div style={{ ...cardBase, marginTop: 12 }}>
         <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}>
@@ -339,6 +345,79 @@ export function Profile({
           {toast}
         </div>
       )}
+    </div>
+  );
+}
+
+
+/** [№14] Bot re-engagement xabarlarini yoqish/o'chirish (kuniga max 1 xabar). */
+function NotifyCard({ lang }: { lang: Lang }) {
+  const [optOut, setOptOut] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void getNotifyPref()
+      .then((r) => {
+        if (alive) setOptOut(r.notifyOptOut);
+      })
+      .catch(() => {
+        /* sozlama yuklanmadi — karta ko'rsatilmaydi */
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  if (optOut === null) return null;
+  return (
+    <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 16, padding: 15, boxShadow: "var(--shadow)", marginTop: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 700, marginBottom: 10 }}>
+        <Icon name="bell" color="var(--text)" size={15} />
+        {t(lang, "notif_title")}
+      </div>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+        <span style={{ fontSize: 12.5, color: "var(--muted)", flex: 1, lineHeight: 1.45 }}>{t(lang, "notif_sub")}</span>
+        <button
+          onClick={async () => {
+            if (busy) return;
+            setBusy(true);
+            try {
+              const r = await setNotifyPref(!optOut);
+              setOptOut(r.notifyOptOut);
+            } catch {
+              /* xato toast api.ts orqali */
+            } finally {
+              setBusy(false);
+            }
+          }}
+          disabled={busy}
+          aria-label="notify"
+          style={{
+            flex: "none",
+            width: 46,
+            height: 26,
+            borderRadius: 999,
+            border: "none",
+            background: optOut ? "var(--surface-2)" : "var(--green)",
+            position: "relative",
+            cursor: "pointer",
+            transition: "background .2s ease",
+          }}
+        >
+          <span
+            style={{
+              position: "absolute",
+              top: 3,
+              left: optOut ? 3 : 23,
+              width: 20,
+              height: 20,
+              borderRadius: 999,
+              background: "#fff",
+              transition: "left .2s ease",
+              boxShadow: "0 1px 4px rgba(0,0,0,.25)",
+            }}
+          />
+        </button>
+      </div>
     </div>
   );
 }

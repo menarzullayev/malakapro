@@ -398,6 +398,19 @@ function AppInner() {
         setMaterials(mats);
         setLiveTests(lts);
         setPhase("ready");
+        // [№14] Deep-link: bot xabaridagi startapp=<target> → kerakli ekran
+        const sp = tg?.initDataUnsafe?.start_param;
+        if (sp === "live") setScreen({ name: "live-list" });
+        else if (sp === "tests") setScreen({ name: "tests" });
+        else if (sp === "review") {
+          try {
+            const a = await startReviewSession(lang);
+            a.title = t(lang, "rev_run_title");
+            setScreen({ name: "test", attempt: a });
+          } catch {
+            setScreen({ name: "tests" }); // navbat bo'sh — halol fallback
+          }
+        }
       } catch (e) {
         setErr((e as Error).message);
         setPhase("error");

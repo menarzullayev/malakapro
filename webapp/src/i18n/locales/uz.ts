@@ -671,5 +671,7 @@ export const messages = {
   cal_active: "{n} faol kun",
   cal_frozen: "muzlatilgan",
   frz_use: "Kechagi kunni muzlatish",
+  notif_title: "Bildirishnomalar",
+  notif_sub: "Seriya xavfi, jonli test va takrorlash eslatmalari (kuniga ko‘pi bilan 1 ta)",
   tests_banner: "Bilimingizni sinang va reytingda yuqoriga chiqing",
 } as const satisfies Record<string, string>;
