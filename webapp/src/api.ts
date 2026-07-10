@@ -619,6 +619,39 @@ export function adminUpdateSimulator(id: string, dto: AdminUpdateSimulatorDto): 
 export function adminDeleteSimulator(id: string): Promise<AdminMutationResult> {
   return req<AdminMutationResult>(`/admin/simulators/${id}`, del());
 }
+// [Y2] Simulyator SITUATSIYA muharriri (mavjud simga) — backend tayyor, klient yo'q edi.
+export interface AdminSimSituation {
+  id: string;
+  order: number;
+  content: string;
+  choices: { id: string; order: number; text: string }[];
+}
+export function adminGetSimulatorDetail(id: string, lang = "uz"): Promise<{ id: string; situations: AdminSimSituation[] }> {
+  return req<{ id: string; situations: AdminSimSituation[] }>(`/admin/simulators/${id}/detail?lang=${lang}`);
+}
+export function adminCreateSituation(
+  simulatorId: string,
+  dto: {
+    order?: number;
+    translations: { lang: string; content: string }[];
+    choices: { statEffects?: Record<string, number>; translations: { lang: string; text: string }[] }[];
+  },
+): Promise<{ id: string; simulatorId: string; choiceCount: number }> {
+  return req<{ id: string; simulatorId: string; choiceCount: number }>(`/admin/simulators/${simulatorId}/situations`, jsonPost(dto));
+}
+export function adminDeleteSituation(id: string): Promise<{ id: string; deleted: boolean }> {
+  return req<{ id: string; deleted: boolean }>(`/admin/situations/${id}`, del());
+}
+// [Y2] Kurs DARS muharriri (mavjud kursga)
+export function adminAddLesson(
+  courseId: string,
+  dto: { order?: number; tier?: string; translations: { lang: string; title: string; body: string }[] },
+): Promise<{ id: string }> {
+  return req<{ id: string }>(`/admin/courses/${courseId}/lessons`, jsonPost(dto));
+}
+export function adminDeleteLesson(id: string): Promise<{ id: string; deleted: boolean }> {
+  return req<{ id: string; deleted: boolean }>(`/admin/lessons/${id}`, del());
+}
 
 export function adminCreateCourse(dto: AdminCreateCourseDto): Promise<AdminMutationResult> {
   return req<AdminMutationResult>("/admin/courses", jsonPost(dto));

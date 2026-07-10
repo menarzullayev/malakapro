@@ -90,6 +90,22 @@ export class AdminController {
     return this.admin.softDeleteSimulator(id);
   }
 
+  // ─────────────── [Y2] Situatsiya muharriri (mavjud simulyatorga) ───────────────
+  @Get("simulators/:id/detail")
+  simulatorDetail(@Param("id") id: string, @Query("lang") lang = "uz") {
+    return this.admin.getSimulatorDetail(id, lang);
+  }
+
+  @Post("simulators/:id/situations")
+  createSituation(@Param("id") id: string, @Body() dto: Parameters<AdminService["createSituation"]>[1]) {
+    return this.admin.createSituation(id, dto);
+  }
+
+  @Delete("situations/:id")
+  removeSituation(@Param("id") id: string) {
+    return this.admin.softDeleteSituation(id);
+  }
+
   // ─────────────── Kurs / Dars (M3) ───────────────
   @Post("courses")
   createCourse(@Body() dto: Parameters<AdminService["createCourse"]>[0]) {

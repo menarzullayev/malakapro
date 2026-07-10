@@ -41,7 +41,9 @@ import {
 } from "../api";
 import { getDraftQuestions, resetDraftQuestions, setDraftModuleId } from "./adminDraft";
 import { AdminMaterialContent } from "./AdminMaterialContent";
-import type { AdminModuleRow } from "../types";
+import { AdminSimContent } from "./AdminSimContent";
+import { AdminCourseContent } from "./AdminCourseContent";
+import type { AdminModuleRow, StatDef } from "../types";
 
 /**
  * Admin — qo'shish/tahrirlash formasi.
@@ -114,6 +116,7 @@ export function AdminForm({
   const isSuperadmin = currentUserRole === "superadmin";
   const [f, setF] = useState<Draft>({ pub: true, collTestIds: [] });
   const [matLang, setMatLang] = useState<Lang>("uz"); // [B8] material tarjima tabi
+  const [simStats, setSimStats] = useState<StatDef[]>([]); // [Y2] simulyator statEffects uchun
   const [toast, setToast] = useState("");
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(editing);
@@ -188,7 +191,10 @@ export function AdminForm({
             }));
         } else if (entity === "sims") {
           const x = (await getSimulators(lang)).find((r) => r.id === id);
-          if (x && alive) setF((p) => ({ ...p, name: x.name, desc: x.description, tier: x.isDemo ? "demo" : x.tier }));
+          if (x && alive) {
+            setF((p) => ({ ...p, name: x.name, desc: x.description, tier: x.isDemo ? "demo" : x.tier }));
+            setSimStats(x.stats ?? []); // [Y2] statEffects muharriri uchun stat kalitlari
+          }
         } else if (entity === "courses") {
           const x = (await getCourses(lang)).find((r) => r.id === id);
           if (x && alive) setF((p) => ({ ...p, title: x.title, desc: x.description, cat: x.category, tier: x.isDemo ? "demo" : x.tier }));
@@ -799,6 +805,20 @@ export function AdminForm({
           {entity === "materials" && editing && id && (
             <div style={{ borderTop: "1px solid var(--border)", marginTop: 4, paddingTop: 14 }}>
               <AdminMaterialContent moduleId={id} lang={lang} />
+            </div>
+          )}
+
+          {/* [Y2] Simulyator situatsiya muharriri — simulyator saqlangach */}
+          {entity === "sims" && editing && id && (
+            <div style={{ borderTop: "1px solid var(--border)", marginTop: 4, paddingTop: 14 }}>
+              <AdminSimContent simulatorId={id} statDefs={simStats} lang={lang} />
+            </div>
+          )}
+
+          {/* [Y2] Kurs dars muharriri — kurs saqlangach */}
+          {entity === "courses" && editing && id && (
+            <div style={{ borderTop: "1px solid var(--border)", marginTop: 4, paddingTop: 14 }}>
+              <AdminCourseContent courseId={id} lang={lang} />
             </div>
           )}
 

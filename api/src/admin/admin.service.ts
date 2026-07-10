@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 
 interface TrIn {
@@ -143,6 +143,16 @@ interface AddLessonDto {
   order?: number;
   tier?: string;
   translations: { lang: string; title: string; body: string; stepsJson?: string }[];
+}
+
+interface CreateSituationDto {
+  order?: number;
+  translations: { lang: string; content: string }[];
+  choices: {
+    order?: number;
+    statEffects?: Record<string, number>;
+    translations: { lang: string; text: string }[];
+  }[];
 }
 
 interface UpdateLessonDto {
@@ -548,6 +558,85 @@ export class AdminService {
       data: { isDeleted: true, deletedAt: new Date() },
     });
     return { id, deleted: true };
+  }
+
+  // ─────────────── [Y2] Situatsiya muharriri (mavjud simulyatorga) ───────────────
+  /** Mavjud simulyatorga situatsiya + tanlovlar qo'shadi (admin content-authoring). */
+  async createSituation(simulatorId: string, dto: CreateSituationDto) {
+    const sim = await this.prisma.simulator.findFirst({
+      where: { id: simulatorId, isDeleted: false },
+    });
+    if (!sim) throw new NotFoundException("Simulyator topilmadi");
+    if (!dto.choices || dto.choices.length < 2) {
+      throw new BadRequestException("Kamida 2 ta tanlov kerak");
+    }
+    const count = await this.prisma.situation.count({
+      where: { simulatorId, isDeleted: false },
+    });
+    const situation = await this.prisma.situation.create({
+      data: {
+        simulatorId,
+        order: dto.order ?? count + 1,
+        translations: { create: dto.translations },
+        choices: {
+          create: dto.choices.map((c, ci) => ({
+            order: c.order ?? ci + 1,
+            statEffects: JSON.stringify(c.statEffects ?? {}),
+            translations: { create: c.translations },
+          })),
+        },
+      },
+      include: { _count: { select: { choices: true } } },
+    });
+    return { id: situation.id, simulatorId, choiceCount: situation._count.choices };
+  }
+
+  async softDeleteSituation(id: string) {
+    const situation = await this.prisma.situation.findUnique({ where: { id } });
+    if (!situation) throw new NotFoundException("Situatsiya topilmadi");
+    await this.prisma.situation.update({
+      where: { id },
+      data: { isDeleted: true },
+    });
+    return { id, deleted: true };
+  }
+
+  /** Simulyator detali (admin) — situatsiyalar + tanlovlar (statEffects bilan). */
+  async getSimulatorDetail(id: string, lang = "uz") {
+    const sim = await this.prisma.simulator.findFirst({
+      where: { id, isDeleted: false },
+      include: {
+        translations: true,
+        situations: {
+          where: { isDeleted: false },
+          orderBy: { order: "asc" },
+          include: {
+            translations: true,
+            choices: {
+              where: { isDeleted: false },
+              orderBy: { order: "asc" },
+              include: { translations: true },
+            },
+          },
+        },
+      },
+    });
+    if (!sim) throw new NotFoundException("Simulyator topilmadi");
+    const pick = <T extends { lang: string }>(arr: T[]): T | undefined =>
+      arr.find((x) => x.lang === lang) ?? arr.find((x) => x.lang === "uz") ?? arr[0];
+    return {
+      id: sim.id,
+      situations: sim.situations.map((s) => ({
+        id: s.id,
+        order: s.order,
+        content: (pick(s.translations) as { content?: string } | undefined)?.content ?? "",
+        choices: s.choices.map((c) => ({
+          id: c.id,
+          order: c.order,
+          text: (pick(c.translations) as { text?: string } | undefined)?.text ?? "",
+        })),
+      })),
+    };
   }
 
   // ─────────────── Kurs / Dars (M3) ───────────────
