@@ -18,6 +18,8 @@ import {
   login,
   startAttempt,
   getActiveAttempt,
+  startMistakesPractice,
+  startReviewSession,
   startSimulator,
   submitAnswer,
 } from "./api";
@@ -94,7 +96,7 @@ const LANG_KEY = "malakapro_lang";
 type Phase = "loading" | "no-tg" | "error" | "ready";
 type Screen =
   | { name: "list" }
-  | { name: "tests" }
+  | { name: "tests"; module?: { id: string; name: string } | null }
   | { name: "collection-detail"; collectionId: string }
   | { name: "test"; attempt: AttemptStart }
   | { name: "result"; result: FinishResult }
@@ -646,6 +648,13 @@ function AppInner() {
           const a = await startAttempt(id, lang);
           setScreen({ name: "test", attempt: a });
         }}
+        onPractice={async (id) => {
+          // [T10] mashq rejimi — izohlar bilan, statistikasiz
+          const a = await startAttempt(id, lang, "practice");
+          setScreen({ name: "test", attempt: a });
+        }}
+        moduleFilter={screen.module ?? null}
+        onClearFilter={() => setScreen({ name: "tests" })}
         onOpenCollection={(collectionId) => setScreen({ name: "collection-detail", collectionId })}
         onGoPremium={() => setScreen({ name: "premium" })}
       />
@@ -1084,6 +1093,17 @@ function AppInner() {
         setScreen({ name: "test", attempt: a });
       }}
       onOpenReview={(attemptId) => setScreen({ name: "attempt", attemptId, from: "home" })}
+      onPracticeModule={(moduleId, name) => setScreen({ name: "tests", module: { id: moduleId, name } })}
+      onStartMistakes={async () => {
+        const a = await startMistakesPractice(lang);
+        a.title = t(lang, "mist_run_title");
+        setScreen({ name: "test", attempt: a });
+      }}
+      onStartReview={async () => {
+        const a = await startReviewSession(lang);
+        a.title = t(lang, "rev_run_title");
+        setScreen({ name: "test", attempt: a });
+      }}
       onOpenCourse={async (id) => {
         const c = await getCourse(id, lang);
         setScreen({ name: "course-detail", course: c });

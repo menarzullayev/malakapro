@@ -14,19 +14,19 @@
 - [x] T1 Server-avtoritativ taymer: deadline enforcement (+30s grace) + lazy avto-yakunlash (M)
 - [x] T3 Client taymerini deadline'dan hisoblash + serverNow skew + visibilitychange resync (S)
 
-## 2-bosqich — Mehnat himoyasi
-- [ ] T4 enableClosingConfirmation + BackButton intercept (S)
-- [ ] T5 submitAnswer/finishAttempt xato ushlash + retry + NaN/LETTERS guard (S)
-- [ ] T9 Tests/TestCollectionDetail xato holatlari + retry (S)
-- [ ] T2 Aktiv urinishni resume qilish (GET /attempts/active + startAttempt idempotent) (L)
+## 2-bosqich — Mehnat himoyasi — ✅ BAJARILDI (3f867c8, 6/6 jonli verify)
+- [x] T4 enableClosingConfirmation + BackButton intercept (S)
+- [x] T5 submitAnswer/finishAttempt xato ushlash + retry + NaN/LETTERS guard (S)
+- [x] T9 Tests/TestCollectionDetail xato holatlari + retry (S)
+- [x] T2 Aktiv urinishni resume qilish (GET /attempts/active + startAttempt idempotent + App resume modali) (L)
 
-## 3-bosqich — Oqim ulanishi (retention loop)
-- [ ] T28 Natijalar tarixi → AttemptReview + pagination (S)
-- [ ] T29 Natija/review'dan davomlovchi CTA (qayta urinish / keyingi test) (S)
-- [ ] T32 Sertifikat 80% near-miss undovi + halqada 60/80 tick (S)
-- [ ] T31 Locked premium test → paywall yo'naltirish (S)
-- [ ] T22 Finish modalidan javobsiz savolga sakrash (S)
-- [ ] T24 Progress bar answeredCount asosiga (S)
+## 3-bosqich — Oqim ulanishi (retention loop) — ✅ BAJARILDI (2dc5750)
+- [x] T28 Natijalar tarixi → AttemptReview + pagination (S)
+- [x] T29 Natija/review'dan davomlovchi CTA (qayta urinish / keyingi test; finish/review'da testId) (S)
+- [x] T32 Sertifikat near-miss undovi + halqada pass/cert tick'lari (S)
+- [x] T31 Locked premium test → paywall yo'naltirish (S)
+- [x] T22 Finish modalidan javobsiz savolga sakrash (S)
+- [x] T24 Progress bar answeredCount asosiga (S)
 
 ## 4-bosqich — Pedagogik yadro
 - [ ] T17 Topic kesimida natija breakdown (M)

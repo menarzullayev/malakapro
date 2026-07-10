@@ -224,7 +224,7 @@ export function AdminForm({
             .filter((q) => q.text.trim() && q.opts.some((o) => o.trim()))
             .map((q, qi) => ({
               order: qi + 1,
-              translations: [{ lang: "uz", content: q.text.trim() }],
+              translations: [{ lang: "uz", content: q.text.trim(), explanation: (q.exp || "").trim() || null }],
               options: q.opts.map((o, oi) => ({
                 order: oi + 1,
                 isCorrect: oi === q.correct,

@@ -23,6 +23,8 @@ import type { AttemptStart, FinishResult, Option } from "../types";
 interface Answer {
   picked: string;
   ok: boolean;
+  /** [T10] mashq rejimida server qaytargan izoh */
+  expl?: string | null;
 }
 
 const LETTERS = "ABCDEFGH";
@@ -123,7 +125,7 @@ export function TestRun({
     setBusy(true);
     setNetErr(null);
     try {
-      const res = await submitAnswer(attempt.attemptId, q.id, optId);
+      const res = await submitAnswer(attempt.attemptId, q.id, optId, lang);
       // [T1] Server deadline'i o'tgan — javob qabul qilinmadi, natijaga o'tamiz
       if (res.expired) {
         void doFinish();
@@ -131,7 +133,7 @@ export function TestRun({
       }
       setAnswers((prev) => {
         const next = [...prev];
-        next[i] = { picked: optId, ok: res.isCorrect };
+        next[i] = { picked: optId, ok: res.isCorrect, expl: res.explanation ?? null };
         return next;
       });
       haptic(res.isCorrect ? "success" : "error");
@@ -396,6 +398,25 @@ export function TestRun({
               <div style={{ flex: 1 }}>
                 <div style={{ fontWeight: 800, fontSize: 14.5 }}>{rec!.ok ? t(lang, "correct") : t(lang, "wrong")}</div>
               </div>
+            </div>
+          )}
+
+          {/* [T10] Izoh — mashq rejimida server darhol qaytaradi (bo'lsa) */}
+          {revealed && rec!.expl && (
+            <div
+              style={{
+                marginTop: 8,
+                padding: 13,
+                borderRadius: 14,
+                background: "var(--surface-2)",
+                border: "1px solid var(--border)",
+                animation: "mpRise .3s ease both",
+              }}
+            >
+              <div style={{ fontSize: 11, fontWeight: 800, color: "var(--brand)", textTransform: "uppercase", letterSpacing: ".04em" }}>
+                💡 {t(lang, "expl_hdr")}
+              </div>
+              <div style={{ fontSize: 13, color: "var(--text)", lineHeight: 1.55, marginTop: 6 }}>{rec!.expl}</div>
             </div>
           )}
         </div>

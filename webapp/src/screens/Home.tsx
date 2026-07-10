@@ -15,6 +15,7 @@ import {
   getExamDate,
   setExamDate,
   getWeakTopics,
+  getPracticeSummary,
   getReadiness,
 } from "../api";
 import { getTelegram, haptic, checkHomeScreenStatus, addToHomeScreen, shareViaTelegram } from "../telegram";
@@ -33,6 +34,7 @@ import type {
   MaterialModuleListItem,
   WeakTopics,
   Readiness,
+  PracticeSummary,
 } from "../types";
 
 /**
@@ -86,6 +88,11 @@ export interface HomeProps {
   onOpenCourse: (id: string) => void;
   onOpenMaterial: (id: string) => void;
   onGoTests: () => void;
+  /** [T30] zaif modul bo'yicha maqsadli mashq — filtrlangan test ro'yxati */
+  onPracticeModule: (moduleId: string, name: string) => void;
+  /** [TF-4] mashq markazi */
+  onStartMistakes: () => void;
+  onStartReview: () => void;
   onGoSim: () => void;
   onGoCourses: () => void;
   onGoMaterials: () => void;
@@ -106,6 +113,7 @@ export function Home(props: HomeProps) {
   const [refCount, setRefCount] = useState<number | null>(null);
   const [refLink, setRefLink] = useState<string | null>(null);
   const [weak, setWeak] = useState<WeakTopics | null>(null);
+  const [prac, setPrac] = useState<PracticeSummary | null>(null); // [TF-4] mashq markazi
   const [readiness, setReadiness] = useState<Readiness | null>(null);
   const [examDate, setExamDateState] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -115,7 +123,7 @@ export function Home(props: HomeProps) {
     let alive = true;
     void (async () => {
       try {
-        const [st, wk, all, dc, atts, ref, exam, wt, rd] = await Promise.all([
+        const [st, wk, all, dc, atts, ref, exam, wt, rd, ps] = await Promise.all([
           getUserStats(),
           getLeaderboard("week"),
           getLeaderboard("all"),
@@ -125,6 +133,7 @@ export function Home(props: HomeProps) {
           getExamDate(),
           getWeakTopics(lang),
           getReadiness(),
+          getPracticeSummary().catch(() => null), // [TF-4]
         ]);
         if (!alive) return;
         setStats(st);
@@ -137,6 +146,7 @@ export function Home(props: HomeProps) {
         setExamDateState(exam.date);
         setWeak(wt);
         setReadiness(rd);
+        setPrac(ps);
       } catch {
         /* real ma'lumot yuklanmadi — halol bo'sh-holat qoladi */
       } finally {
@@ -1144,13 +1154,20 @@ export function Home(props: HomeProps) {
             <span style={{ flex: 1, fontSize: 13.5, fontWeight: 800 }}>{t(lang, "wt_title")}</span>
           </div>
           {weak.topics.map((w) => (
-            <div key={w.moduleId} style={{ marginBottom: 9 }}>
+            <div
+              key={w.moduleId}
+              onClick={() => {
+                haptic("light");
+                props.onPracticeModule(w.moduleId, w.name); // [T30] maqsadli mashq
+              }}
+              style={{ marginBottom: 9, cursor: "pointer" }}
+            >
               <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
                 <span style={{ fontSize: 12.5, fontWeight: 650, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                   {w.name}
                 </span>
                 <span style={{ flex: "none", fontSize: 12.5, fontWeight: 800, color: w.accuracy < 60 ? "var(--live)" : "var(--gold)" }}>
-                  {w.accuracy}%
+                  {w.accuracy}% ›
                 </span>
               </div>
               <div style={{ height: 5, borderRadius: 999, background: "var(--surface-2)", marginTop: 4, overflow: "hidden" }}>
@@ -1168,7 +1185,10 @@ export function Home(props: HomeProps) {
           <button
             onClick={() => {
               haptic("light");
-              props.onGoTests();
+              // [T30] eng zaif modul bo'yicha maqsadli mashq
+              const w0 = weak.topics[0];
+              if (w0) props.onPracticeModule(w0.moduleId, w0.name);
+              else props.onGoTests();
             }}
             style={{
               width: "100%",
@@ -1187,6 +1207,64 @@ export function Home(props: HomeProps) {
           </button>
         </div>
       )}
+      {/* ── [TF-4] Mashq markazi: xatolar banki (T12) + takrorlash navbati (T11) ── */}
+      {prac && (prac.mistakes > 0 || prac.due > 0 || prac.leeches > 0) && (
+        <div
+          style={{
+            marginTop: 16,
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
+            borderRadius: 16,
+            padding: "13px 14px",
+            boxShadow: "var(--shadow)",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 4 }}>
+            <Icon name="tests" color="var(--brand)" size={16} />
+            <span style={{ flex: 1, fontSize: 13.5, fontWeight: 800 }}>{t(lang, "prac_center")}</span>
+          </div>
+          {prac.due > 0 && (
+            <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 0", borderBottom: prac.mistakes > 0 ? "1px solid var(--border-2)" : "none" }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 12.5, fontWeight: 700 }}>{t(lang, "rev_row")}</div>
+                <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 1 }}>{t(lang, "rev_due", { n: String(prac.due) })}</div>
+              </div>
+              <button
+                onClick={() => {
+                  haptic("light");
+                  props.onStartReview();
+                }}
+                style={{ flex: "none", border: "none", borderRadius: 10, background: "var(--brand)", color: "#fff", fontWeight: 800, fontSize: 12, padding: "8px 14px", cursor: "pointer" }}
+              >
+                {t(lang, "prac_start")}
+              </button>
+            </div>
+          )}
+          {prac.mistakes > 0 && (
+            <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 0" }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 12.5, fontWeight: 700 }}>{t(lang, "mist_row")}</div>
+                <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 1 }}>{t(lang, "mist_count", { n: String(prac.mistakes) })}</div>
+              </div>
+              <button
+                onClick={() => {
+                  haptic("light");
+                  props.onStartMistakes();
+                }}
+                style={{ flex: "none", border: "1.5px solid var(--brand)", borderRadius: 10, background: "var(--surface)", color: "var(--brand)", fontWeight: 800, fontSize: 12, padding: "7px 14px", cursor: "pointer" }}
+              >
+                {t(lang, "prac_start")}
+              </button>
+            </div>
+          )}
+          {prac.leeches > 0 && (
+            <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4, lineHeight: 1.45 }}>
+              📚 {t(lang, "rev_leech_hint", { n: String(prac.leeches) })}
+            </div>
+          )}
+        </div>
+      )}
+
       {weak?.ready === false && (stats?.testsCompleted ?? 0) > 0 && (
         <div
           style={{

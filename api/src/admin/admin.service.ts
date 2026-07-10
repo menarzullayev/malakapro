@@ -20,7 +20,7 @@ interface CreateTestDto {
     type?: string;
     points?: number;
     order?: number;
-    translations: { lang: string; content: string }[];
+    translations: { lang: string; content: string; explanation?: string | null }[];
     options: { order?: number; isCorrect: boolean; translations: { lang: string; text: string }[] }[];
   }[];
 }
@@ -38,7 +38,7 @@ interface AddQuestionDto {
   type?: string;
   points?: number;
   order?: number;
-  translations: { lang: string; content: string }[];
+  translations: { lang: string; content: string; explanation?: string | null }[];
   options: { order?: number; isCorrect: boolean; translations: { lang: string; text: string }[] }[];
 }
 
@@ -47,7 +47,7 @@ interface UpdateQuestionDto {
   points?: number;
   order?: number;
   isActive?: boolean;
-  translations?: { lang: string; content: string }[];
+  translations?: { lang: string; content: string; explanation?: string | null }[];
 }
 
 interface AddOptionDto {
@@ -183,7 +183,13 @@ export class AdminService {
             type: q.type ?? "single_choice",
             points: q.points ?? 1,
             order: q.order ?? qi + 1,
-            translations: { create: q.translations },
+            translations: {
+              create: q.translations.map((qt) => ({
+                lang: qt.lang,
+                content: qt.content,
+                explanation: qt.explanation ?? null, // [T10]
+              })),
+            },
             options: {
               create: q.options.map((o, oi) => ({
                 order: o.order ?? oi + 1,
@@ -256,6 +262,7 @@ export class AdminService {
       questions: test.questions.map((q) => ({
         id: q.id,
         content: q.translations.find((x) => x.lang === "uz")?.content ?? q.translations[0]?.content ?? "",
+        explanation: q.translations.find((x) => x.lang === "uz")?.explanation ?? q.translations[0]?.explanation ?? null, // [T10]
         points: q.points,
         order: q.order,
         options: q.options.map((o) => ({
@@ -295,7 +302,13 @@ export class AdminService {
         type: dto.type ?? "single_choice",
         points: dto.points ?? 1,
         order: dto.order ?? 0,
-        translations: { create: dto.translations },
+        translations: {
+          create: dto.translations.map((t) => ({
+            lang: t.lang,
+            content: t.content,
+            explanation: t.explanation ?? null, // [T10]
+          })),
+        },
         options: {
           create: dto.options.map((o, oi) => ({
             order: o.order ?? oi + 1,
@@ -325,8 +338,8 @@ export class AdminService {
       for (const t of dto.translations) {
         await this.prisma.questionTranslation.upsert({
           where: { questionId_lang: { questionId: id, lang: t.lang } },
-          create: { questionId: id, lang: t.lang, content: t.content },
-          update: { content: t.content },
+          create: { questionId: id, lang: t.lang, content: t.content, explanation: t.explanation ?? null },
+          update: { content: t.content, ...(t.explanation !== undefined ? { explanation: t.explanation } : {}) }, // [T10]
         });
       }
     }

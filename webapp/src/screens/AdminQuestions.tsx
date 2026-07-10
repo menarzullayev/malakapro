@@ -33,6 +33,8 @@ interface EditOpt {
 interface EditQ {
   id?: string;
   text: string;
+  /** [T10] javob izohi (mashq rejimida darhol, review'da doim) */
+  exp: string;
   opts: EditOpt[];
   correct: number;
   points: number;
@@ -42,10 +44,10 @@ interface EditQ {
 const LETTERS = "ABCDEF";
 
 function fromDraft(qs: DraftQuestion[]): EditQ[] {
-  return qs.map((q, i) => ({ text: q.text, opts: q.opts.map((o) => ({ text: o })), correct: q.correct, points: 1, order: i + 1 }));
+  return qs.map((q, i) => ({ text: q.text, exp: q.exp ?? "", opts: q.opts.map((o) => ({ text: o })), correct: q.correct, points: 1, order: i + 1 }));
 }
 function toDraft(qs: EditQ[]): DraftQuestion[] {
-  return qs.map((q) => ({ text: q.text, opts: q.opts.map((o) => o.text), correct: q.correct, exp: "" }));
+  return qs.map((q) => ({ text: q.text, opts: q.opts.map((o) => o.text), correct: q.correct, exp: q.exp }));
 }
 
 export function AdminQuestions({ lang, testId, onDone }: { lang: Lang; testId?: string; onDone: () => void }) {
@@ -66,6 +68,7 @@ export function AdminQuestions({ lang, testId, onDone }: { lang: Lang; testId?: 
         const loaded: EditQ[] = detail.questions.map((q) => ({
           id: q.id,
           text: q.content,
+          exp: q.explanation ?? "", // [T10]
           points: q.points,
           order: q.order,
           opts: q.options.map((o) => ({ id: o.id, text: o.text })),
@@ -118,7 +121,7 @@ export function AdminQuestions({ lang, testId, onDone }: { lang: Lang; testId?: 
           await adminAddQuestion(testId, {
             order: qi + 1,
             points: q.points || 1,
-            translations: [{ lang: "uz", content: text }],
+            translations: [{ lang: "uz", content: text, explanation: q.exp.trim() || null }],
             options: validOpts.map((o, oi) => ({
               order: oi + 1,
               isCorrect: oi === q.correct,
@@ -129,12 +132,13 @@ export function AdminQuestions({ lang, testId, onDone }: { lang: Lang; testId?: 
         }
 
         const orig = original.find((o) => o.id === q.id);
-        const changed = !orig || orig.text !== text || orig.order !== qi + 1 || orig.points !== q.points;
+        const changed =
+          !orig || orig.text !== text || orig.order !== qi + 1 || orig.points !== q.points || orig.exp !== q.exp;
         if (changed) {
           await adminUpdateQuestion(q.id, {
             order: qi + 1,
             points: q.points || 1,
-            translations: [{ lang: "uz", content: text }],
+            translations: [{ lang: "uz", content: text, explanation: q.exp.trim() || null }],
           });
         }
 
@@ -172,10 +176,11 @@ export function AdminQuestions({ lang, testId, onDone }: { lang: Lang; testId?: 
   const mut = (fn: (list: EditQ[]) => EditQ[]) => setQs((p) => fn(p.map((q) => ({ ...q, opts: q.opts.map((o) => ({ ...o })) }))));
 
   function addQuestion() {
-    setQs((p) => [...p, { text: "", opts: [{ text: "" }, { text: "" }], correct: 0, points: 1, order: p.length + 1 }]);
+    setQs((p) => [...p, { text: "", exp: "", opts: [{ text: "" }, { text: "" }], correct: 0, points: 1, order: p.length + 1 }]);
     setOpen(qs.length);
   }
   const setField = (i: number, v: string) => mut((l) => ((l[i] = { ...l[i], text: v }), l));
+  const setExp = (i: number, v: string) => mut((l) => ((l[i] = { ...l[i], exp: v }), l)); // [T10]
   const setCorrect = (i: number, oi: number) => mut((l) => ((l[i] = { ...l[i], correct: oi }), l));
   const setOpt = (i: number, oi: number, v: string) => mut((l) => ((l[i].opts[oi] = { ...l[i].opts[oi], text: v }), l));
   const addOpt = (i: number) => mut((l) => (l[i].opts.length < 6 && l[i].opts.push({ text: "" }), l));
@@ -239,6 +244,15 @@ export function AdminQuestions({ lang, testId, onDone }: { lang: Lang; testId?: 
               <div style={{ padding: "0 13px 14px" }}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", margin: "2px 0 6px" }}>{t(lang, "admin_q_text_label")}</div>
                 <input value={q.text} onChange={(e) => setField(i, e.target.value)} placeholder={t(lang, "admin_q_text_ph")} style={{ width: "100%", border: "1px solid var(--border)", borderRadius: 10, padding: "12px 11px", fontSize: 13, background: "var(--surface-2)", color: "var(--text)", outline: "none", fontFamily: "inherit", lineHeight: 1.4 }} />
+                {/* [T10] Izoh — nega shu javob to'g'ri (mashqda darhol, tahlilda doim) */}
+                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", margin: "10px 0 6px" }}>💡 {t(lang, "admin_q_exp_label")}</div>
+                <textarea
+                  value={q.exp}
+                  onChange={(e) => setExp(i, e.target.value)}
+                  placeholder={t(lang, "admin_q_exp_ph")}
+                  rows={2}
+                  style={{ width: "100%", border: "1px solid var(--border)", borderRadius: 10, padding: "10px 11px", fontSize: 12.5, background: "var(--surface-2)", color: "var(--text)", outline: "none", fontFamily: "inherit", lineHeight: 1.45, resize: "vertical" }}
+                />
 
                 <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", margin: "12px 0 4px" }}>{t(lang, "admin_q_correct_hint")}</div>
                 {q.opts.map((o, oi) => {

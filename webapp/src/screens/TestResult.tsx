@@ -40,16 +40,18 @@ export function TestResult({
   onNext?: () => void;
 }) {
   const pct = Math.max(0, Math.min(100, Math.round(result.percentage)));
+  // [T12] Mashq (practice/mistakes/review) — verdiktsiz, bosimsiz natija
+  const isPractice = ["practice", "mistakes", "review"].includes(result.kind);
   // [T16] O'tdi/o'tmadi va sertifikat — server-rasmiy (client regex/hardcode emas)
   const pass = result.passed;
-  const color = pass ? "#10b981" : "#ef4444";
+  const color = isPractice ? "var(--brand)" : pass ? "#10b981" : "#ef4444";
   const skipped = Math.max(0, result.skipped ?? 0);
   const wrong = Math.max(0, result.total - result.score - skipped);
-  const canCert = result.certEligible;
+  const canCert = !isPractice && result.certEligible;
 
   const confetti = useMemo(
     () =>
-      pass
+      pass && !isPractice
         ? Array.from({ length: 16 }).map((_, n) => ({
             left: `${n * 6.2 + 3}%`,
             bg: CONFETTI_COLORS[n % 5],
@@ -57,7 +59,7 @@ export function TestResult({
             delay: `${(n % 4) * 0.1}s`,
           }))
         : [],
-    [pass],
+    [pass, isPractice],
   );
 
   const stats = [
@@ -82,7 +84,7 @@ export function TestResult({
     >
       <div style={{ maxWidth: 560, margin: "0 auto", padding: "16px 16px 40px", textAlign: "center", position: "relative" }}>
         {/* Confetti */}
-        {pass && (
+        {pass && !isPractice && (
           <div style={{ position: "absolute", inset: "0 0 auto 0", height: 1, pointerEvents: "none" }}>
             {confetti.map((c, n) => (
               <span
@@ -130,7 +132,7 @@ export function TestResult({
               }}
             />
             {/* [T32] Chegara belgilari: o'tish va sertifikat (server qiymatlari) */}
-            {[result.passThreshold, result.certThreshold]
+            {(isPractice ? [] : [result.passThreshold, result.certThreshold])
               .filter((v, ix, arr) => v > 0 && v < 100 && arr.indexOf(v) === ix)
               .map((thr) => (
                 <line
@@ -166,8 +168,8 @@ export function TestResult({
             marginTop: 14,
           }}
         >
-          <Icon name={pass ? "award" : "target"} color={color} size={26} />
-          {pass ? t(lang, "passed_word") : t(lang, "failed_word")}
+          <Icon name={isPractice ? "tests" : pass ? "award" : "target"} color={color} size={26} />
+          {isPractice ? t(lang, "prac_done_title") : pass ? t(lang, "passed_word") : t(lang, "failed_word")}
         </div>
 
         {/* Ball line */}
@@ -236,7 +238,7 @@ export function TestResult({
         )}
 
         {/* [T32] Sertifikat near-miss — 60–79% oralig'ida haqiqiy imkoniyatni ko'rsatamiz */}
-        {pass && !canCert && result.certThreshold > pct && (
+        {!isPractice && pass && !canCert && result.certThreshold > pct && (
           <div
             style={{
               marginTop: 14,

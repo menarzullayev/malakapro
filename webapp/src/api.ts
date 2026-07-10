@@ -52,6 +52,7 @@ import type {
   PaymentRequestCreated,
   PaymentRequestItem,
   ProfileStats,
+  PracticeSummary,
   ReferralInfo,
   SimulatorChoiceResult,
   SimulatorFinishResult,
@@ -172,15 +173,25 @@ export function getTestCollections(lang: string): Promise<TestCollectionListItem
 export function getTestCollection(id: string, lang: string): Promise<TestCollectionDetail> {
   return req<TestCollectionDetail>(`/test-collections/${id}?lang=${lang}`);
 }
-export function startAttempt(testId: string, lang: string): Promise<AttemptStart> {
-  return req<AttemptStart>("/attempts/start", jsonPost({ testId, lang }));
+export function startAttempt(testId: string, lang: string, mode?: "practice"): Promise<AttemptStart> {
+  return req<AttemptStart>("/attempts/start", jsonPost({ testId, lang, ...(mode ? { mode } : {}) }));
 }
 /** [T2] Yakunlanmagan urinish (resume) — yo'q bo'lsa null */
 export function getActiveAttempt(lang: string): Promise<AttemptStart | null> {
   return req<AttemptStart | null>(`/attempts/active?lang=${lang}`);
 }
-export function submitAnswer(attemptId: string, questionId: string, optionId: string): Promise<AnswerResult> {
-  return req<AnswerResult>(`/attempts/${attemptId}/answer`, jsonPost({ questionId, optionId }));
+// [TF-4] Mashq markazi
+export function getPracticeSummary(): Promise<PracticeSummary> {
+  return req<PracticeSummary>("/practice/summary");
+}
+export function startMistakesPractice(lang: string): Promise<AttemptStart> {
+  return req<AttemptStart>(`/practice/mistakes/start?lang=${lang}`, { method: "POST" });
+}
+export function startReviewSession(lang: string): Promise<AttemptStart> {
+  return req<AttemptStart>(`/practice/review/start?lang=${lang}`, { method: "POST" });
+}
+export function submitAnswer(attemptId: string, questionId: string, optionId: string, lang = "uz"): Promise<AnswerResult> {
+  return req<AnswerResult>(`/attempts/${attemptId}/answer`, jsonPost({ questionId, optionId, lang }));
 }
 export function finishAttempt(attemptId: string): Promise<FinishResult> {
   return req<FinishResult>(`/attempts/${attemptId}/finish`, { method: "POST" });

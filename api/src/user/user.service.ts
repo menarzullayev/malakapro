@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { PRACTICE_KINDS } from "../common/kinds";
 import { RedisService } from "../redis/redis.service";
 import { extendByDays } from "../payment/subscription";
 import { profileStats, rankUsers, referralReward } from "./ranking";
@@ -199,6 +200,7 @@ export class UserService {
     const attempts = await this.prisma.attempt.findMany({
       where: {
         status: "completed",
+        kind: { notIn: [...PRACTICE_KINDS] }, // [TF-4] mashq reytingga kirmaydi
         ...(since ? { finishedAt: { gte: since } } : {}),
       },
       select: { userId: true, score: true },
@@ -233,6 +235,7 @@ export class UserService {
     const attempts = await this.prisma.attempt.findMany({
       where: {
         status: "completed",
+        kind: { notIn: [...PRACTICE_KINDS] }, // [TF-4] mashq reytingga kirmaydi
         ...(since ? { finishedAt: { gte: since } } : {}),
       },
       select: { userId: true, score: true },
@@ -300,7 +303,12 @@ export class UserService {
     const startOfDay = new Date();
     startOfDay.setUTCHours(0, 0, 0, 0);
     const completedToday = await this.prisma.attempt.count({
-      where: { userId, status: "completed", finishedAt: { gte: startOfDay } },
+      where: {
+        userId,
+        status: "completed",
+        kind: { notIn: [...PRACTICE_KINDS] }, // [TF-4] mashq kunlik vazifani yopmaydi
+        finishedAt: { gte: startOfDay },
+      },
     });
     return { completedToday, target, done: completedToday >= target };
   }
@@ -318,7 +326,7 @@ export class UserService {
    */
   async weakTopics(userId: string, lang: string) {
     const logs = await this.prisma.answerLog.findMany({
-      where: { attempt: { userId } },
+      where: { attempt: { userId, kind: { notIn: [...PRACTICE_KINDS] } } }, // [TF-4] readiness — imtihon signali
       select: {
         isCorrect: true,
         attempt: { select: { test: { select: { moduleId: true } } } },
@@ -370,13 +378,13 @@ export class UserService {
   async readiness(userId: string) {
     const MIN_TESTS = 3;
     const testsCompleted = await this.prisma.attempt.count({
-      where: { userId, status: "completed" },
+      where: { userId, status: "completed", kind: { notIn: [...PRACTICE_KINDS] } }, // [TF-4]
     });
     if (testsCompleted < MIN_TESTS) {
       return { ready: false, minTests: MIN_TESTS, testsCompleted };
     }
     const logs = await this.prisma.answerLog.findMany({
-      where: { attempt: { userId } },
+      where: { attempt: { userId, kind: { notIn: [...PRACTICE_KINDS] } } }, // [TF-4] readiness — imtihon signali
       select: {
         isCorrect: true,
         attempt: { select: { test: { select: { moduleId: true } } } },
@@ -421,7 +429,7 @@ export class UserService {
   /** Profil statistikasi — yakunlangan test soni, o'rtacha, eng yaxshi foiz + real streak. */
   async stats(userId: string) {
     const attempts = await this.prisma.attempt.findMany({
-      where: { userId },
+      where: { userId, kind: { notIn: [...PRACTICE_KINDS] } }, // [TF-4] mashq statistikani shishirmaydi
       select: { percentage: true, status: true },
     });
     const s = profileStats(attempts);

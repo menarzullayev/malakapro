@@ -32,8 +32,11 @@ export class TestsController {
   }
 
   @Post("attempts/start")
-  start(@Req() req: { user: { sub: string } }, @Body() b: { testId: string; lang?: string }) {
-    return this.tests.startAttempt(req.user.sub, b.testId, b.lang ?? "uz");
+  start(
+    @Req() req: { user: { sub: string } },
+    @Body() b: { testId: string; lang?: string; mode?: string },
+  ) {
+    return this.tests.startAttempt(req.user.sub, b.testId, b.lang ?? "uz", b.mode);
   }
 
   @Get("attempts/active")
@@ -45,9 +48,9 @@ export class TestsController {
   answer(
     @Req() req: { user: { sub: string } },
     @Param("id") id: string,
-    @Body() b: { questionId: string; optionId: string },
+    @Body() b: { questionId: string; optionId: string; lang?: string },
   ) {
-    return this.tests.answer(req.user.sub, id, b.questionId, b.optionId);
+    return this.tests.answer(req.user.sub, id, b.questionId, b.optionId, b.lang ?? "uz");
   }
 
   @Post("attempts/:id/finish")

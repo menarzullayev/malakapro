@@ -5,6 +5,8 @@ export interface TestListItem {
   tier: string;
   isDemo: boolean;
   kind: string;
+  /** [T30] zaif-mavzu → modul filtri */
+  moduleId: string | null;
   questionCount: number;
 }
 
@@ -60,6 +62,8 @@ export interface AttemptStart {
   deadlineAt: string | null;
   /** [T3] client soat-skew korreksiyasi uchun server vaqti */
   serverNow: string;
+  /** [T12] mashq sessiyalari uchun */
+  kind?: string;
   /** [T2] resume: oldin berilgan javoblar (submit paytida oshkor bo'lgan isCorrect bilan) */
   resumed?: boolean;
   answers?: { questionId: string; optionId: string; isCorrect: boolean }[];
@@ -71,6 +75,8 @@ export interface AttemptStart {
 
 export interface AnswerResult {
   isCorrect: boolean;
+  /** [T10] mashq rejimlarida javob izohi (bo'lsa) */
+  explanation?: string | null;
   /** [T1] deadline o'tgan — javob qabul qilinmadi, urinish serverda yakunlangan */
   expired?: boolean;
 }
@@ -79,6 +85,8 @@ export interface FinishResult {
   attemptId: string;
   /** [T29] qayta urinish CTA uchun */
   testId: string | null;
+  /** [T12] mashq natijasi verdiktsiz ko'rsatiladi */
+  kind: string;
   score: number;
   total: number;
   percentage: number;
@@ -586,6 +594,8 @@ export interface AdminPaymentRequest {
 // GET /attempts (backend: TestsService.myAttempts)
 export interface AttemptHistoryItem {
   attemptId: string;
+  /** [T12] mashq qatorlarini belgilash uchun */
+  kind: string;
   testTitle: string;
   score: number;
   total: number;
@@ -628,7 +638,7 @@ export interface AdminCreateTestDto {
     type?: string;
     points?: number;
     order?: number;
-    translations: { lang: string; content: string }[];
+    translations: { lang: string; content: string; explanation?: string | null }[];
     options: { order?: number; isCorrect: boolean; translations: { lang: string; text: string }[] }[];
   }[];
 }
@@ -722,6 +732,8 @@ export interface AdminTestDetailOption {
 export interface AdminTestDetailQuestion {
   id: string;
   content: string;
+  /** [T10] javob izohi */
+  explanation: string | null;
   points: number;
   order: number;
   options: AdminTestDetailOption[];
@@ -741,13 +753,13 @@ export interface AdminAddQuestionDto {
   type?: string;
   points?: number;
   order?: number;
-  translations: { lang: string; content: string }[];
+  translations: { lang: string; content: string; explanation?: string | null }[];
   options: { order?: number; isCorrect: boolean; translations: { lang: string; text: string }[] }[];
 }
 export interface AdminUpdateQuestionDto {
   points?: number;
   order?: number;
-  translations?: { lang: string; content: string }[];
+  translations?: { lang: string; content: string; explanation?: string | null }[];
 }
 export interface AdminAddOptionDto {
   order?: number;
@@ -787,6 +799,11 @@ export interface AdminUpdateUserDto {
 export interface AttemptReviewQuestion {
   questionId: string;
   content: string;
+  /** [T10] javob izohi (bo'lsa) */
+  explanation: string | null;
+  /** [T17] mavzu */
+  topicId: string | null;
+  topicName: string | null;
   order: number;
   points: number;
   skipped: boolean;
@@ -796,8 +813,18 @@ export interface AttemptReviewQuestion {
   correctOptionId: string | null;
   correctText: string | null;
 }
+export interface ReviewTopicAgg {
+  topicId: string;
+  name: string;
+  total: number;
+  correct: number;
+  accuracy: number;
+}
 export interface AttemptReviewResult {
   attemptId: string;
+  kind: string;
+  /** [T17] mavzu kesimida natija (faqat real topic biriktirilganlar) */
+  byTopic: ReviewTopicAgg[];
   /** [T29] review'dan qayta urinish uchun */
   testId: string | null;
   testTitle: string;
@@ -811,4 +838,11 @@ export interface AttemptReviewResult {
     passThreshold: number;
   };
   questions: AttemptReviewQuestion[];
+}
+
+// [TF-4] Mashq markazi — GET /practice/summary
+export interface PracticeSummary {
+  mistakes: number;
+  due: number;
+  leeches: number;
 }

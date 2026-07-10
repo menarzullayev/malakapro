@@ -150,6 +150,45 @@ export function AttemptReview({
         </div>
         )}
 
+        {/* [T17] Mavzular kesimida — faqat real topic biriktirilgan savollar */}
+        {review && review.byTopic.length >= 2 && (
+          <div
+            style={{
+              background: "var(--surface)",
+              border: "1px solid var(--border)",
+              borderRadius: 18,
+              padding: 16,
+              boxShadow: "var(--shadow)",
+              marginTop: 14,
+            }}
+          >
+            <div style={{ fontSize: 11, fontWeight: 800, color: "var(--muted)", textTransform: "uppercase", letterSpacing: ".04em" }}>
+              {t(lang, "topic_hdr")}
+            </div>
+            {review.byTopic.map((tp) => (
+              <div key={tp.topicId} style={{ marginTop: 11 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, fontWeight: 700 }}>
+                  <span style={{ color: "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", marginRight: 8 }}>{tp.name}</span>
+                  <span style={{ color: tp.accuracy >= 60 ? "#16a34a" : "#ef4444", flex: "none" }}>
+                    {tp.correct}/{tp.total} · {tp.accuracy}%
+                  </span>
+                </div>
+                <div style={{ height: 6, borderRadius: 999, background: "var(--surface-2)", overflow: "hidden", marginTop: 5 }}>
+                  <div
+                    style={{
+                      height: "100%",
+                      width: `${tp.accuracy}%`,
+                      borderRadius: 999,
+                      background: tp.accuracy >= 60 ? "#22c55e" : "#ef4444",
+                      opacity: 0.85,
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
         {/* Tahlil sarlavhasi */}
         <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "22px 2px 12px" }}>
           <span style={{ fontSize: 18, fontWeight: 800 }}>{t(lang, "analysis_hdr")}</span>
@@ -208,6 +247,22 @@ export function AttemptReview({
                           {t(lang, "correct")}: {q.correctText}
                         </div>
                       )}
+                    </div>
+                  )}
+                  {/* [T10] Izoh — bo'lsa, yakunlangan tahlilda har doim */}
+                  {q.explanation && (
+                    <div
+                      style={{
+                        marginTop: 9,
+                        padding: "10px 12px",
+                        borderRadius: 11,
+                        background: "var(--surface-2)",
+                        fontSize: 12,
+                        color: "var(--text)",
+                        lineHeight: 1.55,
+                      }}
+                    >
+                      💡 {q.explanation}
                     </div>
                   )}
                 </div>

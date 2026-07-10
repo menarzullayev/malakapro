@@ -39,6 +39,9 @@ export function Tests({
   onStart,
   onOpenCollection,
   onGoPremium,
+  onPractice,
+  moduleFilter,
+  onClearFilter,
 }: {
   lang: Lang;
   user: UserDto | null;
@@ -47,6 +50,11 @@ export function Tests({
   onOpenCollection: (id: string) => void;
   /** [T31] locked premium karta → paywall (403 kutmasdan) */
   onGoPremium: () => void;
+  /** [T10] mashq rejimida boshlash (izohlar bilan, statistikasiz) */
+  onPractice: (id: string) => void;
+  /** [T30] zaif modul bo'yicha filtr */
+  moduleFilter?: { id: string; name: string } | null;
+  onClearFilter?: () => void;
 }) {
   const hasPremium = isAdmin(user) || user?.isPremium === true;
 
@@ -88,7 +96,9 @@ export function Tests({
   }, [kinds, lang]);
 
   const [cat, setCat] = useState("all");
-  const filtered = cat === "all" ? tests : tests.filter((t2) => t2.kind === cat);
+  // [T30] Avval modul filtri, keyin kategoriya
+  const scoped = moduleFilter ? tests.filter((t2) => t2.moduleId === moduleFilter.id) : tests;
+  const filtered = cat === "all" ? scoped : scoped.filter((t2) => t2.kind === cat);
 
   return (
     <div style={{ maxWidth: 640, margin: "0 auto", padding: "4px 16px 24px" }}>
@@ -124,6 +134,35 @@ export function Tests({
             ))}
           </div>
         </>
+      )}
+
+      {/* [T30] Faol modul filtri */}
+      {moduleFilter && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 9,
+            background: "color-mix(in srgb, var(--brand) 10%, transparent)",
+            border: "1px solid color-mix(in srgb, var(--brand) 30%, transparent)",
+            borderRadius: 13,
+            padding: "10px 13px",
+            marginBottom: 12,
+          }}
+        >
+          <Icon name="target" color="var(--brand)" size={16} />
+          <span style={{ flex: 1, fontSize: 12.5, fontWeight: 750, color: "var(--text)" }}>
+            {t(lang, "mod_filter")}: {moduleFilter.name}
+          </span>
+          {onClearFilter && (
+            <button
+              onClick={onClearFilter}
+              style={{ border: "none", borderRadius: 9, background: "var(--surface)", color: "var(--muted)", fontWeight: 700, fontSize: 11.5, padding: "6px 10px", cursor: "pointer" }}
+            >
+              ✕ {t(lang, "filter_clear")}
+            </button>
+          )}
+        </div>
       )}
 
       {/* [T9] To'plamlar yuklanmadi — halol xato + retry */}
@@ -281,6 +320,29 @@ export function Tests({
                 {t2.timeLimit ? ` · ${t2.timeLimit} ${t(lang, "minutes_short")}` : ""}
               </span>
             </div>
+            {/* [T10] Mashq rejimi (izohlar bilan, reytingsiz) */}
+            {!locked && (
+              <span
+                role="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onPractice(t2.id);
+                }}
+                style={{
+                  flex: "none",
+                  fontSize: 10,
+                  fontWeight: 800,
+                  padding: "3px 9px",
+                  borderRadius: 999,
+                  border: "1px solid var(--border)",
+                  background: "var(--surface-2)",
+                  color: "var(--muted)",
+                  cursor: "pointer",
+                }}
+              >
+                {t(lang, "prac_mode")}
+              </span>
+            )}
             {/* Tier / lock badge */}
             <span
               style={{

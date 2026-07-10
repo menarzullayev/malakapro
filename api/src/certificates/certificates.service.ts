@@ -9,6 +9,7 @@ import { join } from "path";
 import PDFDocument from "pdfkit";
 import { toBuffer as qrToBuffer, toDataURL as qrToDataURL } from "qrcode";
 import { PrismaService } from "../prisma/prisma.service";
+import { isPracticeKind } from "../common/kinds";
 import { STORAGE_PROVIDER, StorageProvider } from "../storage/storage.provider";
 import { generateCode, isValidCodeFormat, verifyUrl } from "./code";
 
@@ -57,6 +58,10 @@ export class CertificatesService {
       if (!attempt || attempt.userId !== userId) throw new ForbiddenException();
       if (attempt.status !== "completed") {
         throw new BadRequestException("Urinish yakunlanmagan");
+      }
+      // [TF-4] Mashq (practice/mistakes/review) urinishi sertifikatga asos bo'lolmaydi
+      if (isPracticeKind(attempt.kind)) {
+        throw new BadRequestException("Sertifikat faqat haqiqiy test urinishi uchun beriladi");
       }
       if (attempt.percentage < PASS_PERCENT) {
         throw new BadRequestException(

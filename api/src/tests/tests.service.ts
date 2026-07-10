@@ -7,6 +7,25 @@ import {
 import { PrismaService } from "../prisma/prisma.service";
 import { RedisService } from "../redis/redis.service";
 import { computeScore } from "./scoring";
+import { isPracticeKind } from "../common/kinds";
+
+/** [T11] Takrorlash zinapoyasi (kunlarda): stage → keyingi muddat. */
+const REVIEW_LADDER_DAYS = [1, 3, 7, 16];
+/** [T11] Chiqish mezoni: TURLI kunlarda shuncha marta to'g'ri. */
+const REVIEW_GRADUATE_DAYS = 2;
+/** [T14] Shuncha lapse'dan keyin savol leech — mexanik takror to'xtatiladi. */
+const LEECH_LAPSES = 3;
+
+/** [T12] testId=null urinishlarda savol to'plami meta JSON'da saqlanadi. */
+function metaQuestionIds(meta: string | null): string[] {
+  if (!meta) return [];
+  try {
+    const parsed = JSON.parse(meta) as { questionIds?: unknown };
+    return Array.isArray(parsed.questionIds) ? parsed.questionIds.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
 
 function tr<T extends { lang: string }>(arr: T[], lang: string): T | undefined {
   return arr.find((x) => x.lang === lang) ?? arr.find((x) => x.lang === "uz") ?? arr[0];
@@ -90,6 +109,7 @@ export class TestsService {
         tier: t.tier,
         isDemo: t.isDemo,
         kind: t.kind,
+        moduleId: t.moduleId, // [T30] zaif-mavzu → modul bo'yicha filtr
         questionCount: t._count.questions,
       }));
     });
@@ -161,24 +181,27 @@ export class TestsService {
     };
   }
 
-  async startAttempt(userId: string, testId: string, lang: string) {
+  async startAttempt(userId: string, testId: string, lang: string, mode?: string) {
     // [T7] isActive ham shart — o'chirib qo'yilgan test ID orqali boshlanmasin
     const test = await this.prisma.test.findFirst({
       where: { id: testId, isDeleted: false, isActive: true },
     });
     if (!test) throw new NotFoundException("Test topilmadi");
+    // [T10] Mashq rejimi — statistikaga kirmaydi, izohlar darhol ochiladi
+    const kind = mode === "practice" ? "practice" : test.kind;
     // [T2] Mavjud in_progress urinish bo'lsa — yangisini ochmaymiz, O'SHANI qaytaramiz
     // (TMA swipe-down'da mehnat yo'qolmasin); muddati o'tgan bo'lsa avval yakunlaymiz.
     const existing = await this.prisma.attempt.findFirst({
-      where: { userId, testId, status: "in_progress" },
+      where: { userId, testId, status: "in_progress", kind },
       orderBy: { startedAt: "desc" },
     });
     if (existing) {
-      const dl = this.deadlineOf(existing.startedAt, test.timeLimit);
+      const limit = kind === "practice" ? 0 : test.timeLimit; // [T10] mashqda deadline yo'q
+      const dl = this.deadlineOf(existing.startedAt, limit);
       if (dl && Date.now() > dl.getTime() + DEADLINE_GRACE_MS) {
         await this.finalizeAttempt(existing.id);
       } else {
-        return this.attemptPayload(existing, test.timeLimit, lang, true);
+        return this.attemptPayload(existing, limit, lang, true);
       }
     }
     // [FIX-1] Paywall — server fail-closed: pullik (demo bo'lmagan) testga faqat premium/admin
@@ -191,9 +214,10 @@ export class TestsService {
       if (!allowed) throw new ForbiddenException("Bu test premium — tarifni yangilang");
     }
     const attempt = await this.prisma.attempt.create({
-      data: { userId, testId, kind: test.kind, status: "in_progress" },
+      data: { userId, testId, kind, status: "in_progress" },
     });
-    return this.attemptPayload(attempt, test.timeLimit, lang, false);
+    // [T10] Mashqda taymer bosimi yo'q
+    return this.attemptPayload(attempt, kind === "practice" ? 0 : test.timeLimit, lang, false);
   }
 
   /**
@@ -244,12 +268,13 @@ export class TestsService {
     });
     for (const a of open) {
       if (!a.test || a.test.isDeleted) continue;
-      const dl = this.deadlineOf(a.startedAt, a.test.timeLimit);
+      const limit = isPracticeKind(a.kind) ? 0 : a.test.timeLimit; // [T10]
+      const dl = this.deadlineOf(a.startedAt, limit);
       if (dl && Date.now() > dl.getTime() + DEADLINE_GRACE_MS) {
         await this.finalizeAttempt(a.id);
         continue;
       }
-      return this.attemptPayload(a, a.test.timeLimit, lang, true);
+      return this.attemptPayload(a, limit, lang, true);
     }
     return null;
   }
@@ -279,7 +304,10 @@ export class TestsService {
       },
     });
     if (!attempt) throw new NotFoundException("Urinish topilmadi");
-    const validIds = new Set((attempt.test?.questions ?? []).map((q) => q.id));
+    // [T12] testId=null (mistakes/review) — savol to'plami meta'dan
+    const validIds = attempt.testId
+      ? new Set((attempt.test?.questions ?? []).map((q) => q.id))
+      : new Set(metaQuestionIds(attempt.meta));
     const lastByQuestion = new Map<string, (typeof attempt.answers)[number]>();
     for (const a of attempt.answers) {
       if (validIds.size > 0 && !validIds.has(a.questionId)) continue;
@@ -296,13 +324,14 @@ export class TestsService {
       result: {
         attemptId: attempt.id,
         testId: attempt.testId, // [T29] qayta urinish CTA uchun
+        kind: attempt.kind, // [T12] client mashq natijasini verdiktsiz ko'rsatadi
         score: correct,
         total,
         percentage,
         skipped: Math.max(0, total - answered),
         passed: percentage >= passThreshold,
         passThreshold,
-        certEligible: percentage >= CERT_PASS_PERCENT,
+        certEligible: !isPracticeKind(attempt.kind) && percentage >= CERT_PASS_PERCENT, // mashqdan sertifikat yo'q
         certThreshold: CERT_PASS_PERCENT, // [T32] near-miss undovi uchun
         status: "completed" as const,
       },
@@ -327,7 +356,7 @@ export class TestsService {
   }
 
   /** Javob — server to'g'ri/xatoni HISOBLAYDI (client is_correct yubormaydi) */
-  async answer(userId: string, attemptId: string, questionId: string, optionId: string) {
+  async answer(userId: string, attemptId: string, questionId: string, optionId: string, lang = "uz") {
     const attempt = await this.prisma.attempt.findUnique({
       where: { id: attemptId },
       include: { test: { select: { timeLimit: true } } },
@@ -336,10 +365,17 @@ export class TestsService {
     if (attempt.status !== "in_progress") throw new BadRequestException("Urinish tugagan");
     // [T1] Deadline serverda: muddat (+grace) o'tgan bo'lsa javob QABUL QILINMAYDI,
     // urinish lazy yakunlanadi — client {expired} bilan natijaga o'tadi.
-    const deadline = this.deadlineOf(attempt.startedAt, attempt.test?.timeLimit);
+    // [T10] Mashq rejimlarida deadline yo'q.
+    const deadline = isPracticeKind(attempt.kind)
+      ? null
+      : this.deadlineOf(attempt.startedAt, attempt.test?.timeLimit);
     if (deadline && Date.now() > deadline.getTime() + DEADLINE_GRACE_MS) {
       await this.finalizeAttempt(attemptId);
       return { isCorrect: false, expired: true };
+    }
+    // [T12] testId=null (mistakes/review) — savol sessiya to'plamiga kirishi shart
+    if (!attempt.testId && !metaQuestionIds(attempt.meta).includes(questionId)) {
+      throw new BadRequestException("Savol bu mashq sessiyasiga tegishli emas");
     }
     // [T6] Variant o'sha savolga, savol esa o'sha testga tegishli bo'lishi shart
     const option = await this.prisma.option.findFirst({
@@ -357,7 +393,71 @@ export class TestsService {
     await this.prisma.answerLog.create({
       data: { attemptId, questionId, optionId, isCorrect: option.isCorrect },
     });
-    return { isCorrect: option.isCorrect }; // submit'DAN KEYIN oshkor — adolatli
+    // [T11] Takrorlash navbati: imtihon/mashqdagi xato → navbatga; review'da → zinapoya
+    if (attempt.kind === "review") {
+      await this.updateReviewItem(userId, questionId, option.isCorrect);
+    } else if (!option.isCorrect) {
+      await this.enqueueReviewItem(userId, questionId);
+    }
+    // [T10] Mashq rejimlarida izoh DARHOL (imtihonda faqat review'da — adolat saqlanadi)
+    let explanation: string | null = null;
+    if (isPracticeKind(attempt.kind)) {
+      const qt = await this.prisma.questionTranslation.findMany({ where: { questionId } });
+      explanation = tr(qt, lang)?.explanation ?? null;
+    }
+    return { isCorrect: option.isCorrect, explanation }; // submit'DAN KEYIN oshkor — adolatli
+  }
+
+  /** [T11] Xato javob berilgan savolni takrorlash navbatiga qo'shish (bor bo'lsa — jonlantirish). */
+  private async enqueueReviewItem(userId: string, questionId: string) {
+    await this.prisma.reviewItem.upsert({
+      where: { userId_questionId: { userId, questionId } },
+      create: { userId, questionId },
+      // Qayta xato: zinapoya boshiga, darhol takrorlanadi; suspended saqlanadi (leech ongli holat)
+      update: { stage: 0, dueAt: new Date() },
+    });
+  }
+
+  /**
+   * [T11] Review sessiyasidagi javob: to'g'ri → stage+1 va keyingi muddat (1/3/7/16 kun),
+   * TURLI kunlarda REVIEW_GRADUATE_DAYS marta to'g'ri bo'lsa — navbatdan chiqadi.
+   * Xato → stage=0, lapse+1; LEECH_LAPSES'ga yetsa suspended (leech, T14).
+   */
+  private async updateReviewItem(userId: string, questionId: string, isCorrect: boolean) {
+    const item = await this.prisma.reviewItem.findUnique({
+      where: { userId_questionId: { userId, questionId } },
+    });
+    if (!item) return;
+    if (isCorrect) {
+      const today = new Date().toISOString().slice(0, 10);
+      const lastDay = item.lastCorrectAt?.toISOString().slice(0, 10);
+      const correctDays = item.correctDays + (lastDay === today ? 0 : 1);
+      if (correctDays >= REVIEW_GRADUATE_DAYS) {
+        await this.prisma.reviewItem.delete({ where: { id: item.id } });
+        return;
+      }
+      const stage = Math.min(item.stage + 1, REVIEW_LADDER_DAYS.length - 1);
+      await this.prisma.reviewItem.update({
+        where: { id: item.id },
+        data: {
+          stage,
+          correctDays,
+          lastCorrectAt: new Date(),
+          dueAt: new Date(Date.now() + REVIEW_LADDER_DAYS[stage] * 24 * 3600_000),
+        },
+      });
+    } else {
+      const lapses = item.lapses + 1;
+      await this.prisma.reviewItem.update({
+        where: { id: item.id },
+        data: {
+          stage: 0,
+          lapses,
+          dueAt: new Date(Date.now() + 24 * 3600_000),
+          suspended: lapses >= LEECH_LAPSES, // [T14] leech — o'qishga yo'naltiriladi
+        },
+      });
+    }
   }
 
   async finish(userId: string, attemptId: string) {
@@ -388,6 +488,15 @@ export class TestsService {
    * (adolat: to'g'ri javob faqat tugagandan keyin oshkor — xuddi answer() kabi).
    */
   async reviewAttempt(userId: string, attemptId: string, lang: string) {
+    const questionInclude = {
+      translations: true,
+      topic: { include: { translations: true } }, // [T17] mavzu kesimi
+      options: {
+        where: { isDeleted: false },
+        orderBy: { order: "asc" as const },
+        include: { translations: true },
+      },
+    };
     const attempt = await this.prisma.attempt.findUnique({
       where: { id: attemptId },
       include: {
@@ -398,14 +507,7 @@ export class TestsService {
             questions: {
               where: { isDeleted: false },
               orderBy: { order: "asc" },
-              include: {
-                translations: true,
-                options: {
-                  where: { isDeleted: false },
-                  orderBy: { order: "asc" },
-                  include: { translations: true },
-                },
-              },
+              include: questionInclude,
             },
           },
         },
@@ -415,6 +517,20 @@ export class TestsService {
     if (attempt.status !== "completed") {
       throw new BadRequestException("Urinish hali yakunlanmagan");
     }
+    // [T12] testId=null (mistakes/review) — savollar meta to'plamidan yuklanadi
+    let questionEntities = attempt.test?.questions ?? [];
+    if (!attempt.testId) {
+      const ids = metaQuestionIds(attempt.meta);
+      questionEntities = ids.length
+        ? await this.prisma.question.findMany({
+            where: { id: { in: ids } },
+            include: questionInclude,
+          })
+        : [];
+      // meta tartibini saqlaymiz
+      const orderOf = new Map(ids.map((id, ix) => [id, ix]));
+      questionEntities.sort((a, b) => (orderOf.get(a.id) ?? 0) - (orderOf.get(b.id) ?? 0));
+    }
     // Har savol bo'yicha oxirgi javob (bir savolga bir necha marta javob berilishi
     // nazariy jihatdan mumkin — oxirgisi hisobga olinadi, xuddi finish() kabi).
     const lastByQuestion = new Map<string, (typeof attempt.answers)[number]>();
@@ -422,14 +538,20 @@ export class TestsService {
       const prev = lastByQuestion.get(a.questionId);
       if (!prev || a.answeredAt > prev.answeredAt) lastByQuestion.set(a.questionId, a);
     }
-    const questions = (attempt.test?.questions ?? []).map((q) => {
+    const questions = questionEntities.map((q, ix) => {
       const log = lastByQuestion.get(q.id);
       const yourOption = log?.optionId ? q.options.find((o) => o.id === log.optionId) : undefined;
       const correctOption = q.options.find((o) => o.isCorrect);
+      const qtr = tr(q.translations, lang);
       return {
         questionId: q.id,
-        content: tr(q.translations, lang)?.content ?? "",
-        order: q.order,
+        content: qtr?.content ?? "",
+        // [T10] izoh — yakunlangan urinish tahlilida har doim (bo'lsa)
+        explanation: qtr?.explanation ?? null,
+        // [T17] mavzu (bo'lsa)
+        topicId: q.topicId,
+        topicName: q.topic ? tr(q.topic.translations, lang)?.name ?? null : null,
+        order: attempt.testId ? q.order : ix + 1,
         points: q.points,
         skipped: !log,
         yourOptionId: log?.optionId ?? null,
@@ -439,6 +561,18 @@ export class TestsService {
         correctText: correctOption ? tr(correctOption.translations, lang)?.text ?? "" : null,
       };
     });
+    // [T17] Mavzu kesimida natija — faqat REAL topic biriktirilgan savollar (fabrikatsiya yo'q)
+    const topicAgg = new Map<string, { topicId: string; name: string; total: number; correct: number }>();
+    for (const q of questions) {
+      if (!q.topicId || !q.topicName) continue;
+      const agg = topicAgg.get(q.topicId) ?? { topicId: q.topicId, name: q.topicName, total: 0, correct: 0 };
+      agg.total += 1;
+      if (q.isCorrect) agg.correct += 1;
+      topicAgg.set(q.topicId, agg);
+    }
+    const byTopic = [...topicAgg.values()]
+      .map((a) => ({ ...a, accuracy: computeScore(a.correct, a.total) }))
+      .sort((a, b) => a.accuracy - b.accuracy);
     // [T16] Xulosa — computeFinish bilan BIR semantika (oxirgi javob, faqat test
     // savollari); TestResult va AttemptReview endi bitta raqamni ko'rsatadi.
     const totalQ = questions.length;
@@ -449,6 +583,7 @@ export class TestsService {
     return {
       attemptId: attempt.id,
       testId: attempt.testId, // [T29] review'dan qayta urinish uchun
+      kind: attempt.kind,
       testTitle: tr(attempt.test?.translations ?? [], lang)?.title ?? "",
       summary: {
         score: correct,
@@ -458,6 +593,7 @@ export class TestsService {
         passed: percentage >= passThreshold,
         passThreshold,
       },
+      byTopic, // [T17]
       questions,
     };
   }
@@ -471,6 +607,7 @@ export class TestsService {
     });
     return attempts.map((a) => ({
       attemptId: a.id,
+      kind: a.kind, // [T12] client mashq qatorlarini belgilashi uchun
       testTitle: tr(a.test?.translations ?? [], "uz")?.title ?? "Test",
       score: a.score,
       total: a.test?._count.questions ?? 0,
