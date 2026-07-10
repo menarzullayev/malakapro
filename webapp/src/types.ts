@@ -77,6 +77,8 @@ export interface AnswerResult {
 
 export interface FinishResult {
   attemptId: string;
+  /** [T29] qayta urinish CTA uchun */
+  testId: string | null;
   score: number;
   total: number;
   percentage: number;
@@ -87,6 +89,8 @@ export interface FinishResult {
   passThreshold: number;
   /** [T16] sertifikatga yaroqlilik (server bilan bir manba) */
   certEligible: boolean;
+  /** [T32] sertifikat chegarasi (%) — near-miss undovi uchun */
+  certThreshold: number;
   status: string;
 }
 
@@ -794,6 +798,8 @@ export interface AttemptReviewQuestion {
 }
 export interface AttemptReviewResult {
   attemptId: string;
+  /** [T29] review'dan qayta urinish uchun */
+  testId: string | null;
   testTitle: string;
   /** [T16] server-hisoblangan xulosa — TestResult bilan bir manba/semantika */
   summary: {

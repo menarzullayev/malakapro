@@ -98,7 +98,7 @@ type Screen =
   | { name: "collection-detail"; collectionId: string }
   | { name: "test"; attempt: AttemptStart }
   | { name: "result"; result: FinishResult }
-  | { name: "attempt"; attemptId: string; result?: FinishResult; from?: "home" }
+  | { name: "attempt"; attemptId: string; result?: FinishResult; from?: "home" | "natijalar" }
   | { name: "interaktiv" }
   | { name: "sim-list" }
   | { name: "sim-intro"; sim: SimulatorListItem }
@@ -443,6 +443,7 @@ function AppInner() {
         break;
       case "attempt":
         if (screen.result) setScreen({ name: "result", result: screen.result });
+        else if (screen.from === "natijalar") setScreen({ name: "natijalar" });
         else setScreen({ name: "list" });
         break;
       case "test":
@@ -646,6 +647,7 @@ function AppInner() {
           setScreen({ name: "test", attempt: a });
         }}
         onOpenCollection={(collectionId) => setScreen({ name: "collection-detail", collectionId })}
+        onGoPremium={() => setScreen({ name: "premium" })}
       />
     );
   }
@@ -660,6 +662,7 @@ function AppInner() {
           const a = await startAttempt(id, lang);
           setScreen({ name: "test", attempt: a });
         }}
+        onGoPremium={() => setScreen({ name: "premium" })}
       />
     );
   }
@@ -667,6 +670,12 @@ function AppInner() {
     return <TestRun lang={lang} attempt={screen.attempt} onDone={(r) => setScreen({ name: "result", result: r })} />;
   }
   if (screen.name === "result") {
+    // [T29] Keyingi mavjud (kirish huquqi bor) test — davomlovchi CTA uchun
+    const hasPrem = user?.role === "admin" || user?.role === "superadmin" || user?.isPremium === true;
+    const curIdx = tests.findIndex((t2) => t2.id === screen.result.testId);
+    const nextTest = tests
+      .slice(curIdx >= 0 ? curIdx + 1 : 0)
+      .find((t2) => t2.tier === "free" || t2.isDemo || hasPrem);
     return (
       <TestResult
         lang={lang}
@@ -674,6 +683,22 @@ function AppInner() {
         onBack={() => setScreen({ name: "tests" })}
         onReview={() => setScreen({ name: "attempt", attemptId: screen.result.attemptId, result: screen.result })}
         onCert={() => setScreen({ name: "certificates" })}
+        onRetry={
+          screen.result.testId
+            ? async () => {
+                const a = await startAttempt(screen.result.testId as string, lang);
+                setScreen({ name: "test", attempt: a });
+              }
+            : undefined
+        }
+        onNext={
+          nextTest
+            ? async () => {
+                const a = await startAttempt(nextTest.id, lang);
+                setScreen({ name: "test", attempt: a });
+              }
+            : undefined
+        }
       />
     );
   }
@@ -684,7 +709,12 @@ function AppInner() {
         attemptId={screen.attemptId}
         onBack={() => {
           if (screen.result) setScreen({ name: "result", result: screen.result });
+          else if (screen.from === "natijalar") setScreen({ name: "natijalar" });
           else setScreen({ name: "list" });
+        }}
+        onRetry={async (testId) => {
+          const a = await startAttempt(testId, lang);
+          setScreen({ name: "test", attempt: a });
         }}
       />
     );
@@ -908,7 +938,13 @@ function AppInner() {
     return <Payment lang={lang} tier={screen.tier} />;
   }
   if (screen.name === "natijalar") {
-    return <Natijalar lang={lang} user={user} />;
+    return (
+      <Natijalar
+        lang={lang}
+        user={user}
+        onOpenReview={(attemptId) => setScreen({ name: "attempt", attemptId, from: "natijalar" })}
+      />
+    );
   }
   if (screen.name === "reyting") {
     return <Reyting lang={lang} user={user} />;

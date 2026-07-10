@@ -23,10 +23,13 @@ export function AttemptReview({
   lang,
   attemptId,
   onBack,
+  onRetry,
 }: {
   lang: Lang;
   attemptId: string;
   onBack: () => void;
+  /** [T29] qayta urinish — review testId'si bilan chaqiriladi */
+  onRetry?: (testId: string) => void;
 }) {
   const [review, setReview] = useState<AttemptReviewResult | null>(null);
   const [loading, setLoading] = useState(true);
@@ -230,6 +233,27 @@ export function AttemptReview({
             <Icon name="help" color="var(--brand)" size={22} />
             <div style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.55 }}>{t(lang, "review_unavailable")}</div>
           </div>
+        )}
+
+        {/* [T29] Qayta urinish — konstruktiv chiqish */}
+        {onRetry && review?.testId && (
+          <button
+            onClick={() => onRetry(review.testId as string)}
+            style={{
+              width: "100%",
+              marginTop: 18,
+              border: "1.5px solid var(--brand)",
+              borderRadius: 14,
+              background: "var(--surface)",
+              color: "var(--brand)",
+              fontWeight: 800,
+              fontSize: 14,
+              padding: 13,
+              cursor: "pointer",
+            }}
+          >
+            🔁 {t(lang, "res_retry")}
+          </button>
         )}
 
         {/* Ortga */}

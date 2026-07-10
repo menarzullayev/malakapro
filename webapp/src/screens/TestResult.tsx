@@ -26,12 +26,18 @@ export function TestResult({
   onBack,
   onReview,
   onCert,
+  onRetry,
+  onNext,
 }: {
   lang: Lang;
   result: FinishResult;
   onBack: () => void;
   onReview: () => void;
   onCert: () => void;
+  /** [T29] qayta urinish (testId bo'lganda) */
+  onRetry?: () => void;
+  /** [T29] keyingi mavjud test (topilganda) */
+  onNext?: () => void;
 }) {
   const pct = Math.max(0, Math.min(100, Math.round(result.percentage)));
   // [T16] O'tdi/o'tmadi va sertifikat — server-rasmiy (client regex/hardcode emas)
@@ -123,6 +129,22 @@ export function TestResult({
                 animation: "mpRing 1s ease .2s both",
               }}
             />
+            {/* [T32] Chegara belgilari: o'tish va sertifikat (server qiymatlari) */}
+            {[result.passThreshold, result.certThreshold]
+              .filter((v, ix, arr) => v > 0 && v < 100 && arr.indexOf(v) === ix)
+              .map((thr) => (
+                <line
+                  key={thr}
+                  x1="64"
+                  y1="4"
+                  x2="64"
+                  y2="15"
+                  stroke="var(--muted)"
+                  strokeWidth="2.5"
+                  opacity=".55"
+                  transform={`rotate(${(thr / 100) * 360 + 90} 64 64)`}
+                />
+              ))}
           </svg>
           <div style={{ position: "absolute", textAlign: "center" }}>
             <div style={{ fontSize: 40, fontWeight: 850, color, lineHeight: 1 }}>{pct}%</div>
@@ -211,6 +233,68 @@ export function TestResult({
           >
             🎓 {t(lang, "get_cert")}
           </button>
+        )}
+
+        {/* [T32] Sertifikat near-miss — 60–79% oralig'ida haqiqiy imkoniyatni ko'rsatamiz */}
+        {pass && !canCert && result.certThreshold > pct && (
+          <div
+            style={{
+              marginTop: 14,
+              padding: "12px 14px",
+              borderRadius: 14,
+              background: "linear-gradient(120deg,rgba(245,158,11,.12),rgba(245,158,11,.05))",
+              border: "1px solid rgba(245,158,11,.35)",
+              color: "var(--text)",
+              fontSize: 13,
+              fontWeight: 700,
+              lineHeight: 1.45,
+              textAlign: "center",
+            }}
+          >
+            🎓 {t(lang, "res_cert_near", { n: String(result.certThreshold - pct) })}
+          </div>
+        )}
+
+        {/* [T29] Davomlovchi CTA'lar — boshi berk ekran emas */}
+        {(onRetry || onNext) && (
+          <div style={{ display: "flex", gap: 9, marginTop: 14 }}>
+            {onRetry && (
+              <button
+                onClick={onRetry}
+                style={{
+                  flex: 1,
+                  border: pass ? "1.5px solid var(--border)" : "none",
+                  borderRadius: 14,
+                  background: pass ? "var(--surface)" : "var(--brand)",
+                  color: pass ? "var(--text)" : "#fff",
+                  fontWeight: 800,
+                  fontSize: 14,
+                  padding: 13,
+                  cursor: "pointer",
+                }}
+              >
+                🔁 {t(lang, "res_retry")}
+              </button>
+            )}
+            {onNext && (
+              <button
+                onClick={onNext}
+                style={{
+                  flex: 1,
+                  border: pass ? "none" : "1.5px solid var(--border)",
+                  borderRadius: 14,
+                  background: pass ? "var(--brand)" : "var(--surface)",
+                  color: pass ? "#fff" : "var(--text)",
+                  fontWeight: 800,
+                  fontSize: 14,
+                  padding: 13,
+                  cursor: "pointer",
+                }}
+              >
+                {t(lang, "res_next")} →
+              </button>
+            )}
+          </div>
         )}
 
         {/* To'liq tahlil */}

@@ -591,5 +591,11 @@ export const messages: Translations = {
   resume_sub: "{answered}/{total} questions answered",
   resume_go: "Continue",
   resume_later: "Later",
+  // [TF-3] Flow connectivity
+  res_retry: "Try again",
+  res_next: "Next test",
+  res_cert_near: "Just {n}% short of a certificate — try again!",
+  fin_jump: "Go to unanswered question",
+  show_more: "Show more",
   tests_banner: "Test your knowledge and climb the ranking",
 };

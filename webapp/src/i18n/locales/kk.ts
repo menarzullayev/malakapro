@@ -595,5 +595,11 @@ export const messages: Translations = {
   resume_sub: "{answered}/{total} сұраққа жауап берілген",
   resume_go: "Жалғастыру",
   resume_later: "Кейінірек",
+  // [TF-3] Ағын байланысы
+  res_retry: "Қайта көру",
+  res_next: "Келесі тест",
+  res_cert_near: "Сертификатқа {n}% жетпеді — қайта көріңіз!",
+  fin_jump: "Жауапсыз сұраққа өту",
+  show_more: "Көбірек көрсету",
   tests_banner: "Білімді сынаңыз және рейтингте жоғары көтеріліңіз",
 };

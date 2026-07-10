@@ -27,6 +27,8 @@ interface AttemptRow {
   title: string;
   right: string;
   when: string;
+  /** [T28] faqat yakunlangan TEST urinishlari tahlilga ochiladi */
+  reviewable: boolean;
 }
 
 function fmtWhen(iso: string, lang: Lang): string {
@@ -40,7 +42,18 @@ function fmtWhen(iso: string, lang: Lang): string {
   }
 }
 
-function AttemptsCard({ lang, rows }: { readonly lang: Lang; readonly rows: AttemptRow[] }) {
+function AttemptsCard({
+  lang,
+  rows,
+  onOpenReview,
+}: {
+  readonly lang: Lang;
+  readonly rows: AttemptRow[];
+  readonly onOpenReview: (attemptId: string) => void;
+}) {
+  // [T28] Butun tarix + bosqichma-bosqich ko'rsatish (8 → +12)
+  const [visible, setVisible] = useState(8);
+  const shown = rows.slice(0, visible);
   return (
     <div style={{ marginTop: 12, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 16, padding: 15, boxShadow: "var(--shadow)" }}>
       <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: 0.6, color: "var(--muted)", marginBottom: 12 }}>
@@ -49,21 +62,59 @@ function AttemptsCard({ lang, rows }: { readonly lang: Lang; readonly rows: Atte
       {rows.length === 0 ? (
         <div style={{ textAlign: "center", padding: "18px 0", color: "var(--faint)", fontSize: 12.5 }}>{t(lang, "attempts_empty")}</div>
       ) : (
-        rows.map((r, i) => (
-          <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 0", borderBottom: i === rows.length - 1 ? "none" : "1px solid var(--border-2)" }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 13, fontWeight: 650, color: "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.title}</div>
-              <div style={{ fontSize: 10.5, color: "var(--faint)", marginTop: 1 }}>{r.when}</div>
+        shown.map((r, i) => {
+          const inner = (
+            <>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 13, fontWeight: 650, color: "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "left" }}>{r.title}</div>
+                <div style={{ fontSize: 10.5, color: "var(--faint)", marginTop: 1, textAlign: "left" }}>{r.when}</div>
+              </div>
+              <span style={{ flex: "none", fontSize: 13, fontWeight: 800, color: "var(--brand)" }}>{r.right}</span>
+              {r.reviewable && <span style={{ flex: "none", color: "var(--faint)", fontSize: 14 }}>›</span>}
+            </>
+          );
+          const rowStyle = {
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            padding: "9px 0",
+            width: "100%",
+            borderBottom: i === shown.length - 1 ? "none" : "1px solid var(--border-2)",
+          } as const;
+          // [T28] Yakunlangan test urinishi → to'liq tahlil
+          return r.reviewable ? (
+            <button key={r.id} onClick={() => onOpenReview(r.id)} style={{ ...rowStyle, border: "none", borderBottom: rowStyle.borderBottom, background: "transparent", cursor: "pointer" }}>
+              {inner}
+            </button>
+          ) : (
+            <div key={r.id} style={rowStyle}>
+              {inner}
             </div>
-            <span style={{ flex: "none", fontSize: 13, fontWeight: 800, color: "var(--brand)" }}>{r.right}</span>
-          </div>
-        ))
+          );
+        })
+      )}
+      {rows.length > visible && (
+        <button
+          onClick={() => setVisible((v) => v + 12)}
+          style={{ width: "100%", marginTop: 10, border: "1px solid var(--border)", borderRadius: 11, background: "var(--surface-2)", color: "var(--text)", fontWeight: 700, fontSize: 12.5, padding: 10, cursor: "pointer" }}
+        >
+          {t(lang, "show_more")} ({rows.length - visible})
+        </button>
       )}
     </div>
   );
 }
 
-export function Natijalar({ lang, user }: { readonly lang: Lang; readonly user: UserDto | null }) {
+export function Natijalar({
+  lang,
+  user,
+  onOpenReview,
+}: {
+  readonly lang: Lang;
+  readonly user: UserDto | null;
+  /** [T28] yakunlangan urinish → to'liq tahlil */
+  readonly onOpenReview: (attemptId: string) => void;
+}) {
   const [sub, setSub] = useState<"rank" | "stats">("rank");
   const [stats, setStats] = useState<ProfileStats | null>(null);
   const [attempts, setAttempts] = useState<AttemptRow[] | null>(null);
@@ -85,6 +136,7 @@ export function Natijalar({ lang, user }: { readonly lang: Lang; readonly user: 
               right: `${Math.round(a.percentage)}%`,
               when: fmtWhen(a.finishedAt || a.startedAt, lang),
               ts: new Date(a.finishedAt || a.startedAt).getTime() || 0,
+              reviewable: a.status === "completed", // [T28]
             })),
             ...sa.map((a) => ({
               id: a.attemptId,
@@ -92,10 +144,12 @@ export function Natijalar({ lang, user }: { readonly lang: Lang; readonly user: 
               right: `${a.score}`,
               when: fmtWhen(a.finishedAt || a.startedAt, lang),
               ts: new Date(a.finishedAt || a.startedAt).getTime() || 0,
+              reviewable: false,
             })),
           ];
           merged.sort((x, y) => y.ts - x.ts);
-          setAttempts(merged.slice(0, 8).map(({ ts: _ts, ...r }) => r));
+          // [T28] 8-limit YO'Q — to'liq tarix (ko'rsatish bosqichma-bosqich)
+          setAttempts(merged.map(({ ts: _ts, ...r }) => r));
         } catch {
           setAttempts([]);
         }
@@ -117,7 +171,7 @@ export function Natijalar({ lang, user }: { readonly lang: Lang; readonly user: 
           {stats ? (
             <>
               <StatsCard lang={lang} stats={stats} />
-              {attempts !== null && <AttemptsCard lang={lang} rows={attempts} />}
+              {attempts !== null && <AttemptsCard lang={lang} rows={attempts} onOpenReview={onOpenReview} />}
             </>
           ) : (
             <p style={{ opacity: 0.6, textAlign: "center", padding: "40px 0", color: "var(--muted)" }}>{t(lang, "loading")}</p>

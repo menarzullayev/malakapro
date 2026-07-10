@@ -38,12 +38,15 @@ export function Tests({
   tests,
   onStart,
   onOpenCollection,
+  onGoPremium,
 }: {
   lang: Lang;
   user: UserDto | null;
   tests: TestListItem[];
   onStart: (id: string) => void;
   onOpenCollection: (id: string) => void;
+  /** [T31] locked premium karta → paywall (403 kutmasdan) */
+  onGoPremium: () => void;
 }) {
   const hasPremium = isAdmin(user) || user?.isPremium === true;
 
@@ -229,7 +232,7 @@ export function Tests({
         return (
           <button
             key={t2.id}
-            onClick={() => onStart(t2.id)}
+            onClick={() => (locked ? onGoPremium() : onStart(t2.id))}
             style={{
               width: "100%",
               display: "flex",

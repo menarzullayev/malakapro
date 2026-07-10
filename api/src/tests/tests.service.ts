@@ -295,6 +295,7 @@ export class TestsService {
       attempt,
       result: {
         attemptId: attempt.id,
+        testId: attempt.testId, // [T29] qayta urinish CTA uchun
         score: correct,
         total,
         percentage,
@@ -302,6 +303,7 @@ export class TestsService {
         passed: percentage >= passThreshold,
         passThreshold,
         certEligible: percentage >= CERT_PASS_PERCENT,
+        certThreshold: CERT_PASS_PERCENT, // [T32] near-miss undovi uchun
         status: "completed" as const,
       },
     };
@@ -446,6 +448,7 @@ export class TestsService {
     const passThreshold = attempt.test?.passScore ?? 60;
     return {
       attemptId: attempt.id,
+      testId: attempt.testId, // [T29] review'dan qayta urinish uchun
       testTitle: tr(attempt.test?.translations ?? [], lang)?.title ?? "",
       summary: {
         score: correct,

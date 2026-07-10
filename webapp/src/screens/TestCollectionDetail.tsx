@@ -21,12 +21,15 @@ export function TestCollectionDetail({
   collectionId,
   onStart,
   onBack,
+  onGoPremium,
 }: {
   lang: Lang;
   user: UserDto | null;
   collectionId: string;
   onStart: (testId: string) => void;
   onBack: () => void;
+  /** [T31] locked premium karta → paywall */
+  onGoPremium: () => void;
 }) {
   const [detail, setDetail] = useState<TestCollectionDetailType | null>(null);
   const [loading, setLoading] = useState(true);
@@ -118,7 +121,7 @@ export function TestCollectionDetail({
                 return (
                   <button
                     key={tst.id}
-                    onClick={() => onStart(tst.id)}
+                    onClick={() => (locked ? onGoPremium() : onStart(tst.id))}
                     style={{
                       width: "100%",
                       display: "flex",

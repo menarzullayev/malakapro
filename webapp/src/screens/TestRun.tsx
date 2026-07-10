@@ -243,7 +243,8 @@ export function TestRun({
             <div
               style={{
                 height: "100%",
-                width: `${total > 0 ? Math.round(((i + 1) / total) * 100) : 0}%`,
+                // [T24] Progress = javob berilganlar (pozitsiya emas — 10-savolga sakrash "to'ldi" degani emas)
+                width: `${total > 0 ? Math.round((answeredCount / total) * 100) : 0}%`,
                 borderRadius: 999,
                 background: "linear-gradient(90deg,#2AABEE,#6366f1)",
                 transition: "width .3s ease",
@@ -541,6 +542,33 @@ export function TestRun({
                 <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4 }}>{t(lang, "fin_unanswered")}</div>
               </div>
             </div>
+            {/* [T22] Javobsiz savolga bir tap'da sakrash */}
+            {total - answeredCount > 0 && (
+              <button
+                onClick={() => {
+                  const idx = answers.findIndex((a) => a == null);
+                  if (idx >= 0) {
+                    setI(idx);
+                    setFinishModal(false);
+                    haptic("light");
+                  }
+                }}
+                style={{
+                  width: "100%",
+                  marginTop: 12,
+                  border: "1.5px dashed var(--border)",
+                  borderRadius: 12,
+                  background: "transparent",
+                  color: "var(--brand)",
+                  fontWeight: 800,
+                  fontSize: 13,
+                  padding: 11,
+                  cursor: "pointer",
+                }}
+              >
+                → {t(lang, "fin_jump")}
+              </button>
+            )}
             {netErr === "finish" && (
               <div style={{ marginTop: 12, fontSize: 12, fontWeight: 700, color: "var(--live)", textAlign: "center" }}>
                 {t(lang, "run_finish_err")}

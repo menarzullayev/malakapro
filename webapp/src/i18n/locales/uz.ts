@@ -615,5 +615,11 @@ export const messages = {
   resume_sub: "{answered}/{total} savolga javob berilgan",
   resume_go: "Davom ettirish",
   resume_later: "Keyinroq",
+  // [TF-3] Oqim ulanishi
+  res_retry: "Qayta urinish",
+  res_next: "Keyingi test",
+  res_cert_near: "Sertifikatgacha yana {n}% yetmadi — qayta urinib ko‘ring!",
+  fin_jump: "Javobsiz savolga o‘tish",
+  show_more: "Ko‘proq ko‘rsatish",
   tests_banner: "Bilimingizni sinang va reytingda yuqoriga chiqing",
 } as const satisfies Record<string, string>;
