@@ -64,6 +64,8 @@ export interface AttemptStart {
   serverNow: string;
   /** [T12] mashq sessiyalari uchun */
   kind?: string;
+  /** [T13] CBT (imtihon-sim): false — to'g'rilik yakungacha yashirin, javob o'zgartiriladi */
+  revealAnswers?: boolean;
   /** [T2] resume: oldin berilgan javoblar (submit paytida oshkor bo'lgan isCorrect bilan) */
   resumed?: boolean;
   answers?: { questionId: string; optionId: string; isCorrect: boolean }[];
@@ -74,7 +76,8 @@ export interface AttemptStart {
 }
 
 export interface AnswerResult {
-  isCorrect: boolean;
+  /** [T13] CBT rejimida null — to'g'rilik yakungacha oshkor qilinmaydi */
+  isCorrect: boolean | null;
   /** [T10] mashq rejimlarida javob izohi (bo'lsa) */
   explanation?: string | null;
   /** [T1] deadline o'tgan — javob qabul qilinmadi, urinish serverda yakunlangan */
@@ -99,6 +102,8 @@ export interface FinishResult {
   certEligible: boolean;
   /** [T32] sertifikat chegarasi (%) — near-miss undovi uchun */
   certThreshold: number;
+  /** [T19] oldingi haqiqiy urinish foizi (birinchi urinishda halol null) */
+  previousPercentage: number | null;
   status: string;
 }
 

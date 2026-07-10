@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Icon } from "../icons";
 import { t } from "../i18n";
 import type { Lang } from "../i18n";
@@ -40,6 +40,26 @@ export function TestResult({
   onNext?: () => void;
 }) {
   const pct = Math.max(0, Math.min(100, Math.round(result.percentage)));
+  // [T34] Bosqichli reveal: foiz count-up (~0.9s), verdikt kechikib chiqadi
+  const [shownPct, setShownPct] = useState(0);
+  const [verdictIn, setVerdictIn] = useState(false);
+  useEffect(() => {
+    let raf = 0;
+    const t0 = performance.now();
+    const DUR = 900;
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / DUR);
+      setShownPct(Math.round(pct * (1 - Math.pow(1 - k, 3)))); // ease-out
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    const vt = setTimeout(() => setVerdictIn(true), 750);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(vt);
+    };
+  }, [pct]);
+  const perfect = pct === 100;
   // [T12] Mashq (practice/mistakes/review) — verdiktsiz, bosimsiz natija
   const isPractice = ["practice", "mistakes", "review"].includes(result.kind);
   // [T16] O'tdi/o'tmadi va sertifikat — server-rasmiy (client regex/hardcode emas)
@@ -149,14 +169,14 @@ export function TestResult({
               ))}
           </svg>
           <div style={{ position: "absolute", textAlign: "center" }}>
-            <div style={{ fontSize: 40, fontWeight: 850, color, lineHeight: 1 }}>{pct}%</div>
+            <div style={{ fontSize: 40, fontWeight: 850, color, lineHeight: 1 }}>{shownPct}%</div>
             <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>
               {result.score} / {result.total} {t(lang, "correct_of")}
             </div>
           </div>
         </div>
 
-        {/* Verdict */}
+        {/* Verdict — [T34] kechikkan kirish */}
         <div
           style={{
             display: "flex",
@@ -166,10 +186,19 @@ export function TestResult({
             fontSize: 24,
             fontWeight: 800,
             marginTop: 14,
+            opacity: verdictIn ? 1 : 0,
+            transform: verdictIn ? "translateY(0)" : "translateY(6px)",
+            transition: "all .4s ease",
           }}
         >
           <Icon name={isPractice ? "tests" : pass ? "award" : "target"} color={color} size={26} />
-          {isPractice ? t(lang, "prac_done_title") : pass ? t(lang, "passed_word") : t(lang, "failed_word")}
+          {isPractice
+            ? t(lang, "prac_done_title")
+            : perfect
+              ? t(lang, "res_perfect")
+              : pass
+                ? t(lang, "passed_word")
+                : t(lang, "failed_word")}
         </div>
 
         {/* Ball line */}
@@ -187,6 +216,25 @@ export function TestResult({
             <Icon name="target" color="var(--muted)" size={15} /> {t(lang, "ball_word")}: {result.score} / {result.total}
           </span>
         </div>
+
+        {/* [T19] Oldingi urinish bilan trend — faqat haqiqiy oldingi urinish bo'lsa */}
+        {!isPractice && result.previousPercentage != null && (
+          <div
+            style={{
+              marginTop: 8,
+              fontSize: 12.5,
+              fontWeight: 800,
+              color:
+                pct > result.previousPercentage ? "#16a34a" : pct < result.previousPercentage ? "#ef4444" : "var(--muted)",
+            }}
+          >
+            {pct > result.previousPercentage
+              ? `↑ ${t(lang, "res_trend_up", { d: String(pct - result.previousPercentage) })}`
+              : pct < result.previousPercentage
+                ? `↓ ${t(lang, "res_trend_down", { d: String(result.previousPercentage - pct) })}`
+                : t(lang, "res_trend_same")}
+          </div>
+        )}
 
         {/* 4 stat plitka */}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 8, margin: "18px 0 2px" }}>

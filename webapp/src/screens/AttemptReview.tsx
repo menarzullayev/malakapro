@@ -33,6 +33,8 @@ export function AttemptReview({
 }) {
   const [review, setReview] = useState<AttemptReviewResult | null>(null);
   const [loading, setLoading] = useState(true);
+  // [T18] Tahlil filtri: hammasi / xatolar / tashlab ketilganlar
+  const [filter, setFilter] = useState<"all" | "wrong" | "skip">("all");
 
   useEffect(() => {
     let alive = true;
@@ -189,10 +191,40 @@ export function AttemptReview({
           </div>
         )}
 
-        {/* Tahlil sarlavhasi */}
+        {/* Tahlil sarlavhasi + [T18] filtr */}
         <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "22px 2px 12px" }}>
-          <span style={{ fontSize: 18, fontWeight: 800 }}>{t(lang, "analysis_hdr")}</span>
+          <span style={{ fontSize: 18, fontWeight: 800, flex: 1 }}>{t(lang, "analysis_hdr")}</span>
         </div>
+        {review && review.questions.length > 0 && (
+          <div style={{ display: "flex", gap: 5, background: "var(--surface-2)", borderRadius: 12, padding: 4, marginBottom: 12 }}>
+            {(
+              [
+                { k: "all", label: t(lang, "flt_all"), n: review.questions.length },
+                { k: "wrong", label: t(lang, "flt_wrong"), n: review.questions.filter((x) => !x.skipped && !x.isCorrect).length },
+                { k: "skip", label: t(lang, "flt_skip"), n: review.questions.filter((x) => x.skipped).length },
+              ] as const
+            ).map((f2) => (
+              <button
+                key={f2.k}
+                onClick={() => setFilter(f2.k)}
+                style={{
+                  flex: 1,
+                  border: "none",
+                  borderRadius: 9,
+                  padding: "8px 4px",
+                  fontSize: 12,
+                  fontWeight: 800,
+                  cursor: "pointer",
+                  background: filter === f2.k ? "var(--surface)" : "transparent",
+                  color: filter === f2.k ? "var(--text)" : "var(--muted)",
+                  boxShadow: filter === f2.k ? "var(--shadow)" : "none",
+                }}
+              >
+                {f2.label} ({f2.n})
+              </button>
+            ))}
+          </div>
+        )}
 
         {loading && (
           <div style={{ textAlign: "center", padding: "30px 20px", color: "var(--faint)", fontSize: 13 }}>{t(lang, "loading")}</div>
@@ -201,7 +233,9 @@ export function AttemptReview({
         {/* Real per-savol kartalar */}
         {!loading && review && review.questions.length > 0 && (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            {review.questions.map((q) => {
+            {review.questions
+              .filter((q) => (filter === "all" ? true : filter === "wrong" ? !q.skipped && !q.isCorrect : q.skipped))
+              .map((q) => {
               const state = q.skipped ? "skip" : q.isCorrect ? "ok" : "bad";
               const accent = state === "ok" ? GOOD : state === "bad" ? BAD : "var(--faint)";
               return (

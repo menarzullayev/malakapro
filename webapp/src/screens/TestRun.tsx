@@ -22,7 +22,8 @@ import type { AttemptStart, FinishResult, Option } from "../types";
 
 interface Answer {
   picked: string;
-  ok: boolean;
+  /** [T13] CBT'da null — yakungacha yashirin */
+  ok: boolean | null;
   /** [T10] mashq rejimida server qaytargan izoh */
   expl?: string | null;
 }
@@ -64,6 +65,28 @@ export function TestRun({
   const [finishing, setFinishing] = useState(false);
   // [T5] Tarmoq xatosi banneri: "submit" — javob ketmadi, "finish" — yakunlab bo'lmadi
   const [netErr, setNetErr] = useState<null | "submit" | "finish">(null);
+  // [T13] CBT rejim: to'g'rilik yakungacha yashirin, javob o'zgartiriladi, palitra neytral
+  const reveal = attempt.revealAnswers !== false;
+  const isPracticeRun = ["practice", "mistakes", "review"].includes(attempt.kind ?? "");
+  // [T35] kombo — faqat mashq rejimlarida
+  const [combo, setCombo] = useState(0);
+  // [T21] belgilangan savollar (flag) — client-side imtihon strategiyasi
+  const [flags, setFlags] = useState<Set<number>>(new Set());
+  // [T23] taymer yashirish + 5 daqiqa ogohlantirish
+  const [timerHidden, setTimerHidden] = useState(false);
+  const [warn5, setWarn5] = useState(false);
+  const warnedRef = useRef({ w5: false, w60: false });
+  // [T25] variant eliminator (long-press strikethrough) — savol indeksi bo'yicha
+  const [elim, setElim] = useState<Record<number, Set<string>>>({});
+  const holdRef = useRef<{ timer: ReturnType<typeof setTimeout> | null; fired: boolean }>({ timer: null, fired: false });
+  // [T27] bir martalik interfeys yo'rig'i
+  const [showTut, setShowTut] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("mp_run_tut") !== "1";
+    } catch {
+      return false;
+    }
+  });
   // [T3] Taymer server deadline'idan hisoblanadi (dekrement emas — background'da
   // setTimeout throttle drift bermasin). serverNow bilan client soati korreksiyalanadi.
   const deadlineMs = useMemo(() => {
@@ -120,8 +143,26 @@ export function TestRun({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeLeft <= 0, hasTimer]);
 
+  // [T23/T26] Chegaralarda MAJBURIY ogohlantirish (taymer yashirilgan bo'lsa ham)
+  useEffect(() => {
+    if (!hasTimer || timeLeft <= 0) return;
+    if (timeLeft <= 300 && !warnedRef.current.w5) {
+      warnedRef.current.w5 = true;
+      setWarn5(true);
+      haptic("warning");
+      const id = setTimeout(() => setWarn5(false), 6000);
+      return () => clearTimeout(id);
+    }
+    if (timeLeft <= 60 && !warnedRef.current.w60) {
+      warnedRef.current.w60 = true;
+      haptic("warning");
+    }
+  }, [timeLeft, hasTimer]);
+
   async function pick(optId: string) {
-    if (busy || revealed) return;
+    // [T13] CBT'da javobni O'ZGARTIRISH mumkin — faqat reveal rejimida qulflanadi
+    if (busy || (reveal && revealed)) return;
+    if (!reveal && rec?.picked === optId) return; // o'sha variant — qayta yubormaymiz
     setBusy(true);
     setNetErr(null);
     try {
@@ -136,7 +177,13 @@ export function TestRun({
         next[i] = { picked: optId, ok: res.isCorrect, expl: res.explanation ?? null };
         return next;
       });
-      haptic(res.isCorrect ? "success" : "error");
+      if (reveal) {
+        haptic(res.isCorrect ? "success" : "error");
+        // [T35] kombo — faqat mashqda ko'rsatiladi, lekin hisob har doim
+        setCombo((c) => (res.isCorrect ? c + 1 : 0));
+      } else {
+        haptic("selection"); // [T26/T13] neytral qabul signali
+      }
     } catch {
       // [T5] Javob YOZILMADI — foydalanuvchi qayta bosishi mumkin (holat o'zgarmadi)
       setNetErr("submit");
@@ -144,6 +191,36 @@ export function TestRun({
     } finally {
       setBusy(false);
     }
+  }
+
+  // [T25] Long-press: variantni chizib qo'yish (eliminator). Tap odatdagidek javob beradi.
+  function startHold(optId: string) {
+    holdRef.current.fired = false;
+    holdRef.current.timer = setTimeout(() => {
+      holdRef.current.fired = true;
+      setElim((prev) => {
+        const cur = new Set(prev[i] ?? []);
+        if (cur.has(optId)) cur.delete(optId);
+        else cur.add(optId);
+        haptic("light");
+        return { ...prev, [i]: cur };
+      });
+    }, 480);
+  }
+  function endHold() {
+    if (holdRef.current.timer) clearTimeout(holdRef.current.timer);
+    holdRef.current.timer = null;
+  }
+
+  // [T21] Joriy savolni belgilash/bekor qilish
+  function toggleFlag() {
+    haptic("light");
+    setFlags((prev) => {
+      const next = new Set(prev);
+      if (next.has(i)) next.delete(i);
+      else next.add(i);
+      return next;
+    });
   }
 
   async function doFinish() {
@@ -164,8 +241,12 @@ export function TestRun({
   }
 
   function onPrimary() {
-    if (isLast) setFinishModal(true);
-    else setI((n) => Math.min(total - 1, n + 1));
+    if (isLast) {
+      haptic("medium"); // [T26]
+      setFinishModal(true);
+    } else {
+      setI((n) => Math.min(total - 1, n + 1));
+    }
   }
 
   const low = hasTimer && timeLeft < 60;
@@ -211,25 +292,49 @@ export function TestRun({
                 {i + 1} / {total} {t(lang, "savol")}
               </div>
             </div>
-            {hasTimer && (
-              <div
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flex: "none" }}>
+              {/* [T21] Savolni belgilash */}
+              <button
+                onClick={toggleFlag}
+                aria-label={t(lang, "flag_word")}
                 style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 5,
-                  fontSize: 12.5,
-                  fontWeight: 800,
-                  padding: "5px 11px",
-                  borderRadius: 999,
-                  background: low ? "var(--wrong-bg)" : "var(--surface-2)",
-                  color: low ? "var(--live)" : "var(--muted)",
-                  animation: low ? "mpFlame 1s infinite" : undefined,
+                  width: 30,
+                  height: 30,
+                  border: "none",
+                  borderRadius: 9,
+                  background: flags.has(i) ? "rgba(245,158,11,.16)" : "var(--surface-2)",
+                  display: "grid",
+                  placeItems: "center",
+                  cursor: "pointer",
                 }}
               >
-                <Icon name="clock" color={low ? "var(--live)" : "var(--muted)"} size={13} />
-                {mm(timeLeft)}
-              </div>
-            )}
+                <Icon name="star" color={flags.has(i) ? "#f59e0b" : "var(--muted)"} size={15} />
+              </button>
+              {hasTimer && (
+                <div
+                  onClick={() => setTimerHidden((h) => !h)}
+                  role="button"
+                  aria-label="timer"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 5,
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    padding: "5px 11px",
+                    borderRadius: 999,
+                    background: low ? "var(--wrong-bg)" : "var(--surface-2)",
+                    color: low ? "var(--live)" : "var(--muted)",
+                    animation: low && !timerHidden ? "mpFlame 1s infinite" : undefined,
+                    cursor: "pointer",
+                  }}
+                >
+                  {/* [T23] Taymerni yashirish — anksiyete nazorati; chegara ogohlantirishlari baribir chiqadi */}
+                  <Icon name={timerHidden ? "eyeOff" : "clock"} color={low ? "var(--live)" : "var(--muted)"} size={13} />
+                  {!timerHidden && mm(timeLeft)}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Progress bar */}
@@ -254,6 +359,28 @@ export function TestRun({
             />
           </div>
 
+          {/* [T23] 5 daqiqa ogohlantirishi */}
+          {warn5 && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 9,
+                padding: "10px 13px",
+                borderRadius: 12,
+                background: "rgba(245,158,11,.14)",
+                border: "1px solid rgba(245,158,11,.4)",
+                color: "#b45309",
+                fontSize: 12.5,
+                fontWeight: 800,
+                marginBottom: 12,
+                animation: "mpRise .25s ease both",
+              }}
+            >
+              <Icon name="clock" color="#f59e0b" size={16} /> {t(lang, "timer_5min")}
+            </div>
+          )}
+
           {/* Savol */}
           <div
             key={i}
@@ -265,6 +392,7 @@ export function TestRun({
           {/* Variantlar */}
           {options.map((o, idx) => {
             const picked = rec?.picked === o.id;
+            const eliminated = elim[i]?.has(o.id) ?? false; // [T25]
             let bg = "var(--surface)";
             let bd = "var(--border)";
             let cl = "var(--text)";
@@ -272,7 +400,7 @@ export function TestRun({
             let lb = "var(--surface-2)";
             let lc = "var(--muted)";
             let mark = "";
-            if (revealed) {
+            if (reveal && revealed) {
               if (picked) {
                 if (rec!.ok) {
                   bg = "var(--correct-bg)";
@@ -293,11 +421,15 @@ export function TestRun({
                 op = 0.5;
               }
             } else if (picked) {
+              // [T13] CBT'da ham, reveal'gacha ham — neytral brand belgilash
               bg = softColor("#2AABEE", 0.1);
               bd = "var(--brand)";
               lb = "var(--brand)";
               lc = "#fff";
+              if (!reveal) mark = "●";
             }
+            if (eliminated && !picked) op = 0.42;
+            const locked = reveal && revealed;
             const style: CSSProperties = {
               width: "100%",
               display: "flex",
@@ -310,12 +442,37 @@ export function TestRun({
               borderRadius: 14,
               padding: 13,
               marginBottom: 9,
-              cursor: revealed ? "default" : "pointer",
+              cursor: locked ? "default" : "pointer",
               boxShadow: "var(--shadow)",
               transition: "all .15s ease",
             };
             return (
-              <button key={o.id} onClick={() => pick(o.id)} disabled={busy || revealed} style={style}>
+              <button
+                key={o.id}
+                onClick={() => {
+                  // [T25] long-press yonib bo'lgan bo'lsa click bosilmasin
+                  if (holdRef.current.fired) {
+                    holdRef.current.fired = false;
+                    return;
+                  }
+                  if (eliminated) {
+                    // chizilgan variantga tap — avval chizishni olib tashlaydi (bexosdan javob emas)
+                    setElim((prev) => {
+                      const cur = new Set(prev[i] ?? []);
+                      cur.delete(o.id);
+                      return { ...prev, [i]: cur };
+                    });
+                    return;
+                  }
+                  void pick(o.id);
+                }}
+                onPointerDown={() => !locked && startHold(o.id)}
+                onPointerUp={endHold}
+                onPointerLeave={endHold}
+                onContextMenu={(e) => e.preventDefault()}
+                disabled={busy || locked}
+                style={style}
+              >
                 <span
                   style={{
                     width: 26,
@@ -332,11 +489,28 @@ export function TestRun({
                 >
                   {LETTERS[idx] ?? idx + 1}
                 </span>
-                <span style={{ flex: 1, textAlign: "left", fontSize: 14.5, lineHeight: 1.4 }}>{o.text}</span>
+                <span
+                  style={{
+                    flex: 1,
+                    textAlign: "left",
+                    fontSize: 14.5,
+                    lineHeight: 1.4,
+                    textDecoration: eliminated ? "line-through" : "none",
+                  }}
+                >
+                  {o.text}
+                </span>
                 <span style={{ fontSize: 17, flex: "none", fontWeight: 800 }}>{mark}</span>
               </button>
             );
           })}
+
+          {/* [T13] CBT: javob qabul qilindi — neytral tasdiq */}
+          {!reveal && revealed && (
+            <div style={{ marginTop: 2, fontSize: 12, color: "var(--muted)", fontWeight: 600, textAlign: "center" }}>
+              {t(lang, "cbt_saved")}
+            </div>
+          )}
 
           {/* [T5] Tarmoq xatosi banneri — javob yo'qolgani halol aytiladi */}
           {netErr && (
@@ -379,8 +553,24 @@ export function TestRun({
             </div>
           )}
 
+          {/* [T35] Kombo — faqat mashq rejimlarida, 3+ ketma-ket */}
+          {reveal && isPracticeRun && combo >= 3 && revealed && rec!.ok && (
+            <div
+              style={{
+                marginTop: 6,
+                textAlign: "center",
+                fontSize: 12.5,
+                fontWeight: 800,
+                color: "#f59e0b",
+                animation: "mpPop .3s ease both",
+              }}
+            >
+              🔥 {t(lang, "combo_word", { n: String(combo) })}
+            </div>
+          )}
+
           {/* Fikr-mulohaza banneri */}
-          {revealed && (
+          {reveal && revealed && (
             <div
               style={{
                 display: "flex",
@@ -402,7 +592,7 @@ export function TestRun({
           )}
 
           {/* [T10] Izoh — mashq rejimida server darhol qaytaradi (bo'lsa) */}
-          {revealed && rec!.expl && (
+          {reveal && revealed && rec!.expl && (
             <div
               style={{
                 marginTop: 8,
@@ -443,9 +633,12 @@ export function TestRun({
               let c = "var(--muted)";
               let bd = "transparent";
               if (a) {
-                bg = a.ok ? "var(--green)" : "var(--live)";
+                // [T13] CBT'da natija rangi YO'Q — javob berilgani neytral (brand) belgilanadi
+                bg = reveal ? (a.ok ? "var(--green)" : "var(--live)") : "var(--brand)";
                 c = "#fff";
               }
+              // [T21] belgilangan savol — amber halqa (uchinchi holat)
+              if (flags.has(n)) bd = "#f59e0b";
               if (cur) {
                 bd = "var(--brand)";
                 if (!a) {
@@ -518,6 +711,73 @@ export function TestRun({
         </div>
       </div>
 
+      {/* [T27] Bir martalik interfeys yo'rig'i — faqat REAL mavjud elementlar */}
+      {showTut && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 30,
+            background: "rgba(0,0,0,.55)",
+            display: "grid",
+            placeItems: "center",
+            padding: 24,
+          }}
+        >
+          <div
+            style={{
+              width: "100%",
+              maxWidth: 340,
+              background: "var(--surface)",
+              border: "1px solid var(--border)",
+              borderRadius: 22,
+              padding: 22,
+              boxShadow: "0 24px 60px rgba(0,0,0,.35)",
+              animation: "mpPop .3s ease both",
+              color: "var(--text)",
+            }}
+          >
+            <div style={{ fontSize: 17, fontWeight: 850, textAlign: "center" }}>{t(lang, "tut_title")}</div>
+            {[
+              { icon: "natijalar", txt: t(lang, "tut_palette") },
+              { icon: "star", txt: t(lang, "tut_flag") },
+              { icon: "clock", txt: t(lang, "tut_timer") },
+            ].map((row) => (
+              <div key={row.icon} style={{ display: "flex", gap: 11, alignItems: "flex-start", marginTop: 13 }}>
+                <span style={{ flex: "none", width: 30, height: 30, borderRadius: 9, background: "var(--surface-2)", display: "grid", placeItems: "center" }}>
+                  <Icon name={row.icon} color="var(--brand)" size={16} />
+                </span>
+                <span style={{ fontSize: 12.5, color: "var(--muted)", lineHeight: 1.5 }}>{row.txt}</span>
+              </div>
+            ))}
+            <button
+              onClick={() => {
+                try {
+                  localStorage.setItem("mp_run_tut", "1");
+                } catch {
+                  /* xotira yo'q — keyingi safar yana chiqadi */
+                }
+                setShowTut(false);
+              }}
+              style={{
+                width: "100%",
+                marginTop: 18,
+                border: "none",
+                borderRadius: 14,
+                background: "var(--brand)",
+                color: "#fff",
+                fontWeight: 800,
+                fontSize: 14.5,
+                padding: 13,
+                cursor: "pointer",
+              }}
+            >
+              {t(lang, "tut_ok")}
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Yakunlash tasdig'i modali */}
       {finishModal && (
         <div
@@ -562,6 +822,12 @@ export function TestRun({
                 </div>
                 <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4 }}>{t(lang, "fin_unanswered")}</div>
               </div>
+              {flags.size > 0 && (
+                <div style={{ flex: 1, textAlign: "center", background: "var(--surface-2)", borderRadius: 14, padding: 13 }}>
+                  <div style={{ fontSize: 24, fontWeight: 850, color: "#f59e0b", lineHeight: 1 }}>{flags.size}</div>
+                  <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4 }}>{t(lang, "fin_flagged")}</div>
+                </div>
+              )}
             </div>
             {/* [T22] Javobsiz savolga bir tap'da sakrash */}
             {total - answeredCount > 0 && (

@@ -7,7 +7,7 @@ import {
 import { PrismaService } from "../prisma/prisma.service";
 import { RedisService } from "../redis/redis.service";
 import { computeScore } from "./scoring";
-import { isPracticeKind } from "../common/kinds";
+import { isPracticeKind, PRACTICE_KINDS } from "../common/kinds";
 
 /** [T11] Takrorlash zinapoyasi (kunlarda): stage → keyingi muddat. */
 const REVIEW_LADDER_DAYS = [1, 3, 7, 16];
@@ -15,6 +15,39 @@ const REVIEW_LADDER_DAYS = [1, 3, 7, 16];
 const REVIEW_GRADUATE_DAYS = 2;
 /** [T14] Shuncha lapse'dan keyin savol leech — mexanik takror to'xtatiladi. */
 const LEECH_LAPSES = 3;
+
+/** [T13] CBT (imtihon-sim) kind'lari: javob to'g'riligi YAKUNGACHA oshkor qilinmaydi,
+ * javobni o'zgartirish mumkin, palitra neytral. */
+const CBT_KINDS = ["attestatsiya", "max20"];
+const isCbtKind = (kind: string) => CBT_KINDS.includes(kind);
+
+/** [T8] Deterministik PRNG (mulberry32) — per-attempt seed bilan shuffle. */
+function mulberry32(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function seededShuffle<T>(arr: T[], rnd: () => number): T[] {
+  const out = [...arr];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+function metaSeed(meta: string | null): number | null {
+  if (!meta) return null;
+  try {
+    const parsed = JSON.parse(meta) as { seed?: unknown };
+    return typeof parsed.seed === "number" ? parsed.seed : null;
+  } catch {
+    return null;
+  }
+}
 
 /** [T12] testId=null urinishlarda savol to'plami meta JSON'da saqlanadi. */
 function metaQuestionIds(meta: string | null): string[] {
@@ -214,7 +247,8 @@ export class TestsService {
       if (!allowed) throw new ForbiddenException("Bu test premium — tarifni yangilang");
     }
     const attempt = await this.prisma.attempt.create({
-      data: { userId, testId, kind, status: "in_progress" },
+      // [T8] per-attempt seed — savol/variant tartibi serverda fiksatsiya qilinadi
+      data: { userId, testId, kind, status: "in_progress", meta: JSON.stringify({ seed: Math.floor(Math.random() * 2 ** 31) }) },
     });
     // [T10] Mashqda taymer bosimi yo'q
     return this.attemptPayload(attempt, kind === "practice" ? 0 : test.timeLimit, lang, false);
@@ -225,14 +259,16 @@ export class TestsService {
    * Javoblarda faqat allaqachon submit paytida oshkor bo'lgan isCorrect bor — adolatga mos.
    */
   private async attemptPayload(
-    attempt: { id: string; testId: string | null; startedAt: Date },
+    attempt: { id: string; testId: string | null; startedAt: Date; kind: string; meta: string | null },
     timeLimit: number | null | undefined,
     lang: string,
     resumed: boolean,
   ) {
     const detail = await this.loadTestDetail(attempt.testId ?? "", lang);
     const deadline = this.deadlineOf(attempt.startedAt, timeLimit);
-    let answers: { questionId: string; optionId: string; isCorrect: boolean }[] = [];
+    // [T13] CBT rejimida javob to'g'riligi yakungacha oshkor qilinmaydi
+    const reveal = !isCbtKind(attempt.kind);
+    let answers: { questionId: string; optionId: string; isCorrect: boolean | null }[] = [];
     if (resumed) {
       const logs = await this.prisma.answerLog.findMany({
         where: { attemptId: attempt.id },
@@ -242,7 +278,23 @@ export class TestsService {
       for (const a of logs) last.set(a.questionId, a); // asc — oxirgisi qoladi
       answers = [...last.values()]
         .filter((a) => a.optionId)
-        .map((a) => ({ questionId: a.questionId, optionId: a.optionId as string, isCorrect: a.isCorrect }));
+        .map((a) => ({
+          questionId: a.questionId,
+          optionId: a.optionId as string,
+          isCorrect: reveal ? a.isCorrect : null,
+        }));
+    }
+    // [T8] Seed bo'lsa savol/variant tartibi deterministik aralashtiriladi —
+    // pozitsiya yodlash qadrsizlanadi, resume AYNAN shu tartibni qaytaradi.
+    let questions = detail.questions;
+    const seed = metaSeed(attempt.meta);
+    if (seed != null) {
+      const rnd = mulberry32(seed);
+      questions = seededShuffle(questions, rnd).map((q, qi) => ({
+        ...q,
+        order: qi + 1,
+        options: seededShuffle(q.options, rnd).map((o, oi) => ({ ...o, order: oi + 1 })),
+      }));
     }
     return {
       attemptId: attempt.id,
@@ -251,7 +303,10 @@ export class TestsService {
       serverNow: new Date().toISOString(),
       resumed,
       answers,
+      kind: attempt.kind,
+      revealAnswers: reveal,
       ...detail,
+      questions,
     };
   }
 
@@ -319,6 +374,23 @@ export class TestsService {
     const correct = [...lastByQuestion.values()].filter((a) => a.isCorrect).length;
     const percentage = computeScore(correct, total);
     const passThreshold = attempt.test?.passScore ?? 60;
+    // [T19] Oldingi (haqiqiy) urinish bilan trend — birinchi urinishda halol null
+    let previousPercentage: number | null = null;
+    if (attempt.testId && !isPracticeKind(attempt.kind)) {
+      const prev = await this.prisma.attempt.findFirst({
+        where: {
+          userId: attempt.userId,
+          testId: attempt.testId,
+          status: "completed",
+          kind: { notIn: [...PRACTICE_KINDS] },
+          startedAt: { lt: attempt.startedAt },
+          id: { not: attempt.id },
+        },
+        orderBy: { startedAt: "desc" },
+        select: { percentage: true },
+      });
+      previousPercentage = prev?.percentage ?? null;
+    }
     return {
       attempt,
       result: {
@@ -332,6 +404,7 @@ export class TestsService {
         passed: percentage >= passThreshold,
         passThreshold,
         certEligible: !isPracticeKind(attempt.kind) && percentage >= CERT_PASS_PERCENT, // mashqdan sertifikat yo'q
+        previousPercentage, // [T19]
         certThreshold: CERT_PASS_PERCENT, // [T32] near-miss undovi uchun
         status: "completed" as const,
       },
@@ -404,6 +477,10 @@ export class TestsService {
     if (isPracticeKind(attempt.kind)) {
       const qt = await this.prisma.questionTranslation.findMany({ where: { questionId } });
       explanation = tr(qt, lang)?.explanation ?? null;
+    }
+    // [T13] CBT: to'g'rilik YAKUNGACHA yashirin — javob qabul qilindi, xolos
+    if (isCbtKind(attempt.kind)) {
+      return { isCorrect: null, explanation: null };
     }
     return { isCorrect: option.isCorrect, explanation }; // submit'DAN KEYIN oshkor — adolatli
   }
