@@ -70,14 +70,33 @@ export function TestRun({
   const isPracticeRun = ["practice", "mistakes", "review"].includes(attempt.kind ?? "");
   // [T35] kombo — faqat mashq rejimlarida
   const [combo, setCombo] = useState(0);
-  // [T21] belgilangan savollar (flag) — client-side imtihon strategiyasi
-  const [flags, setFlags] = useState<Set<number>>(new Set());
+  // [T21] belgilangan savollar (flag) — client-side imtihon strategiyasi.
+  // [PAST] resume/reload'da yo'qolmasin: attemptId kaliti bilan localStorage.
+  const flagKey = `mp_flags_${attempt.attemptId}`;
+  const elimKey = `mp_elim_${attempt.attemptId}`;
+  const [flags, setFlags] = useState<Set<number>>(() => {
+    try {
+      const raw = localStorage.getItem(flagKey);
+      return raw ? new Set(JSON.parse(raw) as number[]) : new Set();
+    } catch {
+      return new Set();
+    }
+  });
   // [T23] taymer yashirish + 5 daqiqa ogohlantirish
   const [timerHidden, setTimerHidden] = useState(false);
   const [warn5, setWarn5] = useState(false);
   const warnedRef = useRef({ w5: false, w60: false });
   // [T25] variant eliminator (long-press strikethrough) — savol indeksi bo'yicha
-  const [elim, setElim] = useState<Record<number, Set<string>>>({});
+  const [elim, setElim] = useState<Record<number, Set<string>>>(() => {
+    try {
+      const raw = localStorage.getItem(elimKey);
+      if (!raw) return {};
+      const obj = JSON.parse(raw) as Record<string, string[]>;
+      return Object.fromEntries(Object.entries(obj).map(([k, v]) => [Number(k), new Set(v)]));
+    } catch {
+      return {};
+    }
+  });
   const holdRef = useRef<{ timer: ReturnType<typeof setTimeout> | null; fired: boolean }>({ timer: null, fired: false });
   // [T27] bir martalik interfeys yo'rig'i
   const [showTut, setShowTut] = useState<boolean>(() => {
@@ -105,6 +124,29 @@ export function TestRun({
   const revealed = !!rec;
   const isLast = i + 1 >= total;
   const answeredCount = answers.filter((a) => a != null).length;
+
+  // [PAST] flag/eliminator holatini saqlab boramiz
+  useEffect(() => {
+    try {
+      localStorage.setItem(flagKey, JSON.stringify([...flags]));
+    } catch {
+      /* xotira yo'q */
+    }
+  }, [flags, flagKey]);
+  useEffect(() => {
+    try {
+      const plain = Object.fromEntries(Object.entries(elim).map(([k, v]) => [k, [...v]]));
+      localStorage.setItem(elimKey, JSON.stringify(plain));
+    } catch {
+      /* xotira yo'q */
+    }
+  }, [elim, elimKey]);
+
+  // [PAST] Savol almashganda skroll yuqoriga qaytadi (uzun→qisqa savol o'rtadan ochilmasin)
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [i]);
 
   const finishRef = useRef(onDone);
   finishRef.current = onDone;
@@ -160,14 +202,21 @@ export function TestRun({
       warnedRef.current.w5 = true;
       setWarn5(true);
       haptic("warning");
-      const id = setTimeout(() => setWarn5(false), 6000);
-      return () => clearTimeout(id);
     }
     if (timeLeft <= 60 && !warnedRef.current.w60) {
       warnedRef.current.w60 = true;
       haptic("warning");
     }
   }, [timeLeft, hasTimer]);
+
+  // [PAST] Banner o'z-o'zidan yopilishi ALOHIDA effektda: ilgari u `timeLeft`
+  // deps'iga bog'liq bo'lib, har soniya cleanup timeout'ni bekor qilardi va
+  // banner hech qachon yopilmasdi.
+  useEffect(() => {
+    if (!warn5) return;
+    const id = setTimeout(() => setWarn5(false), 6000);
+    return () => clearTimeout(id);
+  }, [warn5]);
 
   async function pick(optId: string) {
     // [T13] CBT'da javobni O'ZGARTIRISH mumkin — faqat reveal rejimida qulflanadi
@@ -239,6 +288,12 @@ export function TestRun({
     setNetErr(null);
     try {
       const r = await finishAttempt(attempt.attemptId);
+      try {
+        localStorage.removeItem(flagKey);
+        localStorage.removeItem(elimKey);
+      } catch {
+        /* xotira yo'q */
+      }
       setFinishModal(false);
       finishRef.current(r);
     } catch {
@@ -273,7 +328,7 @@ export function TestRun({
         fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
       }}
     >
-      <div className="noscroll" style={{ flex: 1, overflowY: "auto", overflowX: "hidden" }}>
+      <div ref={scrollRef} className="noscroll" style={{ flex: 1, overflowY: "auto", overflowX: "hidden" }}>
         <div style={{ maxWidth: 640, margin: "0 auto", padding: "10px 16px 160px" }}>
           {/* Sarlavha + taymer */}
           <div
@@ -324,7 +379,7 @@ export function TestRun({
                 <div
                   onClick={() => setTimerHidden((h) => !h)}
                   role="button"
-                  aria-label="timer"
+                  aria-label={t(lang, "timer_label")}
                   style={{
                     display: "flex",
                     alignItems: "center",
@@ -481,6 +536,8 @@ export function TestRun({
                 onPointerLeave={endHold}
                 onContextMenu={(e) => e.preventDefault()}
                 disabled={busy || locked}
+                aria-pressed={picked}
+                aria-label={`${LETTERS[idx] ?? idx + 1}. ${o.text}`}
                 style={style}
               >
                 <span
@@ -582,6 +639,8 @@ export function TestRun({
           {/* Fikr-mulohaza banneri */}
           {reveal && revealed && (
             <div
+              role="status"
+              aria-live="polite"
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -635,7 +694,15 @@ export function TestRun({
         }}
       >
         <div style={{ maxWidth: 640, margin: "0 auto" }}>
-          <div className="noscroll" style={{ display: "flex", gap: 7, overflowX: "auto", padding: "4px 0 11px" }}>
+          {/* [PAST] 20+ savolda bir qatorli skroll ergonomik emas — o'raladigan grid */}
+          <div
+            className="noscroll"
+            style={
+              total > 20
+                ? { display: "flex", flexWrap: "wrap", gap: 6, maxHeight: 90, overflowY: "auto", padding: "4px 0 11px" }
+                : { display: "flex", gap: 7, overflowX: "auto", padding: "4px 0 11px" }
+            }
+          >
             {questions.map((_, n) => {
               const a = answers[n];
               const cur = n === i;
@@ -717,6 +784,30 @@ export function TestRun({
             >
               {isLast ? t(lang, "do_finish") : t(lang, "next_q")}
             </button>
+            {/* [PAST] Erta yakunlash — ilgari faqat Telegram BackButton orqali mumkin edi */}
+            {!isLast && (
+              <button
+                onClick={() => {
+                  haptic("medium");
+                  setFinishModal(true);
+                }}
+                aria-label={t(lang, "do_finish")}
+                style={{
+                  flex: "none",
+                  minWidth: 54,
+                  border: "1.5px solid var(--border)",
+                  borderRadius: 14,
+                  background: "var(--surface)",
+                  color: "var(--muted)",
+                  fontWeight: 800,
+                  fontSize: 13,
+                  padding: 14,
+                  cursor: "pointer",
+                }}
+              >
+                ✓
+              </button>
+            )}
           </div>
         </div>
       </div>

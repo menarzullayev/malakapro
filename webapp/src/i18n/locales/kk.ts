@@ -690,5 +690,12 @@ export const messages: Translations = {
   admin_q_topics_hdr: "Модуль тақырыптары",
   admin_q_topic_ph: "Жаңа тақырып атауы",
   admin_q_topic_added: "Тақырып қосылды",
+  timer_label: "Қалған уақыт",
+  res_practice: "Қателермен жұмыс",
+  res_topics: "Тақырыптар бойынша",
+  mist_page_title: "Қателер банкі",
+  mist_page_empty: "Әзірге қате жауап жоқ",
+  mist_page_limited: "Тегін режимде соңғы {n} қате көрсетіледі",
+  rev_next: "Келесі қайталау: {d}",
   tests_banner: "Білімді сынаңыз және рейтингте жоғары көтеріліңіз",
 };

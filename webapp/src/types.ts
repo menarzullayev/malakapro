@@ -68,7 +68,8 @@ export interface AttemptStart {
   revealAnswers?: boolean;
   /** [T2] resume: oldin berilgan javoblar (submit paytida oshkor bo'lgan isCorrect bilan) */
   resumed?: boolean;
-  answers?: { questionId: string; optionId: string; isCorrect: boolean }[];
+  /** [T13] CBT resume'da isCorrect null (yakungacha yashirin) */
+  answers?: { questionId: string; optionId: string; isCorrect: boolean | null }[];
   id: string;
   title: string;
   timeLimit: number;
@@ -854,11 +855,21 @@ export interface AttemptReviewResult {
   questions: AttemptReviewQuestion[];
 }
 
+// [PAST] Xatolar banki ro'yxati — GET /practice/mistakes
+export interface MistakesBank {
+  total: number;
+  shown: number;
+  premiumLimited: boolean;
+  items: { questionId: string; content: string; topicName: string | null }[];
+}
+
 // [TF-4] Mashq markazi — GET /practice/summary
 export interface PracticeSummary {
   mistakes: number;
   due: number;
   leeches: number;
+  /** [PAST] keyingi takrorlash muddati (due=0 bo'lganda ko'rsatiladi) */
+  nextDueAt: string | null;
 }
 
 // [№21] E'lonlar

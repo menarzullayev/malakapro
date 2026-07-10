@@ -710,5 +710,12 @@ export const messages = {
   admin_q_topics_hdr: "Modul mavzulari",
   admin_q_topic_ph: "Yangi mavzu nomi",
   admin_q_topic_added: "Mavzu qo'shildi",
+  timer_label: "Qolgan vaqt",
+  res_practice: "Xatolar ustida ishlash",
+  res_topics: "Mavzular kesimida",
+  mist_page_title: "Xatolar banki",
+  mist_page_empty: "Hozircha xato javob yo‘q",
+  mist_page_limited: "Bepul rejimda oxirgi {n} ta xato ko‘rsatiladi",
+  rev_next: "Keyingi takrorlash: {d}",
   tests_banner: "Bilimingizni sinang va reytingda yuqoriga chiqing",
 } as const satisfies Record<string, string>;

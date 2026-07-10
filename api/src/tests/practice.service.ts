@@ -101,12 +101,19 @@ export class PracticeService {
 
   /** [T12+T11] Home kartalari uchun yig'ma: xatolar banki + navbat holati. */
   async summary(userId: string) {
-    const [wrong, due, leeches] = await Promise.all([
+    const now = new Date();
+    const [wrong, due, leeches, next] = await Promise.all([
       this.wrongQuestionIds(userId),
-      this.prisma.reviewItem.count({ where: { userId, suspended: false, dueAt: { lte: new Date() } } }),
+      this.prisma.reviewItem.count({ where: { userId, suspended: false, dueAt: { lte: now } } }),
       this.prisma.reviewItem.count({ where: { userId, suspended: true } }),
+      // [PAST] Keyingi takrorlash muddati — due=0 bo'lganda blok butunlay yashirilmasin
+      this.prisma.reviewItem.findFirst({
+        where: { userId, suspended: false, dueAt: { gt: now } },
+        orderBy: { dueAt: "asc" },
+        select: { dueAt: true },
+      }),
     ]);
-    return { mistakes: wrong.length, due, leeches };
+    return { mistakes: wrong.length, due, leeches, nextDueAt: next?.dueAt?.toISOString() ?? null };
   }
 
   /** [T12] Xatolar banki ro'yxati (bepul: oxirgi FREE_MISTAKES_LIMIT, premium: to'liq). */

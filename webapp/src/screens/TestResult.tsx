@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { getAttemptReview } from "../api";
+import type { ReviewTopicAgg } from "../types";
 import { Icon } from "../icons";
 import { t } from "../i18n";
 import type { Lang } from "../i18n";
@@ -29,6 +31,7 @@ export function TestResult({
   onRetry,
   onNext,
   onShare,
+  onPractice,
 }: {
   lang: Lang;
   result: FinishResult;
@@ -41,6 +44,8 @@ export function TestResult({
   onNext?: () => void;
   /** [T33] natijani Telegram orqali ulashish (server-tayyorlangan karta) */
   onShare?: () => void;
+  /** [PAST] yiqilgach xatolar ustida ishlash */
+  onPractice?: () => void;
 }) {
   const pct = Math.max(0, Math.min(100, Math.round(result.percentage)));
   // [T34] Bosqichli reveal: foiz count-up (~0.9s), verdikt kechikib chiqadi
@@ -63,8 +68,29 @@ export function TestResult({
     };
   }, [pct]);
   const perfect = pct === 100;
+
+
+
+
   // [T12] Mashq (practice/mistakes/review) — verdiktsiz, bosimsiz natija
   const isPractice = ["practice", "mistakes", "review"].includes(result.kind);
+
+  // [PAST] Mavzu kesimi natija ekranida ham (ilgari faqat AttemptReview'da edi)
+  const [topics, setTopics] = useState<ReviewTopicAgg[]>([]);
+  useEffect(() => {
+    if (isPractice) return;
+    let alive = true;
+    void getAttemptReview(result.attemptId, lang)
+      .then((r) => {
+        if (alive) setTopics(r.byTopic ?? []);
+      })
+      .catch(() => {
+        /* mavzu kesimi yo'q — blok chiqmaydi (halol) */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [result.attemptId, lang, isPractice]);
   // [T16] O'tdi/o'tmadi va sertifikat — server-rasmiy (client regex/hardcode emas)
   const pass = result.passed;
   const color = isPractice ? "var(--brand)" : pass ? "#10b981" : "#ef4444";
@@ -285,6 +311,36 @@ export function TestResult({
             }}
           >
             🎓 {t(lang, "get_cert")}
+          </button>
+        )}
+
+        {/* [PAST] Mavzular kesimida — faqat real topicId biriktirilgan savollar */}
+        {topics.length >= 2 && (
+          <div style={{ marginTop: 16, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 16, padding: 14, boxShadow: "var(--shadow)", textAlign: "left" }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: "var(--muted)", textTransform: "uppercase", letterSpacing: ".04em", marginBottom: 8 }}>
+              {t(lang, "res_topics")}
+            </div>
+            {topics.map((tp) => (
+              <div key={tp.topicId} style={{ marginTop: 9 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, fontWeight: 700 }}>
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", marginRight: 8 }}>{tp.name}</span>
+                  <span style={{ color: tp.accuracy >= 60 ? "#16a34a" : "#ef4444", flex: "none" }}>{tp.accuracy}%</span>
+                </div>
+                <div style={{ height: 5, borderRadius: 999, background: "var(--surface-2)", overflow: "hidden", marginTop: 4 }}>
+                  <div style={{ height: "100%", width: `${tp.accuracy}%`, background: tp.accuracy >= 60 ? "#22c55e" : "#ef4444", borderRadius: 999 }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* [PAST] Yiqilgach xatolar ustida ishlash — konstruktiv chiqish */}
+        {!isPractice && !pass && onPractice && (
+          <button
+            onClick={onPractice}
+            style={{ width: "100%", marginTop: 14, border: "none", borderRadius: 14, background: "linear-gradient(120deg,#8b5cf6,#6366f1)", color: "#fff", fontWeight: 800, fontSize: 14.5, padding: 14, cursor: "pointer", boxShadow: "0 8px 20px rgba(139,92,246,.28)" }}
+          >
+            🔁 {t(lang, "res_practice")}
           </button>
         )}
 

@@ -91,7 +91,12 @@ export function Tests({
 
   const cats = useMemo(() => {
     const list: { key: string; label: string }[] = [{ key: "all", label: t(lang, "all_word") }];
-    if (kinds.length > 1) for (const k of kinds) list.push({ key: k, label: k });
+    // [PAST] kind yorlig'i i18n (xom DB satri emas); noma'lum kind — o'zicha
+    if (kinds.length > 1)
+      for (const k of kinds) {
+        const lbl = t(lang, `kind_${k}`);
+        list.push({ key: k, label: lbl === `kind_${k}` ? k : lbl });
+      }
     return list;
   }, [kinds, lang]);
 
@@ -330,13 +335,13 @@ export function Tests({
                 }}
                 style={{
                   flex: "none",
-                  fontSize: 10,
+                  fontSize: 11.5,
                   fontWeight: 800,
-                  padding: "3px 9px",
+                  padding: "6px 12px",
                   borderRadius: 999,
                   border: "1px solid var(--border)",
                   background: "var(--surface-2)",
-                  color: "var(--muted)",
+                  color: "var(--brand)",
                   cursor: "pointer",
                 }}
               >

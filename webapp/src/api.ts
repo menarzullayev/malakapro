@@ -53,6 +53,7 @@ import type {
   PaymentRequestItem,
   ProfileStats,
   PracticeSummary,
+  MistakesBank,
   AnnouncementItem,
   AdminAnnouncementRow,
   AdminModuleRow,
@@ -278,6 +279,9 @@ export function adminDeleteAnnouncement(id: string): Promise<{ id: string; delet
 // [TF-4] Mashq markazi
 export function getPracticeSummary(): Promise<PracticeSummary> {
   return req<PracticeSummary>("/practice/summary");
+}
+export function getPracticeMistakes(lang: string): Promise<MistakesBank> {
+  return req<MistakesBank>(`/practice/mistakes?lang=${lang}`);
 }
 export function startMistakesPractice(lang: string): Promise<AttemptStart> {
   return req<AttemptStart>(`/practice/mistakes/start?lang=${lang}`, { method: "POST" });

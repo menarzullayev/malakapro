@@ -686,5 +686,12 @@ export const messages: Translations = {
   admin_q_topics_hdr: "Темы модуля",
   admin_q_topic_ph: "Название новой темы",
   admin_q_topic_added: "Тема добавлена",
+  timer_label: "Оставшееся время",
+  res_practice: "Работа над ошибками",
+  res_topics: "По темам",
+  mist_page_title: "Банк ошибок",
+  mist_page_empty: "Пока нет неверных ответов",
+  mist_page_limited: "В бесплатном режиме показаны последние {n} ошибок",
+  rev_next: "Следующее повторение: {d}",
   tests_banner: "Проверьте знания и поднимитесь в рейтинге",
 };

@@ -778,7 +778,8 @@ export class TestsService {
     return attempts.map((a) => ({
       attemptId: a.id,
       kind: a.kind, // [T12] client mashq qatorlarini belgilashi uchun
-      testTitle: tr(a.test?.translations ?? [], "uz")?.title ?? "Test",
+      // [PAST] testId=null (mistakes/review) → bo'sh: client i18n nomini qo'yadi
+      testTitle: a.test ? tr(a.test.translations, "uz")?.title ?? "" : "",
       score: a.score,
       total: a.test?._count.questions ?? 0,
       percentage: a.percentage,

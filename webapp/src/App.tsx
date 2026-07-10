@@ -59,6 +59,7 @@ import { TestCollectionDetail } from "./screens/TestCollectionDetail";
 import { TestRun } from "./screens/TestRun";
 import { TestResult } from "./screens/TestResult";
 import { AttemptReview } from "./screens/AttemptReview";
+import { MistakesList } from "./screens/MistakesList";
 import { SimList } from "./screens/SimList";
 import { SimIntro } from "./screens/SimIntro";
 import { SimRun } from "./screens/SimRun";
@@ -102,6 +103,7 @@ type Screen =
   | { name: "test"; attempt: AttemptStart }
   | { name: "result"; result: FinishResult }
   | { name: "attempt"; attemptId: string; result?: FinishResult; from?: "home" | "natijalar" }
+  | { name: "mistakes-list" }
   | { name: "interaktiv" }
   | { name: "sim-list" }
   | { name: "sim-intro"; sim: SimulatorListItem }
@@ -472,6 +474,9 @@ function AppInner() {
         // modalini ochamiz (urinish serverda osilib qolmasin)
         window.dispatchEvent(new CustomEvent("mp:test-back"));
         break;
+      case "mistakes-list":
+        setScreen({ name: "list" });
+        break;
       case "result":
       case "collection-detail":
         setScreen({ name: "tests" });
@@ -597,6 +602,8 @@ function AppInner() {
         return { immersive: false, brand: true, back: false, tab: "materials", title: t(lang, "materials_title") };
       case "live-list":
         return { immersive: false, brand: true, back: false, tab: "live", title: t(lang, "live_title") };
+      case "mistakes-list":
+        return { immersive: false, brand: false, back: true, tab: "home", title: t(lang, "mist_page_title") };
       case "natijalar":
         return { immersive: false, brand: true, back: false, tab: "natijalar", title: t(lang, "results_title") };
       case "reyting":
@@ -731,6 +738,29 @@ function AppInner() {
           // [T33] server kartani tayyorlaydi → native share dialogi
           const r = await shareAttemptResult(screen.result.attemptId, lang);
           shareMessage(r.preparedMessageId);
+        }}
+        onPractice={async () => {
+          // [PAST] Yiqilgach xatolar ustida ishlash
+          try {
+            const a = await startMistakesPractice(lang);
+            a.title = t(lang, "mist_run_title");
+            setScreen({ name: "test", attempt: a });
+          } catch {
+            setScreen({ name: "tests" }); // bank bo'sh — halol fallback
+          }
+        }}
+      />
+    );
+  }
+  if (screen.name === "mistakes-list") {
+    return (
+      <MistakesList
+        lang={lang}
+        onBack={() => setScreen({ name: "list" })}
+        onStart={async () => {
+          const a = await startMistakesPractice(lang);
+          a.title = t(lang, "mist_run_title");
+          setScreen({ name: "test", attempt: a });
         }}
       />
     );
@@ -1123,6 +1153,7 @@ function AppInner() {
         a.title = t(lang, "mist_run_title");
         setScreen({ name: "test", attempt: a });
       }}
+      onOpenMistakes={() => setScreen({ name: "mistakes-list" })}
       onStartReview={async () => {
         const a = await startReviewSession(lang);
         a.title = t(lang, "rev_run_title");

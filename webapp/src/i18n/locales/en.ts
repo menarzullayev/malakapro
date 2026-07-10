@@ -686,5 +686,12 @@ export const messages: Translations = {
   admin_q_topics_hdr: "Module topics",
   admin_q_topic_ph: "New topic name",
   admin_q_topic_added: "Topic added",
+  timer_label: "Time remaining",
+  res_practice: "Work on mistakes",
+  res_topics: "By topic",
+  mist_page_title: "Mistakes bank",
+  mist_page_empty: "No wrong answers yet",
+  mist_page_limited: "Free plan shows the last {n} mistakes",
+  rev_next: "Next review: {d}",
   tests_banner: "Test your knowledge and climb the ranking",
 };

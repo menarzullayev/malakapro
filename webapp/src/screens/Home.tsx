@@ -104,6 +104,8 @@ export interface HomeProps {
   onPracticeModule: (moduleId: string, name: string) => void;
   /** [TF-4] mashq markazi */
   onStartMistakes: () => void;
+  /** [PAST] xatolar banki ro'yxati */
+  onOpenMistakes: () => void;
   onStartReview: () => void;
   /** [№17] yo'l node'ini ochish */
   onPathNode: (kind: string, id: string) => void;
@@ -1529,7 +1531,8 @@ export function Home(props: HomeProps) {
       )}
 
       {/* ── [TF-4] Mashq markazi: xatolar banki (T12) + takrorlash navbati (T11) ── */}
-      {prac && (prac.mistakes > 0 || prac.due > 0 || prac.leeches > 0) && (
+      {/* [PAST] due=0 bo'lsa ham blok ko'rinadi (keyingi muddat bo'lsa) — ilgari butunlay yashirilardi */}
+      {prac && (prac.mistakes > 0 || prac.due > 0 || prac.leeches > 0 || prac.nextDueAt) && (
         <div
           style={{
             marginTop: 16,
@@ -1544,6 +1547,11 @@ export function Home(props: HomeProps) {
             <Icon name="tests" color="var(--brand)" size={16} />
             <span style={{ flex: 1, fontSize: 13.5, fontWeight: 800 }}>{t(lang, "prac_center")}</span>
           </div>
+          {prac.due === 0 && prac.nextDueAt && (
+            <div style={{ fontSize: 11.5, color: "var(--muted)", padding: "7px 0", lineHeight: 1.45 }}>
+              🗓 {t(lang, "rev_next", { d: new Date(prac.nextDueAt).toLocaleDateString(bcp47(lang), { day: "numeric", month: "short" }) })}
+            </div>
+          )}
           {prac.due > 0 && (
             <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 0", borderBottom: prac.mistakes > 0 ? "1px solid var(--border-2)" : "none" }}>
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -1563,10 +1571,16 @@ export function Home(props: HomeProps) {
           )}
           {prac.mistakes > 0 && (
             <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 0" }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 12.5, fontWeight: 700 }}>{t(lang, "mist_row")}</div>
+              <button
+                onClick={() => {
+                  haptic("light");
+                  props.onOpenMistakes();
+                }}
+                style={{ flex: 1, minWidth: 0, border: "none", background: "transparent", textAlign: "left", cursor: "pointer", padding: 0 }}
+              >
+                <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--text)" }}>{t(lang, "mist_row")} ›</div>
                 <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 1 }}>{t(lang, "mist_count", { n: String(prac.mistakes) })}</div>
-              </div>
+              </button>
               <button
                 onClick={() => {
                   haptic("light");

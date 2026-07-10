@@ -134,7 +134,7 @@ export function Natijalar({
               id: a.attemptId,
               title: ["practice", "mistakes", "review"].includes(a.kind)
                 ? `${a.testTitle || t(lang, a.kind === "review" ? "rev_run_title" : "mist_run_title")} · ${t(lang, "prac_mode")}`
-                : a.testTitle,
+                : a.testTitle || t(lang, "admin_s_tests"),
               right: `${Math.round(a.percentage)}%`,
               when: fmtWhen(a.finishedAt || a.startedAt, lang),
               ts: new Date(a.finishedAt || a.startedAt).getTime() || 0,
