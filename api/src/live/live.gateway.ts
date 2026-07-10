@@ -62,6 +62,9 @@ export class LiveGateway implements OnGatewayConnection {
       const payload = this.jwt.verify<{ sub: string; role?: string }>(token);
       client.data.userId = payload.sub;
       client.data.role = payload.role;
+      // [O6] Har foydalanuvchi o'z shaxsiy xonasiga qo'shiladi — real duelda
+      // raqibga "javob berdi" hodisasini shu xona orqali yetkazamiz.
+      void client.join(`user:${payload.sub}`);
     } catch {
       client.emit("auth_error", { message: "Token noto'g'ri yoki eskirgan" });
       client.disconnect(true);
@@ -198,6 +201,13 @@ export class LiveGateway implements OnGatewayConnection {
       const res = await this.duel.answer(userId, body.duelId, body.questionId, body.optionId);
       cache.set(key, res);
       client.emit("duel_answer_result", { ...res, questionId: body.questionId });
+      // [O6] Real duel — raqibga "javob berdi" broadcast (KALITSIZ, ball emas:
+      // adolat saqlanadi, faqat "raqib shu savolga javob berdi" holati).
+      if (res.opponentId) {
+        this.server
+          .to(`user:${res.opponentId}`)
+          .emit("duel_opponent_answered", { duelId: body.duelId, questionId: body.questionId });
+      }
       return res;
     } catch (e) {
       client.emit("duel_error", { message: (e as Error).message });

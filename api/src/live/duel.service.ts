@@ -199,6 +199,8 @@ export class DuelService {
 
     const field = isUser1 ? "score1" : "score2";
     const delta = pointsForAnswer(option.isCorrect, DUEL_BASE_POINTS);
+    // [O6] Real duel'да raqib kimligi — gateway unga "javob berdi" broadcast qiladi.
+    const opponentId = duel.user2Id ? (isUser1 ? duel.user2Id : duel.user1Id) : null;
 
     // [Y1] Idempotentlik DATA qatlamida: DuelAnswer create (unique) + atomik increment
     // bir tranzaksiyada. Takroriy javob (reconnect/2-tab/REST) → P2002 → oldingi
@@ -214,7 +216,7 @@ export class DuelService {
           data: { [field]: { increment: delta } },
         });
       });
-      return { isCorrect: option.isCorrect, score: isUser1 ? updated.score1 : updated.score2 };
+      return { isCorrect: option.isCorrect, score: isUser1 ? updated.score1 : updated.score2, opponentId };
     } catch (e) {
       if (isUniqueViolation(e)) {
         const prev = await this.prisma.duelAnswer.findUnique({
@@ -224,6 +226,7 @@ export class DuelService {
         return {
           isCorrect: prev?.isCorrect ?? option.isCorrect,
           score: isUser1 ? d?.score1 ?? 0 : d?.score2 ?? 0,
+          opponentId,
           duplicate: true,
         };
       }

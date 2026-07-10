@@ -66,10 +66,9 @@ export function DuelPlay({
   const [busy, setBusy] = useState(false);
   const [score, setScore] = useState(0);
   const [gain, setGain] = useState<number>(0);
+  // [O1] Faqat "raqib javob berdi" holati kuzatiladi — jonli ball/to'g'ri-xato EMAS
+  // (client bot ballini bilmasligi kerak; server yakunда ochadi).
   const [foeAnswered, setFoeAnswered] = useState(false);
-  const [foeCorrect, setFoeCorrect] = useState(false);
-  const [foeGain, setFoeGain] = useState(0);
-  const [foeScore, setFoeScore] = useState(0);
   const [rounds, setRounds] = useState<RoundResult[]>([]);
   const [elapsed, setElapsed] = useState(0);
 
@@ -88,18 +87,12 @@ export function DuelPlay({
   const foeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const qStartRef = useRef(Date.now());
 
-  // Raqib javobi (BOT'да dekorativ simulyatsiya) — spec `duelFoeAnswer` (3741-3746).
-  // Real duel'да chaqirilmaydi (isReal — pastda tekshiriladi), soxta ball ko'rsatilmaydi.
+  // [O1] Bot "javob berdi" holatini belgilaydi (jonli ball/natija YO'Q — soxta emas).
+  // Real duel'да chaqirilmaydi. Bot natijasi server score2'da, yakunда ochiladi.
   function foeAnswer() {
     if (isReal || foeAnsweredRef.current) return;
-    const correct = Math.random() < 0.62;
-    const frac = Math.max(0, Math.min(1, 1 - (Date.now() - qStartRef.current) / WINDOW));
-    const g = correct ? +(10 + 5 * frac).toFixed(1) : 0;
     foeAnsweredRef.current = true;
     setFoeAnswered(true);
-    setFoeCorrect(correct);
-    setFoeGain(g);
-    setFoeScore((s) => +(s + g).toFixed(1));
   }
 
   // [FIX-6] duel_answer_result — server ballи, busy handler ichida tozalanadi.
@@ -115,9 +108,17 @@ export function DuelPlay({
       setGain(delta);
       haptic(r.isCorrect ? "success" : "error");
     };
+    // [O6] Real duel — raqib shu savolga javob berganda server xabar beradi.
+    const onFoe = (d: { duelId: string; questionId?: string }) => {
+      if (d.duelId !== start.duelId) return;
+      foeAnsweredRef.current = true;
+      setFoeAnswered(true);
+    };
     socket.on("duel_answer_result", onResult);
+    socket.on("duel_opponent_answered", onFoe);
     return () => {
       socket.off("duel_answer_result", onResult);
+      socket.off("duel_opponent_answered", onFoe);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -160,15 +161,15 @@ export function DuelPlay({
   }
 
   async function next() {
-    const round: RoundResult = { you: feedback === true, foe: isReal ? null : foeCorrect };
+    // [O1] raqib to'g'ri/xato natijasi client'da noma'lum — round.foe hamisha null;
+    // pip "javob berdi" (bot) yoki "empty" (real, broadcast yo'q) sifatida chiziladi.
+    const round: RoundResult = { you: feedback === true, foe: null };
     setRounds((r) => r.concat([round]));
     setFeedback(null);
     setPicked(null);
     setGain(0);
     setFoeAnswered(false);
     foeAnsweredRef.current = false;
-    setFoeCorrect(false);
-    setFoeGain(0);
     if (i + 1 < TOTAL && i + 1 < start.questions.length) {
       setI(i + 1);
     } else {
@@ -192,16 +193,19 @@ export function DuelPlay({
   const frac = Math.max(0, Math.min(1, 1 - elapsed / WINDOW));
   const tcol = frac > 0.5 ? "#22c55e" : frac > 0.25 ? "#f59e0b" : "#ef4444";
 
-  // Pip qatorlari (5 raund) — spec 4080-4085. Real duel'да raqib pip'lari halol "empty" (noma'lum).
+  // Pip qatorlari (5 raund). [O1] Raqib TO'G'RI/XATO natijasi jonli ko'rsatilmaydi —
+  // client (bot ham, real ham) buni bilmaydi; server yakunда ochadi. Raqib "javob
+  // berdi" holati "neutral" pip bilan halol ko'rsatiladi (win/lose emas).
   const youPips: PipState[] = [];
   const foePips: PipState[] = [];
   for (let r = 0; r < TOTAL; r++) {
     if (r < rounds.length) {
       youPips.push(rounds[r].you ? "win" : "lose");
-      foePips.push(rounds[r].foe === null ? "empty" : rounds[r].foe ? "win" : "lose");
+      // O'tган raundlarda raqib "javob berdi" (neutral) yoki noma'lum (empty).
+      foePips.push(rounds[r].foe === null && isReal ? "empty" : "neutral");
     } else if (r === i) {
       youPips.push(answered ? (feedback ? "win" : "lose") : "empty");
-      foePips.push(!isReal && foeAnswered ? (answered ? (foeCorrect ? "win" : "lose") : "neutral") : "empty");
+      foePips.push(foeAnswered ? "neutral" : "empty");
     } else {
       youPips.push("empty");
       foePips.push("empty");
@@ -232,13 +236,14 @@ export function DuelPlay({
     </div>
   );
 
-  // Real duel'да raqibning shu lahzadagi holati noma'lum — soxta "javob berdi/kutmoqda" ko'rsatilmaydi.
+  // [O6] Raqib holati: bot uchun dekorativ vaqtdan, real duel uchun serverdan
+  // ("duel_opponent_answered"). Ball emas — faqat "javob berdi/kutmoqda" (halol).
   let foeStatus = "";
   let foeStatusShow = false;
-  if (!isReal && !answered && foeAnswered) {
+  if (foeAnswered) {
     foeStatus = `✓ ${foe.name.split(" ")[0]} ${t(lang, "duel_answered")}`;
     foeStatusShow = true;
-  } else if (!isReal && answered && !foeAnswered) {
+  } else if (answered && !foeAnswered) {
     foeStatus = `⏳ ${t(lang, "duel_foe_answering")}`;
     foeStatusShow = true;
   }
@@ -307,11 +312,6 @@ export function DuelPlay({
               }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                {bothDone && foeGain > 0 && (
-                  <span style={{ fontSize: 12, fontWeight: 800, color: "#22c55e", animation: "mpPop .4s ease both" }}>
-                    +{foeGain.toFixed(1)}
-                  </span>
-                )}
                 <div style={{ flex: 1, minWidth: 0, textAlign: "right" }}>
                   <div
                     style={{
@@ -324,9 +324,10 @@ export function DuelPlay({
                   >
                     {foe.name}
                   </div>
-                  <div style={{ fontSize: 19, fontWeight: 850, color: "#8b5cf6", lineHeight: 1 }}>
-                    {isReal ? "—" : foeScore.toFixed(1)}
-                  </div>
+                  {/* [O1] Raqib jonli ballи HECH QACHON ko'rsatilmaydi (bot ham, real ham) —
+                      ilgari bot uchun Math.random soxta ball edi va yakuniy natija bilan zid
+                      kelardi. Yakunда (DuelResult) server real ballни ochadi. */}
+                  <div style={{ fontSize: 19, fontWeight: 850, color: "#8b5cf6", lineHeight: 1 }}>—</div>
                 </div>
                 <div
                   style={{
