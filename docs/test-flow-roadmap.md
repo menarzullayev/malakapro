@@ -7,12 +7,12 @@
 > Qoida: har inkrement tsc+build+test → commit → deploy → real-HTTP verify → shu faylga hash.
 > Eslatma: Home-roadmap №18 → T11, №24 → T10 (shu yerda yopiladi).
 
-## 1-bosqich — Halollik poydevori (server)
-- [ ] T6 finish() scoring dedupe + answer() savol-test validatsiyasi (S)
-- [ ] T7 getTest premium/isActive gating teshigini yopish (S)
-- [ ] T16 FinishResult'ga server passed/passThreshold/skipped (S)
-- [ ] T1 Server-avtoritativ taymer: deadline enforcement + lazy avto-yakunlash (M)
-- [ ] T3 Client taymerini deadline'dan hisoblash + visibilitychange resync (S)
+## 1-bosqich — Halollik poydevori (server) — ✅ BAJARILDI (367a7b4, 11/11 jonli verify)
+- [x] T6 finish() scoring dedupe + answer() savol-test validatsiyasi (S)
+- [x] T7 getTest premium/isActive gating teshigini yopish (S)
+- [x] T16 FinishResult'ga server passed/passThreshold/skipped (S) + review.summary (TestResult=AttemptReview bir raqam)
+- [x] T1 Server-avtoritativ taymer: deadline enforcement (+30s grace) + lazy avto-yakunlash (M)
+- [x] T3 Client taymerini deadline'dan hisoblash + serverNow skew + visibilitychange resync (S)
 
 ## 2-bosqich — Mehnat himoyasi
 - [ ] T4 enableClosingConfirmation + BackButton intercept (S)
