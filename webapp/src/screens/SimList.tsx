@@ -136,9 +136,10 @@ export function SimList({
                 >
                   {tierBadge}
                 </span>
-                <span style={{ fontSize: 11, color: "var(--faint)" }}>
+                <span style={{ fontSize: 11, color: "var(--muted)" }}>
                   {s.situationCount} {t(lang, "situations_count")} · {indicators}{" "}
-                  {t(lang, "sim_tile_indicators").toLowerCase()} · 5 {t(lang, "sim_tile_levels").toLowerCase()}
+                  {t(lang, "sim_tile_indicators").toLowerCase()} · {s.ranksCount}{" "}
+                  {t(lang, "sim_tile_levels").toLowerCase()}
                 </span>
               </div>
             </div>

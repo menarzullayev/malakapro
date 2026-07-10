@@ -516,8 +516,8 @@ export function getMyRank(period: "week" | "all"): Promise<{ rank: number | null
 export function getMyAttempts(): Promise<AttemptHistoryItem[]> {
   return req<AttemptHistoryItem[]>("/attempts");
 }
-export function getMySimulatorAttempts(): Promise<SimulatorAttemptHistoryItem[]> {
-  return req<SimulatorAttemptHistoryItem[]>("/simulator-attempts");
+export function getMySimulatorAttempts(lang = "uz"): Promise<SimulatorAttemptHistoryItem[]> {
+  return req<SimulatorAttemptHistoryItem[]>(`/simulator-attempts?lang=${lang}`);
 }
 
 // ─────────────── Admin panel (M7) ───────────────

@@ -84,6 +84,7 @@ export class SimulatorService {
       passPercent: sim.passPercent,
       stats: parseJson<StatDef[]>(sim.stats, []),
       ranks: parseJson<RankDef[]>(sim.ranks, []),
+      ranksCount: parseJson<RankDef[]>(sim.ranks, []).length, // [P9] daraja soni
       situationCount: sim.situations.length,
     };
   }
@@ -254,7 +255,7 @@ export class SimulatorService {
     };
   }
 
-  async myAttempts(userId: string) {
+  async myAttempts(userId: string, lang = "uz") {
     const attempts = await this.prisma.simulatorAttempt.findMany({
       where: { userId },
       orderBy: { startedAt: "desc" },
@@ -263,7 +264,8 @@ export class SimulatorService {
     });
     return attempts.map((a) => ({
       attemptId: a.id,
-      simulatorName: tr(a.simulator?.translations ?? [], "uz")?.name ?? "Simulyator",
+      // [P17] Nom foydalanuvchi tilida (ilgari qattiq "uz").
+      simulatorName: tr(a.simulator?.translations ?? [], lang)?.name ?? "Simulyator",
       score: a.score,
       rank: a.rank,
       status: a.status,

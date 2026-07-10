@@ -125,6 +125,7 @@ export interface SimulatorListItem {
   color: string | null;
   passPercent: number;
   stats: StatDef[];
+  ranksCount: number; // [P9] daraja soni real (server beradi — 5 hardcode o'rniga)
   situationCount: number;
 }
 

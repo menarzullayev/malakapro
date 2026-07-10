@@ -280,7 +280,7 @@ export function DuelPlay({
                     fontWeight: 800,
                   }}
                 >
-                  SIZ
+                  {t(lang, "duel_siz")}
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 10.5, color: "var(--muted)" }}>{t(lang, "duel_siz")}</div>

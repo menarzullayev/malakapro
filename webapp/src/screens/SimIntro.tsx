@@ -53,7 +53,7 @@ export function SimIntro({
 
   const tiles = [
     { big: String(sim.situationCount), label: t(lang, "sim_tile_situations"), icon: "target" },
-    { big: String(stats.length || 4), label: t(lang, "sim_tile_indicators"), icon: "natijalar" },
+    { big: String(stats.length), label: t(lang, "sim_tile_indicators"), icon: "natijalar" },
     { big: "5", label: t(lang, "sim_tile_levels"), icon: "star" },
   ];
 

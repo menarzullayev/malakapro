@@ -128,7 +128,7 @@ export function Natijalar({
         try {
           const [ta, sa] = await Promise.all([
             getMyAttempts().catch(() => [] as AttemptHistoryItem[]),
-            getMySimulatorAttempts().catch(() => [] as SimulatorAttemptHistoryItem[]),
+            getMySimulatorAttempts(lang).catch(() => [] as SimulatorAttemptHistoryItem[]),
           ]);
           const merged: (AttemptRow & { ts: number })[] = [
             ...ta.map((a) => ({

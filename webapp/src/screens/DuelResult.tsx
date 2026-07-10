@@ -95,7 +95,7 @@ export function DuelResult({
                   margin: "0 auto",
                 }}
               >
-                SIZ
+                {t(lang, "duel_siz")}
               </div>
               <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 6 }}>{t(lang, "duel_siz")}</div>
               <div style={{ fontSize: 26, fontWeight: 850, color: "var(--brand)" }}>{result.score1}</div>

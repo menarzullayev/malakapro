@@ -200,7 +200,7 @@ export function DuelSearch({
                       boxShadow: "0 8px 18px rgba(42,171,238,.4)",
                     }}
                   >
-                    SIZ
+                    {t(lang, "duel_siz")}
                   </div>
                   <div style={{ fontSize: 12, fontWeight: 700, marginTop: 8 }}>{t(lang, "duel_siz")}</div>
                 </div>

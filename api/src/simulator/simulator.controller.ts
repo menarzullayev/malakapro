@@ -42,7 +42,7 @@ export class SimulatorController {
   }
 
   @Get("simulator-attempts")
-  mine(@Req() req: { user: { sub: string } }) {
-    return this.simulator.myAttempts(req.user.sub);
+  mine(@Req() req: { user: { sub: string } }, @Query("lang") lang = "uz") {
+    return this.simulator.myAttempts(req.user.sub, lang);
   }
 }
