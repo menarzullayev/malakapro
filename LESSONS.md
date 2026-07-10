@@ -41,3 +41,27 @@ bu kod-bo'shliq, kontent-qarz emas. Xususiyat "dormant" bo'lsa, roadmap'da shund
 **Qoida:** "32/35 ISHLAYDI" kabi ballni kontekstsiz bermang. Agar bandlar dormant, degrade yoki
 ekspluatatsiyaga ochiq bo'lsa, raqam bilan birga shu **ogohlantirish** ham yozilsin. Foydalanuvchi
 "maximum professional holatga keldimi?" deb so'raganda javob **baho**, targ'ibot emas.
+
+## 5. Guard tartibi: metadata ≠ header-siz media (2026-07-10, materiallar auditi)
+
+**Nima bo'ldi:** Fayl download route klass-darajali `@UseGuards(JwtGuard)` ostida edi. Signed URL
+(`?token=`) header-siz ishlashga mo'ljallangan, lekin guard `Bearer` header talab qilardi. Brauzer
+iframe/`<video>`/`<a>` navigatsiyasi Authorization header qo'sha OLMAYDI → har fayl 401, butun imzo
+mexanizmi o'lik kod. Happy-path test (fetch + Bearer) buni ushlamasdi — chunki fetch header yuboradi.
+
+**Qoida:** Fayl/media stream route'ini brauzer TO'G'RIDAN navigatsiya qiladi (fetch emas) — u yerda
+JWT-Bearer guard ishlamaydi. Signed-token guard kerak, va token foydalanuvchiga bog'lansin
+(HMAC(id.userId.expiry)) — URL uzatilsa boshqasiga ishlamasin. E2E test HEADER-SIZ `fetch(url)` bilan
+sinovdan o'tkazilsin (brauzer taqlidi), Bearer bilan emas.
+
+## 6. TMA'da `<a target=_blank>` va `window.open` no-op (2026-07-10)
+
+**Qoida:** Telegram Mini App WebView'da (ayniqsa iOS) oddiy anchor/`window.open` ko'pincha ishlamaydi.
+Fayl ochish/yuklab olish uchun `Telegram.WebApp.openLink()` shart. Media uchun HTTP Range/206 ham
+majburiy (iOS WKWebView seek uni talab qiladi) — audit "platforma mosligi" linzasi buni ochdi.
+
+## 7. Seed metadatasi fizik fayldan olinsin (2026-07-10)
+
+**Qoida:** Fayl yozuvining `sizeBytes`/`type`/`mime` metadatasini qo'lda YOZMA — real fayldan ol.
+Auditda seed "PDF · 512 B" ko'rsatardi, orqasida bayt yo'q edi (2-tamoyil buzilishi). Endi seed real
+PDF generatsiya qiladi va metadata `Buffer.length`/mime'dan keladi (disk bilan mos: 1005=1005).
