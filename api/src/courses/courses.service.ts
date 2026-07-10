@@ -179,10 +179,15 @@ export class CoursesService {
       where: { id: attemptId },
     });
     if (!attempt || attempt.userId !== userId) throw new ForbiddenException();
-    const updated = await this.prisma.lessonAttempt.update({
-      where: { id: attemptId },
-      data: { status: "completed", progressPercent: 100, finishedAt: new Date() },
-    });
+    // [P21] Status-guard: allaqachon tugatilgan dars-urinishni QAYTA finish qilmaymiz
+    // (aks holda finishedAt har chaqiruvda yangilanardi — simulyator finish() bilan bir naqsh).
+    const updated =
+      attempt.status === "completed"
+        ? attempt
+        : await this.prisma.lessonAttempt.update({
+            where: { id: attemptId },
+            data: { status: "completed", progressPercent: 100, finishedAt: new Date() },
+          });
     return {
       attemptId: updated.id,
       lessonId: updated.lessonId,

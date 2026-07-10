@@ -337,7 +337,7 @@ export function SimRun({
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 6 }}>
                     {statDefs.map((def) => {
                       const v = deltas[def.key] ?? 0;
-                      const col = v > 0 ? GOOD : v < 0 ? BAD : "var(--faint)";
+                      const col = v > 0 ? GOOD : v < 0 ? BAD : "var(--muted)";
                       const bg = v > 0 ? softColor(GOOD, 0.12) : v < 0 ? softColor(BAD, 0.12) : "var(--surface-2)";
                       return (
                         <div key={def.key} style={{ textAlign: "center", background: bg, borderRadius: 10, padding: "8px 3px" }}>

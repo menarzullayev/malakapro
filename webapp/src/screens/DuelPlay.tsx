@@ -85,6 +85,7 @@ export function DuelPlay({
   const foeAnsweredRef = useRef(false);
   foeAnsweredRef.current = foeAnswered;
   const foeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const watchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null); // [P14] busy watchdog
   const qStartRef = useRef(Date.now());
 
   // [O1] Bot "javob berdi" holatini belgilaydi (jonli ball/natija YO'Q — soxta emas).
@@ -138,6 +139,7 @@ export function DuelPlay({
     return () => {
       clearInterval(tick);
       if (foeTimerRef.current) clearTimeout(foeTimerRef.current);
+      if (watchdogRef.current) clearTimeout(watchdogRef.current); // [P14] dangling setBusy oldi
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i]);
@@ -151,8 +153,10 @@ export function DuelPlay({
       questionId: q.id,
       optionId: optId,
     });
-    // Xavfsizlik: natija yo'qolsa 6s dan keyin qayta urinishga ruxsat.
-    setTimeout(() => setBusy(false), 6000);
+    // [P14] Xavfsizlik watchdog: natija yo'qolsa 6s dan keyin qayta urinishga ruxsat.
+    // Ref'da saqlanadi — unmount/keyingi savolda tozalanadi (dangling setBusy oldi olinadi).
+    if (watchdogRef.current) clearTimeout(watchdogRef.current);
+    watchdogRef.current = setTimeout(() => setBusy(false), 6000);
     // Raqib hali javob bermagan bo'lsa — tezroq javob berishга undash (spec 3755). Faqat BOT'да.
     if (!isReal && !foeAnsweredRef.current) {
       if (foeTimerRef.current) clearTimeout(foeTimerRef.current);
@@ -250,6 +254,15 @@ export function DuelPlay({
 
   return (
     <div style={fill}>
+      {/* [P11] Screen-reader uchun jonli e'lon — javob natijasi + ball (vizual
+          feedback ko'zga ko'rinadi, bu esa ekran o'quvchiga eshitiladi). */}
+      <div
+        role="status"
+        aria-live="polite"
+        style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0,0,0,0)", whiteSpace: "nowrap" }}
+      >
+        {feedback !== null ? `${feedback ? t(lang, "correct") : t(lang, "wrong")} · ${t(lang, "duel_siz")} ${score}` : ""}
+      </div>
       <div className="noscroll" style={{ flex: 1, overflowY: "auto", overflowX: "hidden" }}>
         <div style={{ maxWidth: 640, margin: "0 auto", padding: "10px 16px 40px" }}>
           {/* Siz vs Raqib sarlavhasi */}

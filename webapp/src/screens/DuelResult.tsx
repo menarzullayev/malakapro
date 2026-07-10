@@ -101,7 +101,7 @@ export function DuelResult({
               <div style={{ fontSize: 26, fontWeight: 850, color: "var(--brand)" }}>{result.score1}</div>
             </div>
 
-            <div style={{ fontSize: 16, fontWeight: 800, color: "var(--faint)" }}>—</div>
+            <div style={{ fontSize: 16, fontWeight: 800, color: "var(--muted)" }}>—</div>
 
             {/* Raqib */}
             <div style={{ textAlign: "center" }}>

@@ -81,15 +81,17 @@ export function AdminSimContent({
     }
     setBusy(true);
     try {
+      // [O5] Kontent joriy interfeys tilida saqlanadi (admin til-tanlagichni
+      // o'zgartirib har tilda kontent kirita oladi) — ilgari qattiq "uz" edi.
       await adminCreateSituation(simulatorId, {
-        translations: [{ lang: "uz", content: content.trim() }],
+        translations: [{ lang, content: content.trim() }],
         choices: valid.map((c) => {
           const effects: Record<string, number> = {};
           for (const [k, v] of Object.entries(c.effects)) {
             const n = Number(v);
             if (v.trim() && Number.isFinite(n) && n !== 0) effects[k] = n;
           }
-          return { statEffects: effects, translations: [{ lang: "uz", text: c.text.trim() }] };
+          return { statEffects: effects, translations: [{ lang, text: c.text.trim() }] };
         }),
       });
       resetForm();

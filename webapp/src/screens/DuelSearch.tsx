@@ -204,7 +204,7 @@ export function DuelSearch({
                   </div>
                   <div style={{ fontSize: 12, fontWeight: 700, marginTop: 8 }}>{t(lang, "duel_siz")}</div>
                 </div>
-                <div style={{ fontSize: 21, fontWeight: 850, color: "var(--faint)" }}>{t(lang, "duel_vs")}</div>
+                <div style={{ fontSize: 21, fontWeight: 850, color: "var(--muted)" }}>{t(lang, "duel_vs")}</div>
                 <div style={{ textAlign: "center", animation: "mpRise .55s ease both" }}>
                   <div
                     style={{

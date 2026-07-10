@@ -43,8 +43,9 @@ export function AdminCourseContent({ courseId, lang }: { courseId: string; lang:
     }
     setBusy(true);
     try {
+      // [O5] Dars joriy interfeys tilida saqlanadi (uz-hardcode o'rniga).
       await adminAddLesson(courseId, {
-        translations: [{ lang: "uz", title: title.trim(), body: body.trim() }],
+        translations: [{ lang, title: title.trim(), body: body.trim() }],
       });
       setTitle("");
       setBody("");
