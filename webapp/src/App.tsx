@@ -48,7 +48,7 @@ import type {
   CertificateItem,
 } from "./types";
 import { t, normLang, LANGS, LANG_LABEL, type Lang } from "./i18n";
-import { colors, page, card, primary, iconBtn, btn, navCard, iconBadge, pill, sectionTitle, radius } from "./theme";
+import { colors, primary, iconBtn, btn, navCard, iconBadge, pill, sectionTitle, radius } from "./theme";
 import { ProgressRing, Badge, HeroHeader } from "./ui";
 import { Shell, Header, BottomNav } from "./shell/Chrome";
 import type { TabId } from "./shell/Chrome";
@@ -1288,26 +1288,63 @@ function MaterialDetailView({
   onOpenTopic: (id: string) => void;
   onBack: () => void;
 }) {
+  // [C9/P7] CSS o'zgaruvchilar (var(--*)) — JS theme.ts `colors.*` yuklanish
+  // vaqtida bir marta hisoblanib, Telegram Desktop dark mode'ni noto'g'ri aniqlab
+  // matnni QORA qoldirardi. Boshqa material ekranlari kabi CSS var ishlatamiz.
   return (
-    <div style={page}>
-      <h2 style={{ margin: 0 }}>{module.name}</h2>
-      {module.description && <p style={{ opacity: 0.7, margin: "6px 0" }}>{module.description}</p>}
-      {!module.hasAccess && (
-        <p style={{ color: colors.warn, fontSize: 13, margin: "6px 0 0" }}>🔒 {t(lang, "premium_locked")}</p>
+    <div style={{ maxWidth: 640, margin: "0 auto", padding: "12px 16px 28px", color: "var(--text)" }}>
+      <div style={{ fontSize: 18, fontWeight: 850, lineHeight: 1.3 }}>{module.name}</div>
+      {module.description && (
+        <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 5, lineHeight: 1.4 }}>{module.description}</div>
       )}
-      <h3 style={{ margin: "16px 0 8px" }}>{t(lang, "topics_title")}</h3>
-      {module.topics.length === 0 && <p style={{ opacity: 0.6 }}>{t(lang, "no_topics")}</p>}
+      {!module.hasAccess && (
+        <div style={{ color: "#b45309", fontSize: 12.5, fontWeight: 700, marginTop: 8 }}>🔒 {t(lang, "premium_locked")}</div>
+      )}
+      <div style={{ fontSize: 13.5, fontWeight: 800, color: "var(--text)", margin: "18px 0 10px" }}>
+        {t(lang, "topics_title")}
+      </div>
+      {module.topics.length === 0 && (
+        <div style={{ opacity: 0.6, fontSize: 13, color: "var(--muted)" }}>{t(lang, "no_topics")}</div>
+      )}
       {module.topics.map((tp) => (
-        <button key={tp.id} onClick={() => onOpenTopic(tp.id)} style={card}>
-          <b>
-            {tp.order}. {tp.name}
-          </b>
-          <span style={{ opacity: 0.6, fontSize: 12 }}>
-            {tp.filesCount} {t(lang, "files_count")}
+        <button
+          key={tp.id}
+          onClick={() => onOpenTopic(tp.id)}
+          style={{
+            width: "100%",
+            textAlign: "left",
+            display: "flex",
+            alignItems: "center",
+            gap: 12,
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
+            borderRadius: 14,
+            padding: "13px 14px",
+            marginBottom: 9,
+            cursor: "pointer",
+            boxShadow: "var(--shadow)",
+            fontFamily: "inherit",
+            color: "var(--text)",
+          }}
+        >
+          <span style={{ width: 34, height: 34, flex: "none", borderRadius: 10, background: "var(--surface-2)", display: "grid", placeItems: "center", fontSize: 13, fontWeight: 900, color: "var(--material)" }}>
+            {tp.order}
           </span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: "block", fontSize: 14, fontWeight: 750, color: "var(--text)", lineHeight: 1.3 }}>{tp.name}</span>
+            <span style={{ display: "block", fontSize: 11.5, color: "var(--muted)", marginTop: 2 }}>
+              {tp.filesCount} {t(lang, "files_count")}
+            </span>
+          </span>
+          <span style={{ color: "var(--faint)", fontSize: 20, flex: "none" }}>›</span>
         </button>
       ))}
-      <BackButton lang={lang} onClick={onBack} label={t(lang, "back_to_materials")} />
+      <button
+        onClick={onBack}
+        style={{ width: "100%", marginTop: 12, border: "none", borderRadius: 13, background: "var(--surface-2)", color: "var(--text)", fontWeight: 700, fontSize: 13.5, padding: 12, cursor: "pointer", fontFamily: "inherit" }}
+      >
+        {t(lang, "back_to_materials")}
+      </button>
     </div>
   );
 }

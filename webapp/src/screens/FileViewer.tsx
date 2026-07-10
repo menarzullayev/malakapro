@@ -214,15 +214,39 @@ export function FileViewer({
                 )}
               </div>
 
-              {/* [C5/P3] Soxta pager olib tashlandi (iframe sahifani boshqarmasdi).
-                  O'rniga: to'liq ekranda ochish (openLink — TMA'da ishlaydi). */}
+              {/* [C5/P3] Soxta pager olib tashlandi. Telegram (ayniqsa Desktop)
+                  webview iframe ichida PDF'ni ko'rsatmasligi mumkin — shu bois DOIM
+                  katta "To'liq ochish" (openLink) CTA + halol izoh beramiz. */}
               {url && (
-                <button
-                  onClick={() => openLink(url)}
-                  style={{ display: "block", margin: "12px auto 0", background: "none", border: "none", color: "var(--brand)", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}
-                >
-                  {t(lang, "open_new_tab")}
-                </button>
+                <>
+                  <button
+                    onClick={() => openLink(url)}
+                    style={{
+                      width: "100%",
+                      marginTop: 14,
+                      border: "none",
+                      borderRadius: 13,
+                      background: "var(--brand)",
+                      color: "#fff",
+                      fontWeight: 800,
+                      fontSize: 14,
+                      padding: 13,
+                      cursor: "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 8,
+                      boxShadow: "0 8px 20px rgba(42,171,238,.28)",
+                      fontFamily: "inherit",
+                    }}
+                  >
+                    <Icon name="eye" color="#fff" size={17} />
+                    {t(lang, "open_new_tab")}
+                  </button>
+                  <p style={{ textAlign: "center", fontSize: 10.5, color: "var(--muted)", marginTop: 7, lineHeight: 1.4 }}>
+                    {t(lang, "pdf_preview_hint")}
+                  </p>
+                </>
               )}
             </>
           )}
