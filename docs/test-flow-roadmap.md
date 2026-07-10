@@ -37,18 +37,18 @@
 - [x] T15 Interleaving takror sessiyalarda (S)
 - [x] T14 Leech-detektor (suspended + hint) (M) — admin "eng ko'p xato savollar" ro'yxati keyinroq
 
-## 5-bosqich — Imtihon-sim va sayqal
-- [ ] T13 To'liq CBT semantikasi (paletteMode, reveal yo'q, fullscreen+lockOrientation) (L)
-- [ ] T21 Savolni belgilash (flag) + palitrada uchinchi holat (S)
-- [ ] T27 Bir martalik CBT-interfeys tutoriali (S, T21'dan keyin)
-- [ ] T8 Server-side per-attempt shuffle (seed) (M)
-- [ ] T23 Taymerni yashirish + 5 daqiqa ogohlantirish (S)
-- [ ] T18 Review filtri: Hammasi/Xatolar/Tashlab ketilgan (S)
-- [ ] T26 Granulyar haptik iyerarxiya (S)
-- [ ] T34 Bosqichli natija reveal + darajali nishonlash (S)
-- [ ] T35 In-session kombo (faqat mashq rejimida) (S)
-- [ ] T19 Oldingi urinish bilan trend delta (previousPercentage) (S+)
-- [ ] T25 Variant eliminator (long-press strikethrough) (S)
+## 5-bosqich — Imtihon-sim va sayqal — ✅ BAJARILDI (b74b0ce + fullscreen commit, 7/7 server verify)
+- [x] T13 To'liq CBT semantikasi (attestatsiya/max20: reveal yo'q, javob o'zgartiriladi, neytral palitra, fullscreen+lockOrientation) (L)
+- [x] T21 Savolni belgilash (flag) + palitrada amber halqa + finish modal soni (S)
+- [x] T27 Bir martalik interfeys tutoriali (S)
+- [x] T8 Server-side per-attempt shuffle (meta seed, resume deterministik) (M)
+- [x] T23 Taymerni yashirish + 5 daqiqa majburiy ogohlantirish (S)
+- [x] T18 Review filtri: Hammasi/Xatolar/Tashlab ketilgan (S)
+- [x] T26 Granulyar haptik iyerarxiya (selection/warning/medium) (S)
+- [x] T34 Bosqichli natija reveal (count-up + kechikkan verdikt + Mukammal!) (S)
+- [x] T35 In-session kombo (faqat mashq rejimida) (S)
+- [x] T19 Oldingi urinish bilan trend delta (previousPercentage) (S+)
+- [x] T25 Variant eliminator (long-press strikethrough) (S)
 
 ## 6-bosqich — O'sish
 - [ ] T33 Telegram-native ulashish (savePreparedInlineMessage + shareMessage) (M)
