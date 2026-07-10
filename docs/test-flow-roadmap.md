@@ -50,8 +50,13 @@
 - [x] T19 Oldingi urinish bilan trend delta (previousPercentage) (S+)
 - [x] T25 Variant eliminator (long-press strikethrough) (S)
 
-## 6-bosqich — O'sish
-- [ ] T33 Telegram-native ulashish (savePreparedInlineMessage + shareMessage) (M)
+## 6-bosqich — O'sish — ✅ BAJARILDI (jonli prepared-message verify)
+- [x] T33 Telegram-native ulashish (savePreparedInlineMessage + shareMessage) (M)
+
+## 🏁 YAKUN: 35/35 band bajarildi (2026-07-10)
+Bosqich commitlari: 1) 367a7b4 · 2) 3f867c8 · 3) 2dc5750 · 4) a7f158a · 5) b74b0ce+66e2e44 · 6) T33.
+Kontent-qarzlar (kod emas): savollarga topicId biriktirish (T17 to'liq ishlashi uchun),
+Question.explanation matnlarini to'ldirish (T10), attestatsiya-kind testlar yaratish (T13 CBT).
 
 ## Rad etilgan
 - T20 per-savol vaqt tahlili — erkin navigatsiyada answeredAt farqi soxta ko'rsatkich (CONFLICT).
