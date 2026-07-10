@@ -606,5 +606,14 @@ export const messages = {
   review_unavailable: "Savollar bo‘yicha batafsil tahlil hozircha mavjud emas. Umumiy natijangiz yuqorida ko‘rsatilgan.",
   back_results: "Natijaga qaytish",
   all_word: "Barchasi",
+  // [TF-2] Mehnat himoyasi
+  err_load: "Yuklab bo‘lmadi",
+  err_retry: "Qayta urinish",
+  run_submit_err: "Javob yuborilmadi — internetni tekshirib, qayta bosing",
+  run_finish_err: "Yakunlab bo‘lmadi — qayta urining",
+  resume_title: "Yakunlanmagan test bor",
+  resume_sub: "{answered}/{total} savolga javob berilgan",
+  resume_go: "Davom ettirish",
+  resume_later: "Keyinroq",
   tests_banner: "Bilimingizni sinang va reytingda yuqoriga chiqing",
 } as const satisfies Record<string, string>;

@@ -175,6 +175,10 @@ export function getTestCollection(id: string, lang: string): Promise<TestCollect
 export function startAttempt(testId: string, lang: string): Promise<AttemptStart> {
   return req<AttemptStart>("/attempts/start", jsonPost({ testId, lang }));
 }
+/** [T2] Yakunlanmagan urinish (resume) — yo'q bo'lsa null */
+export function getActiveAttempt(lang: string): Promise<AttemptStart | null> {
+  return req<AttemptStart | null>(`/attempts/active?lang=${lang}`);
+}
 export function submitAnswer(attemptId: string, questionId: string, optionId: string): Promise<AnswerResult> {
   return req<AnswerResult>(`/attempts/${attemptId}/answer`, jsonPost({ questionId, optionId }));
 }

@@ -48,20 +48,29 @@ export function Tests({
   const hasPremium = isAdmin(user) || user?.isPremium === true;
 
   const [collections, setCollections] = useState<TestCollectionListItem[]>([]);
+  // [T9] Xato jim yutilmaydi — halol banner + retry
+  const [colErr, setColErr] = useState(false);
+  const [colTick, setColTick] = useState(0);
   useEffect(() => {
     let alive = true;
     void (async () => {
       try {
         const rows = await getTestCollections(lang);
-        if (alive) setCollections(rows);
+        if (alive) {
+          setCollections(rows);
+          setColErr(false);
+        }
       } catch {
-        if (alive) setCollections([]);
+        if (alive) {
+          setCollections([]);
+          setColErr(true);
+        }
       }
     })();
     return () => {
       alive = false;
     };
-  }, [lang]);
+  }, [lang, colTick]);
 
   const kinds = useMemo(() => {
     const set = new Set<string>();
@@ -112,6 +121,31 @@ export function Tests({
             ))}
           </div>
         </>
+      )}
+
+      {/* [T9] To'plamlar yuklanmadi — halol xato + retry */}
+      {colErr && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            background: "var(--wrong-bg)",
+            border: "1px solid var(--border)",
+            borderRadius: 14,
+            padding: "11px 13px",
+            marginBottom: 14,
+          }}
+        >
+          <Icon name="xCircle" color="#ef4444" size={18} />
+          <span style={{ flex: 1, fontSize: 12.5, color: "var(--live)", fontWeight: 700 }}>{t(lang, "err_load")}</span>
+          <button
+            onClick={() => setColTick((n) => n + 1)}
+            style={{ border: "none", borderRadius: 10, background: "var(--surface)", color: "var(--text)", fontWeight: 800, fontSize: 12, padding: "7px 12px", cursor: "pointer" }}
+          >
+            {t(lang, "err_retry")}
+          </button>
+        </div>
       )}
 
       {/* Kategoriya chip'lari (segmented) */}

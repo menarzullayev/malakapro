@@ -582,5 +582,14 @@ export const messages: Translations = {
   review_unavailable: "A detailed per-question review isn't available yet. Your overall result is shown above.",
   back_results: "Back to result",
   all_word: "All",
+  // [TF-2] Work protection
+  err_load: "Failed to load",
+  err_retry: "Retry",
+  run_submit_err: "Answer not sent — check your connection and tap again",
+  run_finish_err: "Couldn't finish — try again",
+  resume_title: "You have an unfinished test",
+  resume_sub: "{answered}/{total} questions answered",
+  resume_go: "Continue",
+  resume_later: "Later",
   tests_banner: "Test your knowledge and climb the ranking",
 };

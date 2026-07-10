@@ -4,7 +4,7 @@ import { Icon } from "../icons";
 import { t } from "../i18n";
 import type { Lang } from "../i18n";
 import { mm, softColor } from "../theme";
-import { haptic } from "../telegram";
+import { haptic, setClosingConfirmation } from "../telegram";
 import { submitAnswer, finishAttempt } from "../api";
 import type { AttemptStart, FinishResult, Option } from "../types";
 
@@ -42,11 +42,26 @@ export function TestRun({
 }) {
   const questions = attempt.questions;
   const total = questions.length;
-  const [i, setI] = useState(0);
-  const [answers, setAnswers] = useState<(Answer | undefined)[]>(() => new Array(total).fill(undefined));
+  // [T2] Resume: oldin berilgan javoblar tiklanadi, kursor birinchi javobsiz savolda
+  const initialAnswers = useMemo(() => {
+    const arr: (Answer | undefined)[] = new Array(total).fill(undefined);
+    for (const a of attempt.answers ?? []) {
+      const idx = questions.findIndex((qq) => qq.id === a.questionId);
+      if (idx >= 0) arr[idx] = { picked: a.optionId, ok: a.isCorrect };
+    }
+    return arr;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attempt.attemptId]);
+  const [i, setI] = useState(() => {
+    const first = initialAnswers.findIndex((a) => a == null);
+    return first >= 0 ? first : 0;
+  });
+  const [answers, setAnswers] = useState<(Answer | undefined)[]>(initialAnswers);
   const [busy, setBusy] = useState(false);
   const [finishModal, setFinishModal] = useState(false);
   const [finishing, setFinishing] = useState(false);
+  // [T5] Tarmoq xatosi banneri: "submit" — javob ketmadi, "finish" — yakunlab bo'lmadi
+  const [netErr, setNetErr] = useState<null | "submit" | "finish">(null);
   // [T3] Taymer server deadline'idan hisoblanadi (dekrement emas — background'da
   // setTimeout throttle drift bermasin). serverNow bilan client soati korreksiyalanadi.
   const deadlineMs = useMemo(() => {
@@ -68,6 +83,20 @@ export function TestRun({
 
   const finishRef = useRef(onDone);
   finishRef.current = onDone;
+
+  // [T4] Aktiv urinish paytida: yopishdan oldin tasdiq + Telegram Back → finish modal
+  useEffect(() => {
+    setClosingConfirmation(true);
+    const onBack = () => {
+      haptic("light");
+      setFinishModal((open) => !open);
+    };
+    window.addEventListener("mp:test-back", onBack);
+    return () => {
+      setClosingConfirmation(false);
+      window.removeEventListener("mp:test-back", onBack);
+    };
+  }, []);
 
   // [T3] Countdown — har soniya va visibility qaytganda deadline'dan QAYTA hisoblanadi;
   // 0 ga yetganda avto-yakunlash.
@@ -92,6 +121,7 @@ export function TestRun({
   async function pick(optId: string) {
     if (busy || revealed) return;
     setBusy(true);
+    setNetErr(null);
     try {
       const res = await submitAnswer(attempt.attemptId, q.id, optId);
       // [T1] Server deadline'i o'tgan — javob qabul qilinmadi, natijaga o'tamiz
@@ -105,6 +135,10 @@ export function TestRun({
         return next;
       });
       haptic(res.isCorrect ? "success" : "error");
+    } catch {
+      // [T5] Javob YOZILMADI — foydalanuvchi qayta bosishi mumkin (holat o'zgarmadi)
+      setNetErr("submit");
+      haptic("warning");
     } finally {
       setBusy(false);
     }
@@ -113,12 +147,17 @@ export function TestRun({
   async function doFinish() {
     if (finishing) return;
     setFinishing(true);
+    setNetErr(null);
     try {
       const r = await finishAttempt(attempt.attemptId);
+      setFinishModal(false);
       finishRef.current(r);
+    } catch {
+      // [T5] Yakunlab bo'lmadi — urinish serverda ochiq qoladi, retry taklif qilamiz
+      setNetErr("finish");
+      haptic("warning");
     } finally {
       setFinishing(false);
-      setFinishModal(false);
     }
   }
 
@@ -204,7 +243,7 @@ export function TestRun({
             <div
               style={{
                 height: "100%",
-                width: `${Math.round(((i + 1) / total) * 100)}%`,
+                width: `${total > 0 ? Math.round(((i + 1) / total) * 100) : 0}%`,
                 borderRadius: 999,
                 background: "linear-gradient(90deg,#2AABEE,#6366f1)",
                 transition: "width .3s ease",
@@ -288,13 +327,54 @@ export function TestRun({
                     fontSize: 13,
                   }}
                 >
-                  {LETTERS[idx]}
+                  {LETTERS[idx] ?? idx + 1}
                 </span>
                 <span style={{ flex: 1, textAlign: "left", fontSize: 14.5, lineHeight: 1.4 }}>{o.text}</span>
                 <span style={{ fontSize: 17, flex: "none", fontWeight: 800 }}>{mark}</span>
               </button>
             );
           })}
+
+          {/* [T5] Tarmoq xatosi banneri — javob yo'qolgani halol aytiladi */}
+          {netErr && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                marginTop: 6,
+                padding: 12,
+                borderRadius: 14,
+                background: "var(--wrong-bg)",
+                color: "var(--live)",
+                animation: "mpRise .25s ease both",
+              }}
+            >
+              <Icon name="xCircle" color="#ef4444" size={20} />
+              <div style={{ flex: 1, fontSize: 12.5, fontWeight: 700, lineHeight: 1.4 }}>
+                {t(lang, netErr === "submit" ? "run_submit_err" : "run_finish_err")}
+              </div>
+              {netErr === "finish" && (
+                <button
+                  onClick={() => void doFinish()}
+                  disabled={finishing}
+                  style={{
+                    flex: "none",
+                    border: "none",
+                    borderRadius: 10,
+                    background: "var(--live)",
+                    color: "#fff",
+                    fontWeight: 800,
+                    fontSize: 12,
+                    padding: "8px 12px",
+                    cursor: "pointer",
+                  }}
+                >
+                  {t(lang, "err_retry")}
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Fikr-mulohaza banneri */}
           {revealed && (
@@ -461,6 +541,11 @@ export function TestRun({
                 <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4 }}>{t(lang, "fin_unanswered")}</div>
               </div>
             </div>
+            {netErr === "finish" && (
+              <div style={{ marginTop: 12, fontSize: 12, fontWeight: 700, color: "var(--live)", textAlign: "center" }}>
+                {t(lang, "run_finish_err")}
+              </div>
+            )}
             <button
               onClick={() => void doFinish()}
               disabled={finishing}

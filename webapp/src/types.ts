@@ -60,6 +60,9 @@ export interface AttemptStart {
   deadlineAt: string | null;
   /** [T3] client soat-skew korreksiyasi uchun server vaqti */
   serverNow: string;
+  /** [T2] resume: oldin berilgan javoblar (submit paytida oshkor bo'lgan isCorrect bilan) */
+  resumed?: boolean;
+  answers?: { questionId: string; optionId: string; isCorrect: boolean }[];
   id: string;
   title: string;
   timeLimit: number;

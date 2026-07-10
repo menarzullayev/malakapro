@@ -36,6 +36,11 @@ export class TestsController {
     return this.tests.startAttempt(req.user.sub, b.testId, b.lang ?? "uz");
   }
 
+  @Get("attempts/active")
+  active(@Req() req: { user: { sub: string } }, @Query("lang") lang = "uz") {
+    return this.tests.activeAttempt(req.user.sub, lang);
+  }
+
   @Post("attempts/:id/answer")
   answer(
     @Req() req: { user: { sub: string } },

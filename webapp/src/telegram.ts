@@ -67,10 +67,24 @@ export interface TgWebApp {
   // Ulashish
   openTelegramLink?: (url: string) => void;
   shareToStory?: (mediaUrl: string, params?: { text?: string; widget_link?: { url: string; name?: string } }) => void;
+  // [Bot API 6.2] Yopishdan oldin tasdiq (aktiv urinish himoyasi, T4)
+  enableClosingConfirmation?: () => void;
+  disableClosingConfirmation?: () => void;
 }
 
 export function getTelegram(): TgWebApp | undefined {
   return (window as unknown as { Telegram?: { WebApp?: TgWebApp } }).Telegram?.WebApp;
+}
+
+/** [T4] Mini App'ni yopishdan oldin tasdiq so'rash (aktiv test paytida yoqiladi). */
+export function setClosingConfirmation(on: boolean): void {
+  const tg = getTelegram();
+  try {
+    if (on) tg?.enableClosingConfirmation?.();
+    else tg?.disableClosingConfirmation?.();
+  } catch {
+    /* eski client — jim o'tamiz */
+  }
 }
 
 /** Fullscreen (Bot API 8.0) qo'llab-quvvatlanadimi — versiya + metod mavjudligi. */

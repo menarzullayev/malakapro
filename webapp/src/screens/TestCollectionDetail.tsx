@@ -30,6 +30,8 @@ export function TestCollectionDetail({
 }) {
   const [detail, setDetail] = useState<TestCollectionDetailType | null>(null);
   const [loading, setLoading] = useState(true);
+  // [T9] Bo'sh oq ekran o'rniga halol xato + retry
+  const [tick, setTick] = useState(0);
   const hasPremium = isAdmin(user) || user?.isPremium === true;
 
   useEffect(() => {
@@ -48,7 +50,7 @@ export function TestCollectionDetail({
     return () => {
       alive = false;
     };
-  }, [collectionId, lang]);
+  }, [collectionId, lang, tick]);
 
   return (
     <div
@@ -73,6 +75,20 @@ export function TestCollectionDetail({
           </button>
 
           {loading && <div style={{ textAlign: "center", padding: "40px 20px", color: "var(--faint)", fontSize: 13 }}>{t(lang, "loading")}</div>}
+
+          {/* [T9] Yuklab bo'lmadi — halol xato + retry */}
+          {!loading && !detail && (
+            <div style={{ textAlign: "center", padding: "40px 20px" }}>
+              <Icon name="xCircle" color="#ef4444" size={30} />
+              <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text)", marginTop: 10 }}>{t(lang, "err_load")}</div>
+              <button
+                onClick={() => setTick((n) => n + 1)}
+                style={{ marginTop: 14, border: "none", borderRadius: 12, background: "var(--brand)", color: "#fff", fontWeight: 800, fontSize: 13.5, padding: "11px 22px", cursor: "pointer" }}
+              >
+                {t(lang, "err_retry")}
+              </button>
+            </div>
+          )}
 
           {!loading && detail && (
             <>

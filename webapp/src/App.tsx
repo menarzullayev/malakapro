@@ -17,6 +17,7 @@ import {
   getTests,
   login,
   startAttempt,
+  getActiveAttempt,
   startSimulator,
   submitAnswer,
 } from "./api";
@@ -241,6 +242,8 @@ function AppInner() {
   const [materials, setMaterials] = useState<MaterialModuleListItem[]>([]);
   const [liveTests, setLiveTests] = useState<LiveTestListItem[]>([]);
   const [screen, setScreen] = useState<Screen>({ name: "list" });
+  // [T2] Yakunlanmagan urinish — kirishda serverdan tekshiriladi, taklif modali
+  const [resume, setResume] = useState<AttemptStart | null>(null);
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [density, setDensity] = useState<"comfortable" | "compact">("comfortable");
   const [fullscreen, setFullscreen] = useState(false);
@@ -442,8 +445,12 @@ function AppInner() {
         if (screen.result) setScreen({ name: "result", result: screen.result });
         else setScreen({ name: "list" });
         break;
-      case "result":
       case "test":
+        // [T4] Aktiv test paytida Back = tark etish EMAS — runner'dagi yakunlash
+        // modalini ochamiz (urinish serverda osilib qolmasin)
+        window.dispatchEvent(new CustomEvent("mp:test-back"));
+        break;
+      case "result":
       case "collection-detail":
         setScreen({ name: "tests" });
         break;
@@ -474,6 +481,23 @@ function AppInner() {
         setScreen({ name: "list" });
     }
   }
+
+  // [T2] Kirishda aktiv (yakunlanmagan) urinish bormi — resume taklifi.
+  useEffect(() => {
+    if (phase !== "ready" || !onboarded) return;
+    let alive = true;
+    void getActiveAttempt(lang)
+      .then((a) => {
+        if (alive && a) setResume(a);
+      })
+      .catch(() => {
+        /* resume taklifi ixtiyoriy — xatoda jim */
+      });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, onboarded]);
 
   // [FIX-5] Telegram native BackButton — "list"dan tashqari barcha ekranlarda.
   // Onboarding hali tugamagan bo'lsa — BackButton'ni butunlay Onboarding o'zi
@@ -974,6 +998,43 @@ function AppInner() {
   }
   // Bosh ekran — spec Home dashboard (eski tugmalar ro'yxati o'rniga).
   return (
+    <>
+    {/* [T2] Yakunlanmagan urinish taklifi — faqat bosh ekranda */}
+    {resume && (
+      <div
+        style={{ position: "fixed", inset: 0, zIndex: 40, background: "rgba(0,0,0,.5)", display: "grid", placeItems: "center", padding: 24 }}
+      >
+        <div
+          style={{
+            width: "100%", maxWidth: 340, background: "var(--surface)", border: "1px solid var(--border)",
+            borderRadius: 22, padding: 22, boxShadow: "0 24px 60px rgba(0,0,0,.35)", animation: "mpPop .3s ease both",
+            textAlign: "center", color: "var(--text)",
+          }}
+        >
+          <div style={{ fontSize: 34 }}>⏳</div>
+          <div style={{ fontSize: 18, fontWeight: 850, marginTop: 6 }}>{t(lang, "resume_title")}</div>
+          <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6, lineHeight: 1.5 }}>
+            {resume.title} — {t(lang, "resume_sub", { answered: String(resume.answers?.length ?? 0), total: String(resume.questions.length) })}
+          </div>
+          <button
+            onClick={() => {
+              const a = resume;
+              setResume(null);
+              setScreen({ name: "test", attempt: a });
+            }}
+            style={{ width: "100%", marginTop: 16, border: "none", borderRadius: 14, background: "var(--brand)", color: "#fff", fontWeight: 800, fontSize: 15, padding: 14, cursor: "pointer" }}
+          >
+            {t(lang, "resume_go")}
+          </button>
+          <button
+            onClick={() => setResume(null)}
+            style={{ width: "100%", marginTop: 9, border: "none", borderRadius: 14, background: "var(--surface-2)", color: "var(--text)", fontWeight: 700, fontSize: 14, padding: 13, cursor: "pointer" }}
+          >
+            {t(lang, "resume_later")}
+          </button>
+        </div>
+      </div>
+    )}
     <Home
       lang={lang}
       user={user}
@@ -1005,6 +1066,7 @@ function AppInner() {
       onGoReyting={() => setScreen({ name: "reyting" })}
       onGoPremium={() => setScreen({ name: "premium" })}
     />
+    </>
   );
   })();
 

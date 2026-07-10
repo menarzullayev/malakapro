@@ -167,6 +167,20 @@ export class TestsService {
       where: { id: testId, isDeleted: false, isActive: true },
     });
     if (!test) throw new NotFoundException("Test topilmadi");
+    // [T2] Mavjud in_progress urinish bo'lsa — yangisini ochmaymiz, O'SHANI qaytaramiz
+    // (TMA swipe-down'da mehnat yo'qolmasin); muddati o'tgan bo'lsa avval yakunlaymiz.
+    const existing = await this.prisma.attempt.findFirst({
+      where: { userId, testId, status: "in_progress" },
+      orderBy: { startedAt: "desc" },
+    });
+    if (existing) {
+      const dl = this.deadlineOf(existing.startedAt, test.timeLimit);
+      if (dl && Date.now() > dl.getTime() + DEADLINE_GRACE_MS) {
+        await this.finalizeAttempt(existing.id);
+      } else {
+        return this.attemptPayload(existing, test.timeLimit, lang, true);
+      }
+    }
     // [FIX-1] Paywall — server fail-closed: pullik (demo bo'lmagan) testga faqat premium/admin
     if (test.tier !== "free" && !test.isDemo) {
       const u = await this.prisma.user.findUnique({
@@ -179,16 +193,65 @@ export class TestsService {
     const attempt = await this.prisma.attempt.create({
       data: { userId, testId, kind: test.kind, status: "in_progress" },
     });
-    const detail = await this.loadTestDetail(testId, lang);
-    // [T1/T3] Deadline server tomonda rasmiylashadi; serverNow — client soat-skew korreksiyasi uchun
-    const deadline = this.deadlineOf(attempt.startedAt, test.timeLimit);
+    return this.attemptPayload(attempt, test.timeLimit, lang, false);
+  }
+
+  /**
+   * [T2] Urinish payload'i — savollar + (resume'da) berilgan javoblar.
+   * Javoblarda faqat allaqachon submit paytida oshkor bo'lgan isCorrect bor — adolatga mos.
+   */
+  private async attemptPayload(
+    attempt: { id: string; testId: string | null; startedAt: Date },
+    timeLimit: number | null | undefined,
+    lang: string,
+    resumed: boolean,
+  ) {
+    const detail = await this.loadTestDetail(attempt.testId ?? "", lang);
+    const deadline = this.deadlineOf(attempt.startedAt, timeLimit);
+    let answers: { questionId: string; optionId: string; isCorrect: boolean }[] = [];
+    if (resumed) {
+      const logs = await this.prisma.answerLog.findMany({
+        where: { attemptId: attempt.id },
+        orderBy: { answeredAt: "asc" },
+      });
+      const last = new Map<string, (typeof logs)[number]>();
+      for (const a of logs) last.set(a.questionId, a); // asc — oxirgisi qoladi
+      answers = [...last.values()]
+        .filter((a) => a.optionId)
+        .map((a) => ({ questionId: a.questionId, optionId: a.optionId as string, isCorrect: a.isCorrect }));
+    }
     return {
       attemptId: attempt.id,
       startedAt: attempt.startedAt,
       deadlineAt: deadline ? deadline.toISOString() : null,
       serverNow: new Date().toISOString(),
+      resumed,
+      answers,
       ...detail,
     };
+  }
+
+  /**
+   * [T2] Foydalanuvchining aktiv (in_progress) urinishi — resume uchun.
+   * Muddati o'tganlar lazy yakunlanadi; topilmasa null.
+   */
+  async activeAttempt(userId: string, lang: string) {
+    const open = await this.prisma.attempt.findMany({
+      where: { userId, status: "in_progress", testId: { not: null } },
+      orderBy: { startedAt: "desc" },
+      include: { test: { select: { timeLimit: true, isDeleted: true, isActive: true } } },
+      take: 10,
+    });
+    for (const a of open) {
+      if (!a.test || a.test.isDeleted) continue;
+      const dl = this.deadlineOf(a.startedAt, a.test.timeLimit);
+      if (dl && Date.now() > dl.getTime() + DEADLINE_GRACE_MS) {
+        await this.finalizeAttempt(a.id);
+        continue;
+      }
+      return this.attemptPayload(a, a.test.timeLimit, lang, true);
+    }
+    return null;
   }
 
   /** [T1] timeLimit>0 bo'lsa deadline; aks holda null. */
