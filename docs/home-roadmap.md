@@ -31,21 +31,24 @@
       (shareToStory, media = yangi PUBLIC GET /certificates/:code/qr.png — real 512px QR PNG,
       widget_link verify sahifaga). Boy PNG-karta generatsiyasi keyingi sayqal sifatida qoldi
 
-## FAZA B — Strategik (№14-21, 23)
-- [ ] №14 Bot re-engagement (cron + streak/live/vazifa xabarlari, opt-out, deep-link)
+## FAZA B — Strategik (№14-21, 23) — ✅ BAJARILDI
+- [x] №14 Bot re-engagement (soatlik tsikl + streak/live/takrorlash, opt-out, deep-link) — 5bd54c0
 - [x] №16 Zaif mavzular paneli — GET /user/weak-topics + Home kartasi (ca54084)
-- [ ] №15 Kunlik vazifalar — 3 quest + claim (server-verified)
+- [x] №15 Kunlik vazifalar — 3 quest + claim (server-verified) — 51e4f89
 - [x] №19 Readiness skori — GET /user/readiness + Home gauge (formula UI'da ochiq)
-- [ ] №21 E'lonlar banneri (Announcement jadvali + admin CRUD)
-- [ ] №20 Streak freeze (haftada 1; kalendarda ochiq belgi)
-- [ ] №23 Faollik kalendari (heatmap) + 7 kunlik progressiv mukofot
-- [ ] №18 Takrorlash navbati (xato savollar, spaced repetition)
-- [ ] №17 Tayyorgarlik yo'li (path — eng katta qayta-dizayn)
+- [x] №21 E'lonlar banneri (Announcement + admin CRUD + Home banner) — 51e4f89
+- [x] №20 Streak freeze (haftada 1 + bonus; kalendarda ochiq ko'k belgi) — 51e4f89
+- [x] №23 Faollik kalendari (84 kun heatmap) + 7 kunlik quest seriyasi → +1 freeze — 51e4f89
+- [x] №18 Takrorlash navbati → test-flow T11 (a7f158a)
+- [x] №17 Tayyorgarlik yo'li (material→dars→test→sim, real progress) — 5c36dd7
 
-## FAZA C — Og'ir toplar (baza kichikligini hisobga olib oxirida)
-- [ ] №24 Mashq rejimi (practice-attempt + explanation maydoni)
-- [ ] №22 Jamoa/maktab musobaqasi (Group modeli + jamoa reytingi)
-- [ ] №25 Liga tizimi (feature flag — faol baza chegaradan oshganda yoqiladi)
+## FAZA C — Og'ir toplar — ✅ BAJARILDI
+- [x] №24 Mashq rejimi (practice-attempt + explanation) → test-flow T10 (a7f158a)
+- [x] №22 Jamoa/maktab musobaqasi (Group + kod + jamoa reytingi)
+- [x] №25 Liga tizimi (divizionlar, LEAGUES_ENABLED flag ortida)
+
+## 🏁 YAKUN: 25/25 band bajarildi (2026-07-10)
+Har band jonli verify bilan. Liga (№25) faol baza o'sganda `LEAGUES_ENABLED=1` bilan yoqiladi.
 
 ## Bajarilganlar jurnali
 (har band tugagach commit hash bilan shu yerga ko'chadi)
