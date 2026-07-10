@@ -16,6 +16,8 @@ import {
   adminListUsers,
   adminListCollections,
   adminDeleteCollection,
+  adminListAnnouncements,
+  adminDeleteAnnouncement,
 } from "../api";
 import { ADMIN_META, tierLabel, tierCol, type AdminEntity } from "./Admin";
 
@@ -72,6 +74,15 @@ export function AdminList({
         } else if (entity === "live") {
           const items = await getLiveTests(lang);
           r = items.map((x) => ({ id: x.id, title: x.name, meta: `${x.scheduledTime ? new Date(x.scheduledTime).toLocaleString() : "—"} · ${x.questionCount} ${t(lang, "admin_word_questions")} · ${x.basePoints} ${t(lang, "admin_word_points")}`, tier: x.tier }));
+        } else if (entity === "announce") {
+          // [№21] E'lonlar ro'yxati (real backend)
+          const items = await adminListAnnouncements();
+          r = items.map((x) => ({
+            id: x.id,
+            title: x.title,
+            meta: `${x.isActive ? t(lang, "admin_coll_active") : t(lang, "admin_coll_inactive")}${x.body ? " · " + x.body.slice(0, 40) : ""}`,
+            tier: "free",
+          }));
         } else if (entity === "collections") {
           const items = await adminListCollections();
           r = items.map((x) => ({
@@ -112,6 +123,7 @@ export function AdminList({
       else if (entity === "materials") await adminDeleteMaterialModule(rowId);
       else if (entity === "live") await adminDeleteLiveTest(rowId);
       else if (entity === "collections") await adminDeleteCollection(rowId);
+      else if (entity === "announce") await adminDeleteAnnouncement(rowId);
       else return; // users — DELETE endpoint yo'q
       setRows((rs) => (rs || []).filter((r) => r.id !== rowId));
       setToast(t(lang, "admin_deleted"));

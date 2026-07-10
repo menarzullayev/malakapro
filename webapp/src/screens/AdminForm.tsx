@@ -32,6 +32,10 @@ import {
   adminDeleteCollection,
   adminListCollections,
   getTestCollection,
+  adminListAnnouncements,
+  adminCreateAnnouncement,
+  adminUpdateAnnouncement,
+  adminDeleteAnnouncement,
 } from "../api";
 import { getDraftQuestions, resetDraftQuestions } from "./adminDraft";
 
@@ -76,7 +80,7 @@ const label: CSSProperties = { fontSize: 12, fontWeight: 700, color: "var(--mute
 const field: CSSProperties = { width: "100%", border: "1px solid var(--border)", borderRadius: 12, padding: "12px 13px", fontSize: 14, background: "var(--surface)", color: "var(--text)", outline: "none", fontFamily: "inherit" };
 
 /** Backend'da UPDATE (PATCH meta) qo'llab-quvvatlanadigan entity'lar. */
-const SUPPORTS_UPDATE: AdminEntity[] = ["tests", "sims", "courses", "materials", "live", "collections"];
+const SUPPORTS_UPDATE: AdminEntity[] = ["tests", "sims", "courses", "materials", "live", "collections", "announce"];
 
 export function AdminForm({
   lang,
@@ -175,6 +179,11 @@ export function AdminForm({
               collTestIds: detail?.tests.map((t2) => t2.id) ?? [],
             }));
           }
+        } else if (entity === "announce") {
+          // [№21] E'lon tahriri
+          const rows = await adminListAnnouncements();
+          const x = rows.find((r) => r.id === id);
+          if (x && alive) setF((p) => ({ ...p, title: x.title, desc: x.body ?? "", pub: x.isActive }));
         } else if (isUsers) {
           const { rows } = await adminListUsers({ pageSize: 100 });
           const x = rows.find((r) => r.id === id);
@@ -203,7 +212,7 @@ export function AdminForm({
   async function save() {
     if (!canSave || saving) return;
     if (!isUsers) {
-      const primary = (entity === "tests" || entity === "courses" || entity === "collections" ? f.title : f.name) ?? "";
+      const primary = (entity === "tests" || entity === "courses" || entity === "collections" || entity === "announce" ? f.title : f.name) ?? "";
       if (!editing && !primary.trim()) {
         flash(t(lang, "admin_name_required"));
         return;
@@ -302,6 +311,18 @@ export function AdminForm({
             testIds: f.collTestIds ?? [],
           });
         }
+      } else if (entity === "announce") {
+        if (editing) {
+          await adminUpdateAnnouncement(id!, {
+            isActive: f.pub,
+            translations: [{ lang: "uz", title: (f.title || "").trim(), body: (f.desc || "").trim() || null }],
+          });
+        } else {
+          await adminCreateAnnouncement({
+            isActive: f.pub,
+            translations: [{ lang: "uz", title: f.title!.trim(), body: (f.desc || "").trim() || null }],
+          });
+        }
       } else if (isUsers && editing) {
         await adminUpdateUser(id!, {
           role: isSuperadmin ? f.role : undefined,
@@ -328,6 +349,7 @@ export function AdminForm({
       else if (entity === "materials") await adminDeleteMaterialModule(id);
       else if (entity === "live") await adminDeleteLiveTest(id);
       else if (entity === "collections") await adminDeleteCollection(id);
+      else if (entity === "announce") await adminDeleteAnnouncement(id);
       onCancel();
     } catch {
       /* xato toast api.ts orqali */
@@ -451,6 +473,18 @@ export function AdminForm({
               <Toggle on={!!f.isBlocked} onClick={() => set("isBlocked", !f.isBlocked)} titleKey="admin_u_blocked" subKey="admin_u_blocked_sub" />
             </>
           )}
+          {entity === "announce" && (
+            <>
+              <div style={{ marginBottom: 13 }}>
+                <div style={label}>{t(lang, "admin_f_title")}</div>
+                <input value={f.title || ""} onChange={(e) => set("title", e.target.value)} placeholder={t(lang, "admin_ph_ann")} style={field} />
+              </div>
+              <div style={{ marginBottom: 13 }}>
+                <div style={label}>{t(lang, "admin_f_desc")}</div>
+                <input value={f.desc || ""} onChange={(e) => set("desc", e.target.value)} placeholder={t(lang, "admin_ph_ann_body")} style={field} />
+              </div>
+            </>
+          )}
           {showTitleField && entity === "tests" && (
             <div style={{ marginBottom: 13 }}>
               <div style={label}>{t(lang, "admin_f_title")}</div>
@@ -566,7 +600,7 @@ export function AdminForm({
           )}
 
           {/* tier — to'plamlarда tarif tushunchasi yo'q */}
-          {!isUsers && entity !== "collections" && (
+          {!isUsers && entity !== "collections" && entity !== "announce" && (
             <div style={{ marginBottom: 13 }}>
               <div style={label}>{t(lang, "admin_f_tier")}</div>
               <Seg opts={tierOpts} cur={f.tier} onPick={(k) => set("tier", k)} />

@@ -176,4 +176,25 @@ export class AdminController {
   ) {
     return this.admin.updateUser(id, dto, req.user.role === "superadmin");
   }
+
+  // ─────────────── [№21] E'lonlar ───────────────
+  @Get("announcements")
+  listAnnouncements() {
+    return this.admin.listAnnouncements();
+  }
+
+  @Post("announcements")
+  createAnnouncement(@Body() dto: Parameters<AdminService["createAnnouncement"]>[0]) {
+    return this.admin.createAnnouncement(dto);
+  }
+
+  @Patch("announcements/:id")
+  updateAnnouncement(@Param("id") id: string, @Body() dto: Parameters<AdminService["updateAnnouncement"]>[1]) {
+    return this.admin.updateAnnouncement(id, dto);
+  }
+
+  @Delete("announcements/:id")
+  deleteAnnouncement(@Param("id") id: string) {
+    return this.admin.deleteAnnouncement(id);
+  }
 }

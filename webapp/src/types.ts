@@ -851,3 +851,49 @@ export interface PracticeSummary {
   due: number;
   leeches: number;
 }
+
+// [№21] E'lonlar
+export interface AnnouncementItem {
+  id: string;
+  title: string;
+  body: string | null;
+}
+export interface AdminAnnouncementRow {
+  id: string;
+  isActive: boolean;
+  order: number;
+  startsAt: string | null;
+  endsAt: string | null;
+  title: string;
+  body: string | null;
+}
+
+// [№15/20/23] Questlar, freeze, kalendar
+export interface QuestItem {
+  key: string;
+  target: number;
+  progress: number;
+  done: boolean;
+}
+export interface QuestsState {
+  quests: QuestItem[];
+  allDone: boolean;
+  claimed: boolean;
+  claimable: boolean;
+  streak: number;
+  rewardIn: number;
+  rewardDays: number;
+}
+export interface FreezeStatus {
+  weeklyLeft: number;
+  bonus: number;
+}
+export interface CalendarDay {
+  day: string;
+  count: number;
+  frozen: boolean;
+}
+export interface ActivityCalendar {
+  days: CalendarDay[];
+  activeDays: number;
+}

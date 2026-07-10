@@ -21,6 +21,9 @@ model User {
   role       String    @default("user") // user | admin | superadmin
   isBlocked  Boolean   @default(false) @map("is_blocked") // admin bloklashi — login rad etiladi
   examDate   DateTime? @map("exam_date") // foydalanuvchi O'ZI kiritgan attestatsiya sanasi (countdown uchun)
+  notifyOptOut  Boolean   @default(false) @map("notify_opt_out") // [№14] re-engagement xabarlaridan voz kechish
+  lastReengageAt DateTime? @map("last_reengage_at") // [№14] kuniga max 1 xabar nazorati
+  bonusFreezes  Int       @default(0) @map("bonus_freezes") // [№23] 7-kunlik quest seriyasi mukofoti
   createdAt  DateTime  @default(now()) @map("created_at")
   updatedAt         DateTime           @updatedAt @map("updated_at")
   attempts          Attempt[]
@@ -36,6 +39,10 @@ model User {
   referredBy        Referral?          @relation("Referred")
   refreshTokens     RefreshToken[]
   reviewItems       ReviewItem[]
+  questClaims       DailyQuestClaim[]
+  freezeUses        StreakFreezeUse[]
+  ownedGroups       Group[]            @relation("GroupOwner")
+  groupMemberships  GroupMember[]
 
   @@map("users")
 }
@@ -271,6 +278,81 @@ model Attempt {
   answers    AnswerLog[]
 
   @@map("attempts")
+}
+
+// [№21] E'lonlar — admin CRUD, Home banneri (faol + sana oynasida)
+model Announcement {
+  id           String                    @id @default(uuid())
+  isActive     Boolean                   @default(true) @map("is_active")
+  order        Int                       @default(0)
+  startsAt     DateTime?                 @map("starts_at")
+  endsAt       DateTime?                 @map("ends_at")
+  isDeleted    Boolean                   @default(false) @map("is_deleted")
+  createdAt    DateTime                  @default(now()) @map("created_at")
+  updatedAt    DateTime                  @updatedAt @map("updated_at")
+  translations AnnouncementTranslation[]
+
+  @@map("announcements")
+}
+
+model AnnouncementTranslation {
+  id             String       @id @default(uuid())
+  announcementId String       @map("announcement_id")
+  lang           String
+  title          String
+  body           String?
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+
+  @@unique([announcementId, lang])
+  @@map("announcement_translations")
+}
+
+// [№15] Kunlik questlar bajarilgan kunlar (claim) — 7-kunlik seriya [№23] shu yerdan
+model DailyQuestClaim {
+  id     String @id @default(uuid())
+  userId String @map("user_id")
+  day    String // YYYY-MM-DD (UTC)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, day])
+  @@map("daily_quest_claims")
+}
+
+// [№20] Streak freeze ishlatilgan kunlar — kalendarda OCHIQ belgilanadi (halollik)
+model StreakFreezeUse {
+  id     String @id @default(uuid())
+  userId String @map("user_id")
+  day    String // YYYY-MM-DD (UTC) — muzlatilgan kun
+  source String @default("weekly") // weekly | bonus
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, day])
+  @@map("streak_freeze_uses")
+}
+
+// [№22] Jamoa/maktab guruhi — kod bilan qo'shilish, jamoa reytingi
+model Group {
+  id        String        @id @default(uuid())
+  name      String
+  code      String        @unique // qo'shilish kodi (6 belgi)
+  ownerId   String        @map("owner_id")
+  createdAt DateTime      @default(now()) @map("created_at")
+  owner     User          @relation("GroupOwner", fields: [ownerId], references: [id])
+  members   GroupMember[]
+
+  @@map("groups")
+}
+
+model GroupMember {
+  id       String   @id @default(uuid())
+  groupId  String   @map("group_id")
+  userId   String   @map("user_id")
+  joinedAt DateTime @default(now()) @map("joined_at")
+  group    Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@map("group_members")
 }
 
 // [T11/T14] Spaced-repetition takrorlash navbati — xato javob berilgan savollar.

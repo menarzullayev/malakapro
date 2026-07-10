@@ -53,6 +53,11 @@ import type {
   PaymentRequestItem,
   ProfileStats,
   PracticeSummary,
+  AnnouncementItem,
+  AdminAnnouncementRow,
+  QuestsState,
+  FreezeStatus,
+  ActivityCalendar,
   ReferralInfo,
   SimulatorChoiceResult,
   SimulatorFinishResult,
@@ -180,6 +185,47 @@ export function startAttempt(testId: string, lang: string, mode?: "practice"): P
 export function getActiveAttempt(lang: string): Promise<AttemptStart | null> {
   return req<AttemptStart | null>(`/attempts/active?lang=${lang}`);
 }
+// [№15/20/23] Questlar, freeze, kalendar
+export function getQuests(): Promise<QuestsState> {
+  return req<QuestsState>("/user/quests");
+}
+export function claimQuests(): Promise<{ claimed: boolean; streak: number; bonusFreeze: boolean }> {
+  return req<{ claimed: boolean; streak: number; bonusFreeze: boolean }>("/user/quests/claim", { method: "POST" });
+}
+export function getFreezeStatus(): Promise<FreezeStatus> {
+  return req<FreezeStatus>("/user/freeze");
+}
+export function useFreeze(): Promise<{ frozen: string; source: string }> {
+  return req<{ frozen: string; source: string }>("/user/freeze/use", { method: "POST" });
+}
+export function getActivityCalendar(): Promise<ActivityCalendar> {
+  return req<ActivityCalendar>("/user/calendar");
+}
+
+// [№21] E'lonlar
+export function getAnnouncements(lang: string): Promise<AnnouncementItem[]> {
+  return req<AnnouncementItem[]>(`/announcements?lang=${lang}`);
+}
+export function adminListAnnouncements(): Promise<AdminAnnouncementRow[]> {
+  return req<AdminAnnouncementRow[]>("/admin/announcements");
+}
+export function adminCreateAnnouncement(dto: {
+  order?: number;
+  isActive?: boolean;
+  translations: { lang: string; title: string; body?: string | null }[];
+}): Promise<{ id: string }> {
+  return req<{ id: string }>("/admin/announcements", jsonPost(dto));
+}
+export function adminUpdateAnnouncement(
+  id: string,
+  dto: { order?: number; isActive?: boolean; translations?: { lang: string; title: string; body?: string | null }[] },
+): Promise<{ id: string; updated: boolean }> {
+  return req<{ id: string; updated: boolean }>(`/admin/announcements/${id}`, { ...jsonPost(dto), method: "PATCH" });
+}
+export function adminDeleteAnnouncement(id: string): Promise<{ id: string; deleted: boolean }> {
+  return req<{ id: string; deleted: boolean }>(`/admin/announcements/${id}`, { method: "DELETE" });
+}
+
 // [TF-4] Mashq markazi
 export function getPracticeSummary(): Promise<PracticeSummary> {
   return req<PracticeSummary>("/practice/summary");

@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, Req, Res, UseGuards } from "@nestjs/common";
 import { JwtGuard } from "../auth/jwt.guard";
 import { UserService } from "./user.service";
+import { EngagementService } from "./engagement.service";
 
 /** Express Response'ning bizga kerak minimal qismi (rasm binary uzatish). */
 interface ImgResponseLike {
@@ -12,7 +13,10 @@ interface ImgResponseLike {
 @UseGuards(JwtGuard)
 @Controller()
 export class UserController {
-  constructor(private readonly users: UserService) {}
+  constructor(
+    private readonly users: UserService,
+    private readonly engagement: EngagementService,
+  ) {}
 
   /**
    * Profil surati proxy — leaderboard'дагi BOSHQA foydalanuvchilar avatarlari uchun.
@@ -45,6 +49,37 @@ export class UserController {
   @Get("user/daily-challenge")
   dailyChallenge(@Req() req: { user: { sub: string } }) {
     return this.users.dailyChallenge(req.user.sub);
+  }
+
+  // ─────────────── [№15/20/23] Questlar, freeze, kalendar ───────────────
+  @Get("user/quests")
+  quests(@Req() req: { user: { sub: string } }) {
+    return this.engagement.quests(req.user.sub);
+  }
+
+  @Post("user/quests/claim")
+  claimQuests(@Req() req: { user: { sub: string } }) {
+    return this.engagement.claimQuests(req.user.sub);
+  }
+
+  @Get("user/freeze")
+  freezeStatus(@Req() req: { user: { sub: string } }) {
+    return this.engagement.freezeStatus(req.user.sub);
+  }
+
+  @Post("user/freeze/use")
+  useFreeze(@Req() req: { user: { sub: string } }) {
+    return this.engagement.useFreeze(req.user.sub);
+  }
+
+  @Get("user/calendar")
+  calendar(@Req() req: { user: { sub: string } }) {
+    return this.engagement.calendar(req.user.sub);
+  }
+
+  @Get("announcements")
+  announcements(@Query("lang") lang = "uz") {
+    return this.users.announcements(lang);
   }
 
   @Get("user/count")

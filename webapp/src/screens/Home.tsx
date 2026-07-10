@@ -16,6 +16,12 @@ import {
   setExamDate,
   getWeakTopics,
   getPracticeSummary,
+  getAnnouncements,
+  getQuests,
+  claimQuests,
+  getFreezeStatus,
+  useFreeze,
+  getActivityCalendar,
   getReadiness,
 } from "../api";
 import { getTelegram, haptic, checkHomeScreenStatus, addToHomeScreen, shareViaTelegram } from "../telegram";
@@ -35,6 +41,10 @@ import type {
   WeakTopics,
   Readiness,
   PracticeSummary,
+  AnnouncementItem,
+  QuestsState,
+  FreezeStatus,
+  ActivityCalendar,
 } from "../types";
 
 /**
@@ -114,6 +124,12 @@ export function Home(props: HomeProps) {
   const [refLink, setRefLink] = useState<string | null>(null);
   const [weak, setWeak] = useState<WeakTopics | null>(null);
   const [prac, setPrac] = useState<PracticeSummary | null>(null); // [TF-4] mashq markazi
+  const [anns, setAnns] = useState<AnnouncementItem[]>([]); // [№21] e'lonlar
+  const [quests, setQuests] = useState<QuestsState | null>(null); // [№15]
+  const [freeze, setFreeze] = useState<FreezeStatus | null>(null); // [№20]
+  const [cal, setCal] = useState<ActivityCalendar | null>(null); // [№23]
+  const [claiming, setClaiming] = useState(false);
+  const [freezing, setFreezing] = useState(false);
   const [readiness, setReadiness] = useState<Readiness | null>(null);
   const [examDate, setExamDateState] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -123,7 +139,7 @@ export function Home(props: HomeProps) {
     let alive = true;
     void (async () => {
       try {
-        const [st, wk, all, dc, atts, ref, exam, wt, rd, ps] = await Promise.all([
+        const [st, wk, all, dc, atts, ref, exam, wt, rd, ps, an, qs, fz, cl] = await Promise.all([
           getUserStats(),
           getLeaderboard("week"),
           getLeaderboard("all"),
@@ -134,6 +150,10 @@ export function Home(props: HomeProps) {
           getWeakTopics(lang),
           getReadiness(),
           getPracticeSummary().catch(() => null), // [TF-4]
+          getAnnouncements(lang).catch(() => []), // [№21]
+          getQuests().catch(() => null), // [№15]
+          getFreezeStatus().catch(() => null), // [№20]
+          getActivityCalendar().catch(() => null), // [№23]
         ]);
         if (!alive) return;
         setStats(st);
@@ -147,6 +167,10 @@ export function Home(props: HomeProps) {
         setWeak(wt);
         setReadiness(rd);
         setPrac(ps);
+        setAnns(an);
+        setQuests(qs);
+        setFreeze(fz);
+        setCal(cl);
       } catch {
         /* real ma'lumot yuklanmadi — halol bo'sh-holat qoladi */
       } finally {
@@ -280,7 +304,8 @@ export function Home(props: HomeProps) {
   // ── №4: streak "xavf ostida" (real: seriya bor, bugungi vazifa bajarilmagan, kech) +
   //        milestone (7/30/100) bir martalik nishonlash ──
   const streakVal = stats?.streak ?? 0;
-  const streakAtRisk = streakVal > 0 && daily !== null && !daily.done && hour >= 18;
+  const todayActive = quests ? quests.quests.some((q) => q.progress > 0) : daily?.done === true;
+  const streakAtRisk = streakVal > 0 && !todayActive && hour >= 18;
   const MILESTONES = [7, 30, 100];
   const [milestone, setMilestone] = useState<number | null>(null);
   useEffect(() => {
@@ -1207,6 +1232,197 @@ export function Home(props: HomeProps) {
           </button>
         </div>
       )}
+      {/* ── [№21] E'lon banneri — faol e'lon bo'lsa, dismiss localStorage ── */}
+      {(() => {
+        const ann = anns.find((a) => {
+          try {
+            return localStorage.getItem(`mp_ann_${a.id}`) !== "1";
+          } catch {
+            return true;
+          }
+        });
+        if (!ann) return null;
+        return (
+          <div
+            style={{
+              marginTop: 16,
+              display: "flex",
+              gap: 11,
+              alignItems: "flex-start",
+              background: "linear-gradient(120deg, color-mix(in srgb, var(--brand) 14%, var(--surface)), var(--surface))",
+              border: "1px solid color-mix(in srgb, var(--brand) 30%, var(--border))",
+              borderRadius: 16,
+              padding: "13px 14px",
+              boxShadow: "var(--shadow)",
+            }}
+          >
+            <Icon name="bell" color="var(--brand)" size={20} style={{ flex: "none", marginTop: 2 }} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 13.5, fontWeight: 800 }}>{ann.title}</div>
+              {ann.body && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 3, lineHeight: 1.5 }}>{ann.body}</div>}
+            </div>
+            <button
+              onClick={() => {
+                haptic("light");
+                try {
+                  localStorage.setItem(`mp_ann_${ann.id}`, "1");
+                } catch {
+                  /* xotira yo'q */
+                }
+                setAnns((prev) => prev.filter((x) => x.id !== ann.id));
+              }}
+              aria-label="dismiss"
+              style={{ flex: "none", border: "none", background: "transparent", color: "var(--faint)", fontSize: 16, cursor: "pointer", padding: 2 }}
+            >
+              ✕
+            </button>
+          </div>
+        );
+      })()}
+
+      {/* ── [№15] Kunlik vazifalar (3 quest, server-verified) + [№23] progressiv mukofot ── */}
+      {quests && (
+        <div
+          style={{
+            marginTop: 16,
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
+            borderRadius: 16,
+            padding: "13px 14px",
+            boxShadow: "var(--shadow)",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 10 }}>
+            <Icon name="target" color="var(--brand)" size={16} />
+            <span style={{ flex: 1, fontSize: 13.5, fontWeight: 800 }}>{t(lang, "q_title")}</span>
+            {quests.streak > 0 && (
+              <span style={{ fontSize: 11, fontWeight: 800, color: "var(--gold)" }}>🔥 {quests.streak}</span>
+            )}
+          </div>
+          {quests.quests.map((q) => (
+            <div key={q.key} style={{ display: "flex", alignItems: "center", gap: 9, marginBottom: 8 }}>
+              <span
+                style={{
+                  flex: "none",
+                  width: 18,
+                  height: 18,
+                  borderRadius: 999,
+                  background: q.done ? "var(--green)" : "var(--surface-2)",
+                  color: "#fff",
+                  display: "grid",
+                  placeItems: "center",
+                  fontSize: 10,
+                  fontWeight: 900,
+                }}
+              >
+                {q.done ? "✓" : ""}
+              </span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 12.5, fontWeight: 650, color: q.done ? "var(--muted)" : "var(--text)", textDecoration: q.done ? "line-through" : "none" }}>
+                  {t(lang, `q_${q.key}`)}
+                </div>
+                <div style={{ height: 4, borderRadius: 999, background: "var(--surface-2)", marginTop: 4, overflow: "hidden" }}>
+                  <div style={{ height: "100%", width: `${Math.min(100, Math.round((q.progress / q.target) * 100))}%`, background: q.done ? "var(--green)" : "var(--brand)", borderRadius: 999 }} />
+                </div>
+              </div>
+              <span style={{ flex: "none", fontSize: 11, fontWeight: 800, color: "var(--muted)" }}>
+                {Math.min(q.progress, q.target)}/{q.target}
+              </span>
+            </div>
+          ))}
+          {quests.claimable && (
+            <button
+              onClick={async () => {
+                if (claiming) return;
+                setClaiming(true);
+                try {
+                  await claimQuests();
+                  haptic("success");
+                  setRefreshTick((k) => k + 1);
+                } catch {
+                  haptic("error");
+                } finally {
+                  setClaiming(false);
+                }
+              }}
+              disabled={claiming}
+              style={{ width: "100%", marginTop: 6, border: "none", borderRadius: 11, background: "var(--green)", color: "#fff", fontWeight: 800, fontSize: 13, padding: 10, cursor: "pointer", opacity: claiming ? 0.7 : 1 }}
+            >
+              ✓ {t(lang, "q_claim")}
+            </button>
+          )}
+          {quests.claimed && (
+            <div style={{ marginTop: 6, fontSize: 11.5, color: "var(--muted)", textAlign: "center", fontWeight: 650 }}>
+              {t(lang, "q_claimed")} · {t(lang, "q_reward_in", { n: String(quests.rewardIn) })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── [№23] Faollik kalendari (heatmap) + [№20] streak freeze ── */}
+      {cal && cal.days.length > 0 && (
+        <div
+          style={{
+            marginTop: 16,
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
+            borderRadius: 16,
+            padding: "13px 14px",
+            boxShadow: "var(--shadow)",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 10 }}>
+            <Icon name="flame" color="var(--gold)" size={16} />
+            <span style={{ flex: 1, fontSize: 13.5, fontWeight: 800 }}>{t(lang, "cal_title")}</span>
+            <span style={{ fontSize: 11, color: "var(--muted)", fontWeight: 700 }}>
+              {t(lang, "cal_active", { n: String(cal.activeDays) })}
+            </span>
+          </div>
+          <div className="noscroll" style={{ display: "grid", gridTemplateRows: "repeat(7, 11px)", gridAutoFlow: "column", gap: 3, overflowX: "auto", paddingBottom: 2 }}>
+            {cal.days.map((d) => {
+              const lvl = d.count === 0 ? 0 : d.count === 1 ? 1 : d.count <= 3 ? 2 : 3;
+              const bg = d.frozen
+                ? "color-mix(in srgb, #38bdf8 55%, var(--surface-2))" // [№20] muzlatilgan kun OCHIQ ko'rinadi
+                : lvl === 0
+                  ? "var(--surface-2)"
+                  : lvl === 1
+                    ? "color-mix(in srgb, var(--green) 35%, var(--surface-2))"
+                    : lvl === 2
+                      ? "color-mix(in srgb, var(--green) 65%, var(--surface-2))"
+                      : "var(--green)";
+              return <div key={d.day} title={`${d.day}${d.frozen ? " ❄" : ""} · ${d.count}`} style={{ width: 11, height: 11, borderRadius: 3, background: bg }} />;
+            })}
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 9, fontSize: 10.5, color: "var(--muted)" }}>
+            <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
+              <i style={{ width: 9, height: 9, borderRadius: 2, background: "color-mix(in srgb, #38bdf8 55%, var(--surface-2))", display: "inline-block" }} /> {t(lang, "cal_frozen")}
+            </span>
+            <span style={{ flex: 1 }} />
+            {freeze && (freeze.weeklyLeft > 0 || freeze.bonus > 0) && (
+              <button
+                onClick={async () => {
+                  if (freezing) return;
+                  setFreezing(true);
+                  try {
+                    await useFreeze();
+                    haptic("success");
+                    setRefreshTick((k) => k + 1);
+                  } catch {
+                    haptic("error");
+                  } finally {
+                    setFreezing(false);
+                  }
+                }}
+                disabled={freezing}
+                style={{ border: "1px solid var(--border)", borderRadius: 9, background: "var(--surface-2)", color: "var(--text)", fontWeight: 800, fontSize: 11, padding: "6px 10px", cursor: "pointer" }}
+              >
+                ❄ {t(lang, "frz_use")} ({freeze.weeklyLeft + freeze.bonus})
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* ── [TF-4] Mashq markazi: xatolar banki (T12) + takrorlash navbati (T11) ── */}
       {prac && (prac.mistakes > 0 || prac.due > 0 || prac.leeches > 0) && (
         <div

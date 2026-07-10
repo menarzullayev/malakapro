@@ -281,6 +281,9 @@ export class UserService {
     for (const row of [...a, ...s, ...l]) {
       if (row.finishedAt) days.add(row.finishedAt.toISOString().slice(0, 10));
     }
+    // [№20] Muzlatilgan kunlar seriyani UZMAYDI (kalendarda ochiq "freeze" deb ko'rsatiladi)
+    const freezes = await this.prisma.streakFreezeUse.findMany({ where: { userId }, select: { day: true } });
+    for (const f of freezes) days.add(f.day);
     const cursor = new Date();
     cursor.setUTCHours(0, 0, 0, 0);
     if (!days.has(cursor.toISOString().slice(0, 10))) {
@@ -452,5 +455,25 @@ export class UserService {
       certificates: certCount,
       streak,
     };
+  }
+
+  /** [№21] Faol e'lonlar (sana oynasi ichida) — Home banneri uchun, lokalizatsiyalangan. */
+  async announcements(lang: string) {
+    const now = new Date();
+    const rows = await this.prisma.announcement.findMany({
+      where: {
+        isDeleted: false,
+        isActive: true,
+        OR: [{ startsAt: null }, { startsAt: { lte: now } }],
+        AND: [{ OR: [{ endsAt: null }, { endsAt: { gte: now } }] }],
+      },
+      include: { translations: true },
+      orderBy: [{ order: "asc" }, { createdAt: "desc" }],
+      take: 5,
+    });
+    return rows.map((a) => {
+      const tr2 = a.translations.find((x) => x.lang === lang) ?? a.translations.find((x) => x.lang === "uz") ?? a.translations[0];
+      return { id: a.id, title: tr2?.title ?? "", body: tr2?.body ?? null };
+    });
   }
 }

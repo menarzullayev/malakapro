@@ -24,9 +24,9 @@ import type { AdminAnalytics, AdminPaymentRequest } from "../types";
  * admin-list(entity); to'lov karta → admin-payments.
  */
 
-export type AdminEntity = "tests" | "sims" | "courses" | "materials" | "live" | "collections" | "users";
+export type AdminEntity = "tests" | "sims" | "courses" | "materials" | "live" | "collections" | "announce" | "users";
 
-export const ADMIN_ENTITIES: AdminEntity[] = ["tests", "sims", "courses", "materials", "live", "collections", "users"];
+export const ADMIN_ENTITIES: AdminEntity[] = ["tests", "sims", "courses", "materials", "live", "collections", "announce", "users"];
 
 export const ADMIN_META: Record<AdminEntity, { icon: string; color: string; labelKey: string; singularKey: string }> = {
   tests: { icon: "tests", color: "#2AABEE", labelKey: "admin_e_tests", singularKey: "admin_s_tests" },
@@ -35,6 +35,7 @@ export const ADMIN_META: Record<AdminEntity, { icon: string; color: string; labe
   materials: { icon: "materials", color: "#14b8a6", labelKey: "admin_e_materials", singularKey: "admin_s_materials" },
   live: { icon: "radio2", color: "#ef4444", labelKey: "admin_e_live", singularKey: "admin_s_live" },
   collections: { icon: "layers", color: "#f97316", labelKey: "admin_e_collections", singularKey: "admin_s_collections" },
+  announce: { icon: "bell", color: "#eab308", labelKey: "admin_e_announce", singularKey: "admin_s_announce" },
   users: { icon: "users", color: "#6366f1", labelKey: "admin_e_users", singularKey: "admin_s_users" },
 };
 
