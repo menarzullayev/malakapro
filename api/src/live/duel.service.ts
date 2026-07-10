@@ -197,6 +197,14 @@ export class DuelService {
     });
     if (!option) throw new BadRequestException("Variant topilmadi");
 
+    // [P8] O'rganish qatlami: javob berilgandan KEYIN izoh oshkor bo'ladi
+    // (server-adolat saqlanadi — submitdan oldin emas). uz fallback.
+    const qtr = await this.prisma.questionTranslation.findFirst({
+      where: { questionId },
+      orderBy: { lang: "asc" },
+    });
+    const explanation = qtr?.explanation ?? null;
+
     const field = isUser1 ? "score1" : "score2";
     const delta = pointsForAnswer(option.isCorrect, DUEL_BASE_POINTS);
     // [O6] Real duel'да raqib kimligi — gateway unga "javob berdi" broadcast qiladi.
@@ -216,7 +224,7 @@ export class DuelService {
           data: { [field]: { increment: delta } },
         });
       });
-      return { isCorrect: option.isCorrect, score: isUser1 ? updated.score1 : updated.score2, opponentId };
+      return { isCorrect: option.isCorrect, score: isUser1 ? updated.score1 : updated.score2, opponentId, explanation };
     } catch (e) {
       if (isUniqueViolation(e)) {
         const prev = await this.prisma.duelAnswer.findUnique({
@@ -227,6 +235,7 @@ export class DuelService {
           isCorrect: prev?.isCorrect ?? option.isCorrect,
           score: isUser1 ? d?.score1 ?? 0 : d?.score2 ?? 0,
           opponentId,
+          explanation,
           duplicate: true,
         };
       }

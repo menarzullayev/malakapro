@@ -72,6 +72,7 @@ export function DuelPlay({
   const [rounds, setRounds] = useState<RoundResult[]>([]);
   const [elapsed, setElapsed] = useState(0);
   const [disconnected, setDisconnected] = useState(false); // [P10] real-time uzilish
+  const [explanation, setExplanation] = useState<string | null>(null); // [P8] javob izohi
 
   const isReal = !start.vsBot; // real raqib — dekorativ simulyatsiya taqiqlanadi
   const foe = opponentFromDuel(start, lang); // real bo'lsa HAQIQIY ism, aks holda halol bot
@@ -100,10 +101,11 @@ export function DuelPlay({
   // [FIX-6] duel_answer_result — server ballи, busy handler ichida tozalanadi.
   useEffect(() => {
     const socket = socketRef.current;
-    const onResult = (r: { isCorrect: boolean; score: number; questionId?: string }) => {
+    const onResult = (r: { isCorrect: boolean; score: number; questionId?: string; explanation?: string | null }) => {
       if (r.questionId && qIdRef.current && r.questionId !== qIdRef.current) return; // [FIX-6]
       setBusy(false);
       setFeedback(r.isCorrect);
+      setExplanation(r.explanation ?? null); // [P8] o'rganish qatlami
       const delta = +(r.score - scoreRef.current).toFixed(1);
       scoreRef.current = r.score;
       setScore(r.score);
@@ -181,6 +183,7 @@ export function DuelPlay({
     setFeedback(null);
     setPicked(null);
     setGain(0);
+    setExplanation(null);
     setFoeAnswered(false);
     foeAnsweredRef.current = false;
     if (i + 1 < TOTAL && i + 1 < start.questions.length) {
@@ -482,6 +485,13 @@ export function DuelPlay({
           )}
 
           {/* Keyingi / Yakunlash */}
+          {/* [P8] Javob berilgandan keyin to'g'ri javob izohi (o'rganish qatlami) */}
+          {answered && explanation && (
+            <div style={{ marginTop: 12, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 13, padding: "12px 13px", display: "flex", gap: 9, alignItems: "flex-start", boxShadow: "var(--shadow)" }}>
+              <span style={{ fontSize: 15, flex: "none" }}>💡</span>
+              <span style={{ flex: 1, fontSize: 12.5, color: "var(--text)", lineHeight: 1.5 }}>{explanation}</span>
+            </div>
+          )}
           {bothDone && (
             <button
               onClick={() => void next()}
