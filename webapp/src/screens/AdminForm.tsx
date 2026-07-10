@@ -81,7 +81,11 @@ interface Draft {
   moduleId?: string;   // [T30/№16] test qaysi modulga tegishli
   kind?: string;       // [T13] test | attestatsiya | sinov | max20
   passScore?: string;  // [T16] o'tish chegarasi (%)
+  mlNames?: Record<string, string>; // [B8/O2] material modul nomi — til bo'yicha
+  mlDescs?: Record<string, string>; // [B8/O2] material modul tavsifi — til bo'yicha
 }
+
+const ML_LANGS: Lang[] = ["uz", "ru", "en", "kk"];
 
 const label: CSSProperties = { fontSize: 12, fontWeight: 700, color: "var(--muted)", marginBottom: 6 };
 const field: CSSProperties = { width: "100%", border: "1px solid var(--border)", borderRadius: 12, padding: "12px 13px", fontSize: 14, background: "var(--surface)", color: "var(--text)", outline: "none", fontFamily: "inherit" };
@@ -109,6 +113,7 @@ export function AdminForm({
   const isUsers = entity === "users";
   const isSuperadmin = currentUserRole === "superadmin";
   const [f, setF] = useState<Draft>({ pub: true, collTestIds: [] });
+  const [matLang, setMatLang] = useState<Lang>("uz"); // [B8] material tarjima tabi
   const [toast, setToast] = useState("");
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(editing);
@@ -188,8 +193,31 @@ export function AdminForm({
           const x = (await getCourses(lang)).find((r) => r.id === id);
           if (x && alive) setF((p) => ({ ...p, title: x.title, desc: x.description, cat: x.category, tier: x.isDemo ? "demo" : x.tier }));
         } else if (entity === "materials") {
-          const x = (await getMaterials(lang)).find((r) => r.id === id);
-          if (x && alive) setF((p) => ({ ...p, name: x.name, desc: x.description, cat: x.category, tier: x.isDemo ? "demo" : x.tier }));
+          // [B8/O2] 4 tildagi nom/tavsifni parallel yuklaymiz (ko'p tilli tahrir).
+          const perLang = await Promise.all(
+            ML_LANGS.map((L) => getMaterials(L).then((rows) => ({ L, row: rows.find((r) => r.id === id) })).catch(() => ({ L, row: undefined }))),
+          );
+          if (alive) {
+            const mlNames: Record<string, string> = {};
+            const mlDescs: Record<string, string> = {};
+            let base: { name: string; description: string; category: string; isDemo: boolean; tier: string } | undefined;
+            for (const { L, row } of perLang) {
+              if (row) {
+                mlNames[L] = row.name;
+                mlDescs[L] = row.description;
+                if (L === "uz" || !base) base = row;
+              }
+            }
+            setF((p) => ({
+              ...p,
+              mlNames,
+              mlDescs,
+              name: base?.name ?? "",
+              desc: base?.description ?? "",
+              cat: base?.category,
+              tier: base?.isDemo ? "demo" : base?.tier,
+            }));
+          }
         } else if (entity === "live") {
           const x = (await getLiveTests(lang)).find((r) => r.id === id);
           if (x && alive)
@@ -307,20 +335,33 @@ export function AdminForm({
           await adminUpdateCourse(id!, { category: f.cat, tier: f.tier, isActive: f.pub });
         } else {
           await adminCreateCourse({
-            category: f.cat || "maktab",
+            category: f.cat || "school",
             tier: f.tier || "free",
             translations: [{ lang: "uz", title: f.title!.trim(), description: (f.desc || "").trim() }],
             lessons: [],
           });
         }
       } else if (entity === "materials") {
+        // [B8/O2] Barcha to'ldirilgan tillar (nom bor bo'lsa) yuboriladi.
+        const mlTranslations = ML_LANGS.filter((L) => (f.mlNames?.[L] || "").trim()).map((L) => ({
+          lang: L,
+          name: (f.mlNames?.[L] || "").trim(),
+          description: (f.mlDescs?.[L] || "").trim(),
+        }));
         if (editing) {
-          await adminUpdateMaterialModule(id!, { category: f.cat, tier: f.tier, isActive: f.pub });
+          await adminUpdateMaterialModule(id!, {
+            category: f.cat,
+            tier: f.tier,
+            isActive: f.pub,
+            translations: mlTranslations,
+          });
         } else {
           await adminCreateMaterialModule({
-            category: f.cat || "maktab",
+            category: f.cat || "school",
             tier: f.tier || "free",
-            translations: [{ lang: "uz", name: f.name!.trim(), description: (f.desc || "").trim() }],
+            translations: mlTranslations.length
+              ? mlTranslations
+              : [{ lang: "uz", name: f.name!.trim(), description: (f.desc || "").trim() }],
             topics: [],
           });
         }
@@ -400,9 +441,10 @@ export function AdminForm({
     }
   }
 
+  // [B6/O4] Kanonik kategoriya: school/kindergarten (jonli DB + seed bilan mos).
   const catOpts = [
-    { k: "maktab", l: t(lang, "admin_cat_school") },
-    { k: "bogcha", l: t(lang, "admin_cat_kindergarten") },
+    { k: "school", l: t(lang, "admin_cat_school") },
+    { k: "kindergarten", l: t(lang, "admin_cat_kindergarten") },
   ];
   const tierOpts =
     entity === "live"
@@ -559,13 +601,46 @@ export function AdminForm({
           )}
           {entity === "materials" && (
             <>
-              <div style={{ marginBottom: 13 }}>
-                <div style={label}>{t(lang, "admin_f_title")}</div>
-                <input value={f.name || ""} onChange={(e) => set("name", e.target.value)} placeholder={t(lang, "admin_ph_material")} style={field} />
+              {/* [B8/O2] Til-tab: nom/tavsif uz/ru/en/kk da alohida yoziladi */}
+              <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
+                {ML_LANGS.map((L) => {
+                  const active = matLang === L;
+                  const filled = !!(f.mlNames?.[L] || "").trim();
+                  return (
+                    <button
+                      key={L}
+                      onClick={() => setMatLang(L)}
+                      style={{ flex: 1, border: "none", borderRadius: 9, padding: "8px 4px", fontSize: 12, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", background: active ? m.color : "var(--surface-2)", color: active ? "#fff" : "var(--muted)" }}
+                    >
+                      {L.toUpperCase()}
+                      {filled ? " ✓" : ""}
+                    </button>
+                  );
+                })}
               </div>
               <div style={{ marginBottom: 13 }}>
-                <div style={label}>{t(lang, "admin_f_desc")}</div>
-                <input value={f.desc || ""} onChange={(e) => set("desc", e.target.value)} placeholder={t(lang, "admin_ph_desc")} style={field} />
+                <div style={label}>{t(lang, "admin_f_title")} ({matLang.toUpperCase()})</div>
+                <input
+                  value={f.mlNames?.[matLang] ?? (matLang === "uz" ? f.name ?? "" : "")}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setF((p) => ({ ...p, mlNames: { ...(p.mlNames ?? {}), [matLang]: v }, ...(matLang === "uz" ? { name: v } : {}) }));
+                  }}
+                  placeholder={t(lang, "admin_ph_material")}
+                  style={field}
+                />
+              </div>
+              <div style={{ marginBottom: 13 }}>
+                <div style={label}>{t(lang, "admin_f_desc")} ({matLang.toUpperCase()})</div>
+                <input
+                  value={f.mlDescs?.[matLang] ?? (matLang === "uz" ? f.desc ?? "" : "")}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setF((p) => ({ ...p, mlDescs: { ...(p.mlDescs ?? {}), [matLang]: v }, ...(matLang === "uz" ? { desc: v } : {}) }));
+                  }}
+                  placeholder={t(lang, "admin_ph_desc")}
+                  style={field}
+                />
               </div>
             </>
           )}

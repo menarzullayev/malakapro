@@ -698,6 +698,7 @@ export interface AdminUpdateModuleDto {
   isPremium?: boolean;
   isDemo?: boolean;
   isActive?: boolean;
+  translations?: AdminTranslationName[]; // [B8/O2] ko'p tilli nom/tavsif tahriri
 }
 export interface AdminCreateLiveTestDto {
   scheduledTime?: string;

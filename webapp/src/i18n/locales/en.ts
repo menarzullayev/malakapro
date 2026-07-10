@@ -309,6 +309,7 @@ export const messages: Translations = {
   module_word: "module",
   pages_word: "pages",
   material_locked_msg: "This topic is premium — a Pro subscription is required.",
+  material_unlock_cta: "Get Premium",
   topic_test: "Topic quiz",
   topic_reinforce: "Reinforce the topic",
   no_results: "Nothing found",

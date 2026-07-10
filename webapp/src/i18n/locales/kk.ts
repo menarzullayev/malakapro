@@ -313,6 +313,7 @@ export const messages: Translations = {
   module_word: "модуль",
   pages_word: "бет",
   material_locked_msg: "Бұл тақырып премиум — қол жеткізу үшін Pro жазылым керек.",
+  material_unlock_cta: "Premium алу",
   topic_test: "Тақырып бойынша тест",
   topic_reinforce: "Тақырыпты бекітіңіз",
   no_results: "Ештеңе табылмады",

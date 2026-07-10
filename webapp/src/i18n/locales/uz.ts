@@ -320,6 +320,7 @@ export const messages = {
   module_word: "modul",
   pages_word: "bet",
   material_locked_msg: "Bu mavzu premium — kirish uchun Pro obuna kerak.",
+  material_unlock_cta: "Premium olish",
   topic_test: "Mavzu bo‘yicha test",
   topic_reinforce: "Mavzuni mustahkamlang",
   no_results: "Hech narsa topilmadi",

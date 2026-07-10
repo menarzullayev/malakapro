@@ -35,6 +35,7 @@ interface UpdateModuleDto {
   isPremium?: boolean;
   isDemo?: boolean;
   isActive?: boolean;
+  translations?: TrIn[]; // [B8/O2] ko'p tilli nom/tavsif tahriri (upsert)
 }
 
 interface UploadDto {
@@ -49,6 +50,25 @@ interface UploadDto {
 const ALLOWED_TYPES = ["pdf", "audio", "video"];
 const MAX_BYTES = Number(process.env.MATERIAL_MAX_BYTES ?? 10 * 1024 * 1024); // 10MB
 
+/**
+ * [B2/O3] Tier — yagona haqiqat manbai; isDemo/isPremium undan HOSILA qilinadi.
+ * Ilgari UI faqat tier ("demo"/"standart"/"pro") yuborardi, service esa flag'larni
+ * o'rnatmasdi → "Demo" modul premium'ga qulflanardi (canAccessMaterial demo'ni
+ * `isDemo` bo'yicha ochadi). Endi tier'dan aniq hosila.
+ */
+function deriveFlags(tier: string | undefined): {
+  tier: string;
+  isDemo: boolean;
+  isPremium: boolean;
+} {
+  const t = tier ?? "free";
+  return {
+    tier: t,
+    isDemo: t === "demo",
+    isPremium: t === "standart" || t === "pro" || t === "premium",
+  };
+}
+
 @Injectable()
 export class MaterialsAdminService {
   constructor(
@@ -57,13 +77,14 @@ export class MaterialsAdminService {
   ) {}
 
   async createModule(dto: CreateModuleDto) {
+    const flags = deriveFlags(dto.tier);
     const module = await this.prisma.materialModule.create({
       data: {
         category: dto.category,
         order: dto.order ?? 0,
-        tier: dto.tier ?? "free",
-        isPremium: dto.isPremium ?? false,
-        isDemo: dto.isDemo ?? false,
+        tier: flags.tier,
+        isPremium: flags.isPremium,
+        isDemo: flags.isDemo,
         translations: { create: dto.translations },
         topics: {
           create: (dto.topics ?? []).map((t, ti) => ({
@@ -97,27 +118,58 @@ export class MaterialsAdminService {
   async updateModule(id: string, dto: UpdateModuleDto) {
     const module = await this.prisma.materialModule.findUnique({ where: { id } });
     if (!module) throw new NotFoundException("Material moduli topilmadi");
+    // [B2/O3] tier berilsa — isDemo/isPremium ni undan qayta hosila qilamiz.
+    const flags = dto.tier !== undefined ? deriveFlags(dto.tier) : null;
     const updated = await this.prisma.materialModule.update({
       where: { id },
       data: {
         category: dto.category ?? undefined,
         order: dto.order ?? undefined,
-        tier: dto.tier ?? undefined,
-        isPremium: dto.isPremium ?? undefined,
-        isDemo: dto.isDemo ?? undefined,
+        tier: flags?.tier ?? undefined,
+        isPremium: flags ? flags.isPremium : dto.isPremium ?? undefined,
+        isDemo: flags ? flags.isDemo : dto.isDemo ?? undefined,
         isActive: dto.isActive ?? undefined,
       },
     });
+    // [B8/O2] Tarjimalar upsert (uz tuzatiladi + ru/en/kk qo'shiladi).
+    for (const trn of dto.translations ?? []) {
+      if (!trn.lang || !trn.name?.trim()) continue;
+      await this.prisma.materialModuleTranslation.upsert({
+        where: { moduleId_lang: { moduleId: id, lang: trn.lang } },
+        create: { moduleId: id, lang: trn.lang, name: trn.name.trim(), description: trn.description?.trim() ?? "" },
+        update: { name: trn.name.trim(), description: trn.description?.trim() ?? undefined },
+      });
+    }
     return { id: updated.id, updated: true };
   }
 
   async softDeleteModule(id: string) {
     const module = await this.prisma.materialModule.findUnique({ where: { id } });
     if (!module) throw new NotFoundException("Material moduli topilmadi");
-    await this.prisma.materialModule.update({
-      where: { id },
-      data: { isDeleted: true, deletedAt: new Date() },
+    // [B3/O1] Kaskad: modul o'chsa mavzu+fayllar ham soft-delete bo'ladi va
+    // fayllarning fizik baytlari storage'dan olib tashlanadi (orfan qolmasin).
+    const files = await this.prisma.materialFile.findMany({
+      where: { topic: { moduleId: id }, isDeleted: false },
+      select: { id: true, storageKey: true },
     });
+    const now = new Date();
+    await this.prisma.$transaction([
+      this.prisma.materialFile.updateMany({
+        where: { topic: { moduleId: id }, isDeleted: false },
+        data: { isDeleted: true, deletedAt: now },
+      }),
+      this.prisma.materialTopic.updateMany({
+        where: { moduleId: id, isDeleted: false },
+        data: { isDeleted: true, deletedAt: now },
+      }),
+      this.prisma.materialModule.update({
+        where: { id },
+        data: { isDeleted: true, deletedAt: now },
+      }),
+    ]);
+    for (const f of files) {
+      if (f.storageKey) await this.storage.delete(f.storageKey).catch(() => {});
+    }
     return { id, deleted: true };
   }
 
@@ -143,10 +195,25 @@ export class MaterialsAdminService {
   async softDeleteTopic(id: string) {
     const topic = await this.prisma.materialTopic.findUnique({ where: { id } });
     if (!topic) throw new NotFoundException("Mavzu topilmadi");
-    await this.prisma.materialTopic.update({
-      where: { id },
-      data: { isDeleted: true, deletedAt: new Date() },
+    // [B3/O1] Kaskad: mavzu o'chsa fayllari ham soft-delete + storage tozalash.
+    const files = await this.prisma.materialFile.findMany({
+      where: { topicId: id, isDeleted: false },
+      select: { id: true, storageKey: true },
     });
+    const now = new Date();
+    await this.prisma.$transaction([
+      this.prisma.materialFile.updateMany({
+        where: { topicId: id, isDeleted: false },
+        data: { isDeleted: true, deletedAt: now },
+      }),
+      this.prisma.materialTopic.update({
+        where: { id },
+        data: { isDeleted: true, deletedAt: now },
+      }),
+    ]);
+    for (const f of files) {
+      if (f.storageKey) await this.storage.delete(f.storageKey).catch(() => {});
+    }
     return { id, deleted: true };
   }
 

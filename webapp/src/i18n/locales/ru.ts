@@ -309,6 +309,7 @@ export const messages: Translations = {
   module_word: "модуль",
   pages_word: "стр.",
   material_locked_msg: "Эта тема премиум — нужна Pro подписка.",
+  material_unlock_cta: "Оформить Premium",
   topic_test: "Тест по теме",
   topic_reinforce: "Закрепите тему",
   no_results: "Ничего не найдено",

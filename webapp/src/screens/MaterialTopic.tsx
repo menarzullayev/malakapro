@@ -52,12 +52,14 @@ export function MaterialTopic({
   onBack,
   onOpenFile,
   onGoTests,
+  onUpgrade,
 }: {
   lang: Lang;
   topic: MaterialTopicDetail;
   onBack: (moduleId: string) => void;
   onOpenFile?: (file: MaterialFileRef) => void;
   onGoTests?: () => void;
+  onUpgrade?: () => void;
 }) {
   const access = topic.hasAccess;
   const files = [...topic.files].sort((a, b) => a.order - b.order);
@@ -133,10 +135,14 @@ export function MaterialTopic({
             </div>
           </div>
 
-          {/* Premium lock banner */}
+          {/* [B7/O10] Premium lock banner — endi bosiluvchi CTA (Premium oqimiga). */}
           {!access && (
-            <div
+            <button
+              onClick={() => onUpgrade?.()}
+              disabled={!onUpgrade}
               style={{
+                width: "100%",
+                textAlign: "left",
                 marginBottom: 16,
                 padding: 13,
                 borderRadius: 14,
@@ -145,6 +151,8 @@ export function MaterialTopic({
                 display: "flex",
                 alignItems: "center",
                 gap: 11,
+                cursor: onUpgrade ? "pointer" : "default",
+                fontFamily: "inherit",
               }}
             >
               <span
@@ -161,10 +169,17 @@ export function MaterialTopic({
               >
                 <Icon name="lock" color="#7c2d12" size={18} />
               </span>
-              <span style={{ flex: 1, fontSize: 12.5, color: "#b45309", fontWeight: 700 }}>
-                {t(lang, "material_locked_msg")}
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: "block", fontSize: 12.5, color: "#b45309", fontWeight: 700 }}>
+                  {t(lang, "material_locked_msg")}
+                </span>
+                {onUpgrade && (
+                  <span style={{ display: "block", fontSize: 11.5, color: "#b45309", fontWeight: 800, marginTop: 3 }}>
+                    {t(lang, "material_unlock_cta")} →
+                  </span>
+                )}
               </span>
-            </div>
+            </button>
           )}
 
           {files.length === 0 && (
@@ -188,8 +203,8 @@ export function MaterialTopic({
                   return (
                     <button
                       key={f.id}
-                      onClick={() => access && onOpenFile?.(f)}
-                      disabled={!access}
+                      onClick={() => (access ? onOpenFile?.(f) : onUpgrade?.())}
+                      disabled={!access && !onUpgrade}
                       style={{
                         width: "100%",
                         textAlign: "left",
@@ -201,7 +216,7 @@ export function MaterialTopic({
                         display: "flex",
                         alignItems: "center",
                         gap: 12,
-                        cursor: access ? "pointer" : "default",
+                        cursor: access || onUpgrade ? "pointer" : "default",
                         opacity: access ? 1 : 0.55,
                         boxShadow: "var(--shadow)",
                         fontFamily: "inherit",

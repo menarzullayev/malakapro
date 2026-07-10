@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Icon } from "../icons";
 import { getFileDownload, fileStreamUrl } from "../api";
+import { openLink } from "../telegram";
 import { t } from "../i18n";
 import type { Lang } from "../i18n";
 import type { MaterialFileRef } from "../types";
@@ -317,12 +318,11 @@ export function FileViewer({
             </div>
           )}
 
-          {/* Yuklab olish */}
+          {/* Yuklab olish — [B5/O6] TMA'da <a> no-op, Telegram.WebApp.openLink() */}
           {!err && (
-            <a
-              href={url ?? undefined}
-              target="_blank"
-              rel="noreferrer"
+            <button
+              onClick={() => url && openLink(url)}
+              disabled={!url}
               aria-disabled={!url}
               style={{
                 width: "100%",
@@ -342,11 +342,12 @@ export function FileViewer({
                 gap: 8,
                 boxShadow: "var(--shadow)",
                 boxSizing: "border-box",
+                fontFamily: "inherit",
               }}
             >
               <Icon name="download" color="var(--brand)" size={17} />
               {t(lang, "download")}
-            </a>
+            </button>
           )}
         </div>
       </div>

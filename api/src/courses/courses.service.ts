@@ -14,6 +14,36 @@ function tr<T extends { lang: string }>(arr: T[], lang: string): T | undefined {
 export class CoursesService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /**
+   * [B1/Y1] Dars paywall — fail-closed va BIRLASHGAN: kurs (isPremium yoki tier)
+   * YOKI darsning o'zi premium bo'lsa, premium/admin foydalanuvchi talab qilinadi.
+   * Ilgari faqat `lesson.tier` tekshirilardi — premium kurs sotilib darslarga
+   * alohida tier berilmasa, bepul user to'liq kontentni olardi.
+   */
+  private async assertLessonAccess(
+    userId: string,
+    lesson: { tier: string; courseId: string | null },
+  ) {
+    const course = lesson.courseId
+      ? await this.prisma.course.findUnique({
+          where: { id: lesson.courseId },
+          select: { isPremium: true, isDemo: true, tier: true },
+        })
+      : null;
+    const premiumRequired =
+      lesson.tier !== "free" ||
+      (!!course &&
+        !course.isDemo &&
+        (course.isPremium || (course.tier !== "free" && course.tier !== "demo")));
+    if (!premiumRequired) return;
+    const u = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { isPremium: true, role: true },
+    });
+    const allowed = u?.role === "admin" || u?.role === "superadmin" || u?.isPremium === true;
+    if (!allowed) throw new ForbiddenException("Bu dars premium — tarifni yangilang");
+  }
+
   /** Kurslar ro'yxati — i18n, tier/demo, darslar soni + foydalanuvchi tugatgan darslar soni. */
   async list(userId: string, lang: string) {
     const courses = await this.prisma.course.findMany({
@@ -93,15 +123,8 @@ export class CoursesService {
       include: { translations: true },
     });
     if (!lesson) throw new NotFoundException("Dars topilmadi");
-    // [FIX-1] Paywall — server fail-closed
-    if (lesson.tier !== "free") {
-      const u = await this.prisma.user.findUnique({
-        where: { id: userId },
-        select: { isPremium: true, role: true },
-      });
-      const allowed = u?.role === "admin" || u?.role === "superadmin" || u?.isPremium === true;
-      if (!allowed) throw new ForbiddenException("Bu dars premium — tarifni yangilang");
-    }
+    // [B1/Y1] Paywall — kurs YOKI dars premium bo'lsa fail-closed.
+    await this.assertLessonAccess(userId, lesson);
     const attempt = await this.prisma.lessonAttempt.findUnique({
       where: { userId_lessonId: { userId, lessonId: id } },
     });
@@ -134,6 +157,8 @@ export class CoursesService {
       where: { id: lessonId, isDeleted: false },
     });
     if (!lesson) throw new NotFoundException("Dars topilmadi");
+    // [B1/Y1] start ham gate qilinadi — aks holda paywall'ni chetlab progress ochilardi.
+    await this.assertLessonAccess(userId, lesson);
     const attempt = await this.prisma.lessonAttempt.upsert({
       where: { userId_lessonId: { userId, lessonId } },
       create: { userId, lessonId, status: "in_progress", progressPercent: 0 },

@@ -8,6 +8,18 @@ import { softColor } from "../theme";
 import type { MaterialModuleListItem } from "../types";
 
 /**
+ * [B6/O4] Kategoriya yorlig'i — xom enum ("school"/"kindergarten") o'rniga i18n.
+ * Kanonik: school/kindergarten (jonli DB, seed, admin). Eski "maktab"/"bogcha"
+ * qiymatlar ham xaritalanadi (migratsiya shart bo'lmasin), noma'lum → o'zi.
+ */
+export function categoryLabel(cat: string, lang: Lang): string {
+  const c = (cat || "").toLowerCase();
+  if (c === "school" || c === "maktab") return t(lang, "admin_cat_school");
+  if (c === "kindergarten" || c === "bogcha") return t(lang, "admin_cat_kindergarten");
+  return cat;
+}
+
+/**
  * Materiallar tab — .dc.html spec `isMaterials` / `vals_materials` (1091-1148) 1:1.
  * Kategoriya segmented chip'lari (agar modullarda kategoriya bo'lsa) + qidiruv
  * qutisi (client-side, nom/tavsif bo'yicha) + modul kartalari (soft-rang ikonka,
@@ -48,7 +60,7 @@ export function Materials({
     const set = new Set<string>();
     for (const m of materials) if (m.category) set.add(m.category);
     const list = [...set];
-    return list.length > 1 ? [{ key: "all", label: t(lang, "all_word") }, ...list.map((c) => ({ key: c, label: c }))] : [];
+    return list.length > 1 ? [{ key: "all", label: t(lang, "all_word") }, ...list.map((c) => ({ key: c, label: categoryLabel(c, lang) }))] : [];
   }, [materials, lang]);
 
   const [cat, setCat] = useState("all");

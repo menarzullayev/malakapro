@@ -895,6 +895,7 @@ function AppInner() {
         }}
         onOpenFile={(file) => setScreen({ name: "file-viewer", file, topic: screen.topic })}
         onGoTests={() => setScreen({ name: "tests" })}
+        onUpgrade={() => setScreen({ name: "premium" })}
       />
     );
   }

@@ -38,10 +38,13 @@ export class LocalStorageProvider implements StorageProvider {
     await writeFile(target, buffer);
   }
 
-  async getStream(key: string): Promise<Readable> {
+  async getStream(key: string, range?: { start: number; end: number }): Promise<Readable> {
     const target = this.full(key);
     if (!existsSync(target)) throw new Error("Fayl topilmadi");
-    return createReadStream(target);
+    // [B4/O5] Range berilsa faqat shu bayt oralig'ini o'qiymiz (media seek / 206).
+    return range
+      ? createReadStream(target, { start: range.start, end: range.end })
+      : createReadStream(target);
   }
 
   async size(key: string): Promise<number | null> {

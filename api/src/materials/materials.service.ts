@@ -12,6 +12,7 @@ import { canAccessMaterial } from "./access";
 
 /** Express Response'ning bizga kerak bo'lgan minimal qismi (express type'siz). */
 export interface HttpResponseLike extends Writable {
+  statusCode: number;
   setHeader(name: string, value: string): void;
   json(body: unknown): void;
 }
@@ -35,6 +36,11 @@ export class MaterialsService {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new ForbiddenException();
     return { isPremium: user.isPremium, role: user.role };
+  }
+
+  /** [B3/O1] Admin nashrdan olingan (isActive:false) kontentni ham ko'radi (tahrir uchun). */
+  private canSeeInactive(user: { role: string }): boolean {
+    return user.role === "admin" || user.role === "superadmin";
   }
 
   /** Material modullar ro'yxati — i18n, tier/demo, topics/files soni. */
@@ -68,8 +74,10 @@ export class MaterialsService {
   /** Material modul detali — mavzular ro'yxati (fayllar soni bilan). */
   async getModule(userId: string, id: string, lang: string) {
     const user = await this.loadUser(userId);
+    const seeInactive = this.canSeeInactive(user);
     const module = await this.prisma.materialModule.findFirst({
-      where: { id, isDeleted: false },
+      // [B3/O1] Oddiy user faqat nashr etilgan (isActive) modulni ko'radi; admin — hammani.
+      where: { id, isDeleted: false, ...(seeInactive ? {} : { isActive: true }) },
       include: {
         translations: true,
         topics: {
@@ -105,8 +113,16 @@ export class MaterialsService {
   /** Mavzu detali — fayllar ro'yxati (signed URL bilan, agar kirish bo'lsa). */
   async getTopic(userId: string, id: string, lang: string) {
     const user = await this.loadUser(userId);
+    const seeInactive = this.canSeeInactive(user);
     const topic = await this.prisma.materialTopic.findFirst({
-      where: { id, isDeleted: false },
+      // [B3/O1] Oddiy user uchun mavzu VA ota-modul nashr etilgan bo'lishi shart.
+      where: {
+        id,
+        isDeleted: false,
+        ...(seeInactive
+          ? {}
+          : { isActive: true, module: { isDeleted: false, isActive: true } }),
+      },
       include: {
         translations: true,
         module: true,
@@ -171,6 +187,7 @@ export class MaterialsService {
     fileId: string,
     token: string | undefined,
     res: HttpResponseLike,
+    rangeHeader?: string,
   ) {
     const secret = process.env.JWT_SECRET || "dev-insecure-secret-change-me";
     if (!token || !verifyToken(fileId, userId, token, secret)) {
@@ -183,10 +200,6 @@ export class MaterialsService {
     if (realSize === null) {
       throw new NotFoundException("Fayl mavjud emas");
     }
-    const stream = await this.storage.getStream(file.storageKey);
-    // [A4] Oqim xatosi (mijoz uzilishi / disk xatosi) jarayonni yiqitmasin.
-    stream.on("error", () => res.destroy());
-    res.on("close", () => stream.destroy());
     const mime =
       file.mimeType ??
       (file.type === "pdf"
@@ -197,19 +210,85 @@ export class MaterialsService {
             ? "video/mp4"
             : "application/octet-stream");
     res.setHeader("Content-Type", mime);
-    res.setHeader(
-      "Content-Disposition",
-      `inline; filename="${encodeURIComponent(name)}"`,
-    );
-    res.setHeader("Content-Length", String(realSize));
-    stream.pipe(res);
+    res.setHeader("Content-Disposition", `inline; filename="${encodeURIComponent(name)}"`);
+    // [B4/O5] Range/206 — iOS Telegram WebView video/audio seek uchun MAJBURIY.
+    res.setHeader("Accept-Ranges", "bytes");
+    res.setHeader("Cache-Control", "private, max-age=3600");
+
+    const range = this.parseRange(rangeHeader, realSize);
+    if (range === "invalid") {
+      res.statusCode = 416; // Range Not Satisfiable
+      res.setHeader("Content-Range", `bytes */${realSize}`);
+      res.end();
+      return;
+    }
+
+    const pipeWith = async (opts?: { start: number; end: number }) => {
+      const stream = await this.storage.getStream(file.storageKey, opts);
+      // [A4] Oqim xatosi (mijoz uzilishi / disk xatosi) jarayonni yiqitmasin.
+      stream.on("error", () => res.destroy());
+      res.on("close", () => stream.destroy());
+      stream.pipe(res);
+    };
+
+    if (range) {
+      res.statusCode = 206; // Partial Content
+      res.setHeader("Content-Range", `bytes ${range.start}-${range.end}/${realSize}`);
+      res.setHeader("Content-Length", String(range.end - range.start + 1));
+      await pipeWith(range);
+    } else {
+      res.setHeader("Content-Length", String(realSize));
+      await pipeWith();
+    }
+  }
+
+  /** `Range: bytes=start-end` ni ajratadi. null=range yo'q, "invalid"=416. */
+  private parseRange(
+    header: string | undefined,
+    size: number,
+  ): { start: number; end: number } | null | "invalid" {
+    if (!header) return null;
+    const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+    if (!m) return null; // noma'lum format — to'liq javob
+    const hasStart = m[1] !== "";
+    const hasEnd = m[2] !== "";
+    if (!hasStart && !hasEnd) return "invalid";
+    let start: number;
+    let end: number;
+    if (!hasStart) {
+      // suffix: oxirgi N bayt
+      const suffix = Number(m[2]);
+      start = Math.max(0, size - suffix);
+      end = size - 1;
+    } else {
+      start = Number(m[1]);
+      end = hasEnd ? Number(m[2]) : size - 1;
+    }
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= size) {
+      return "invalid";
+    }
+    return { start, end: Math.min(end, size - 1) };
   }
 
   /** Faylni yuklaydi va foydalanuvchi kirishini (tier/demo) tekshiradi. */
   private async loadFileForUser(userId: string, fileId: string) {
     const user = await this.loadUser(userId);
+    const seeInactive = this.canSeeInactive(user);
     const file = await this.prisma.materialFile.findFirst({
-      where: { id: fileId, isDeleted: false },
+      // [B3/O1] Oddiy user uchun fayl → mavzu → modul zanjiri nashr etilgan bo'lishi shart.
+      where: {
+        id: fileId,
+        isDeleted: false,
+        ...(seeInactive
+          ? {}
+          : {
+              topic: {
+                isDeleted: false,
+                isActive: true,
+                module: { isDeleted: false, isActive: true },
+              },
+            }),
+      },
       include: {
         translations: true,
         topic: { include: { module: true } },

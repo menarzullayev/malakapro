@@ -64,6 +64,8 @@ export interface TgWebApp {
   // [Bot API 8.0] Bosh ekranga yorliq qo'shish
   checkHomeScreenStatus?: (cb: (status: string) => void) => void;
   addToHomeScreen?: () => void;
+  // Tashqi/ichki havolani ochish (fayl ko'rish/yuklab olish — TMA'da <a> no-op)
+  openLink?: (url: string, options?: { try_instant_view?: boolean }) => void;
   // Ulashish
   openTelegramLink?: (url: string) => void;
   shareToStory?: (mediaUrl: string, params?: { text?: string; widget_link?: { url: string; name?: string } }) => void;
@@ -197,6 +199,24 @@ export function openTelegramLink(url: string): void {
   try {
     if (typeof tg?.openTelegramLink === "function") tg.openTelegramLink(url);
     else window.open(url, "_blank");
+  } catch {
+    /* ochilmadi — e'tibor bermaymiz */
+  }
+}
+
+/**
+ * [B5/O6] Tashqi havolani (masalan fayl stream URL) TMA'da to'g'ri ochish.
+ * `<a target=_blank>` / window.open Telegram WebView'da (ayniqsa iOS) ko'pincha
+ * no-op — Telegram.WebApp.openLink() ni ishlatish shart. Fallback window.open.
+ */
+export function openLink(url: string, instantView = false): void {
+  const tg = getTelegram();
+  try {
+    if (typeof tg?.openLink === "function") {
+      tg.openLink(url, instantView ? { try_instant_view: true } : undefined);
+    } else {
+      window.open(url, "_blank");
+    }
   } catch {
     /* ochilmadi — e'tibor bermaymiz */
   }

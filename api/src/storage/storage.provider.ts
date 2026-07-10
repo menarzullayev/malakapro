@@ -8,8 +8,11 @@ import { Readable } from "stream";
 export interface StorageProvider {
   /** Faylni `key` ostiga saqlaydi (mavjud bo'lsa ustidan yozadi). */
   put(key: string, buffer: Buffer, mime?: string): Promise<void>;
-  /** Fayl oqimini qaytaradi (o'qish uchun). */
-  getStream(key: string): Promise<Readable>;
+  /**
+   * Fayl oqimini qaytaradi (o'qish uchun). `range` berilsa faqat shu bayt oralig'i
+   * (HTTP 206 / media seek uchun).
+   */
+  getStream(key: string, range?: { start: number; end: number }): Promise<Readable>;
   /** Fayl baytlar hajmi (mavjud bo'lmasa null). */
   size(key: string): Promise<number | null>;
   /**
