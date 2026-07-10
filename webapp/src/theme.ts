@@ -23,6 +23,11 @@ const _tp: TgTheme = _tg?.themeParams ?? {};
 
 export const isDark = _dark;
 
+// Matn/fon ranglari CSS o'zgaruvchilarga (styles.css) bog'langan — u `data-theme`
+// bilan TO'G'RI dark/light beradi. Ilgari bu ranglar theme.ts'da JS orqali
+// `colorScheme`/`themeParams` dan yuklanish vaqtida bir marta hisoblanardi va
+// CSS bilan MOS KELMASdi (Telegram Desktop'da matn QORA qolardi). Endi yagona manba.
+// Brand ranglar (primary/live/gold...) o'zgarmas — ular softColor()'da ham kerak.
 export const colors = {
   primary: "#2AABEE", // Telegram brand (temaдан qat'i nazar)
   primaryDark: "#1c8fd6",
@@ -35,16 +40,16 @@ export const colors = {
   purple: "#8b5cf6",
   indigo: "#6366f1",
   orange: "#f97316",
-  slate: _dark ? "#a1a1aa" : "#64748b",
-  muted: _tp.hint_color || (_dark ? "#8e8e93" : "#94a3b8"),
-  border: _dark ? "#2f3336" : "#e6ebf1",
-  bg: _tp.bg_color || (_dark ? "#0f1115" : "#f2f5f9"),
-  surface: _tp.secondary_bg_color || (_dark ? "#1a1c22" : "#ffffff"),
-  surfaceAlt: _tp.section_bg_color || (_dark ? "#23262e" : "#eef2f7"),
-  surfaceSoft: _dark ? "#20232b" : "#f8fafc",
-  text: _tp.text_color || (_dark ? "#f2f2f7" : "#0f172a"),
-  warn: _dark ? "#fbbf24" : "#b45309",
-  link: _dark ? "#60a5fa" : "#2563eb",
+  slate: "var(--muted)",
+  muted: "var(--muted)",
+  border: "var(--border)",
+  bg: "var(--canvas)",
+  surface: "var(--surface)",
+  surfaceAlt: "var(--surface-2)",
+  surfaceSoft: "var(--surface-3)",
+  text: "var(--text)",
+  warn: "var(--gold)",
+  link: "var(--brand)",
   onGrad: "#ffffff",
 };
 

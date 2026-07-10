@@ -49,6 +49,15 @@ body {
 a { color: var(--brand); text-decoration: none; }
 a:hover { color: var(--brand-d); }
 
+/*
+ * Button matni body rangini (var(--text)) MEROS qilsin. Browser user-agent
+ * stylesheet'i `button { color: buttontext }` beradi — u system rejimга bog'liq
+ * (meros emas), shu bois app dark + system light bo'lganda karta-tugma ichidagi
+ * sarlavhalar QORA chiqardi (Materiallar/Interaktiv). Explicit color'li tugmalar
+ * (color:#fff, color:var(--brand)) o'zgarmaydi — inline style bu qoidadan ustun.
+ */
+button { color: inherit; font-family: inherit; }
+
 .noscroll::-webkit-scrollbar { width: 0; height: 0; }
 .noscroll { scrollbar-width: none; }
 
