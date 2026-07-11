@@ -278,6 +278,50 @@ export class DuelService {
     return this.buildResult(duel.id);
   }
 
+  /**
+   * [P20] Foydalanuvchining tugallangan duellari tarixi + win-rate. Retention
+   * yuzasi — ilgari har duel "unutilardi" (faqat orqaga tugmasi).
+   */
+  async myDuels(userId: string, limit = 30) {
+    const duels = await this.prisma.duel.findMany({
+      where: { status: "finished", OR: [{ user1Id: userId }, { user2Id: userId }] },
+      orderBy: { finishedAt: "desc" },
+      take: Math.min(limit, 50),
+      include: { user1: true, user2: true },
+    });
+    let wins = 0;
+    let losses = 0;
+    let draws = 0;
+    const items = duels.map((d) => {
+      const isUser1 = d.user1Id === userId;
+      const myScore = isUser1 ? d.score1 : d.score2;
+      const foeScore = isUser1 ? d.score2 : d.score1;
+      const outcome = myScore > foeScore ? "win" : foeScore > myScore ? "loss" : "draw";
+      if (outcome === "win") wins++;
+      else if (outcome === "loss") losses++;
+      else draws++;
+      const foeName = d.user2Id === null
+        ? "🤖 Bot"
+        : isUser1
+          ? d.user2?.fullName ?? "—"
+          : d.user1.fullName;
+      return {
+        duelId: d.id,
+        vsBot: d.user2Id === null,
+        opponentName: foeName,
+        myScore,
+        foeScore,
+        outcome,
+        finishedAt: d.finishedAt,
+      };
+    });
+    const total = wins + losses + draws;
+    return {
+      items,
+      stats: { total, wins, losses, draws, winRate: total > 0 ? Math.round((wins / total) * 100) : 0 },
+    };
+  }
+
   /** Duel natijasi (g'olib, ballar). */
   async result(userId: string, duelId: string) {
     const duel = await this.prisma.duel.findUnique({ where: { id: duelId } });

@@ -367,6 +367,22 @@ export function getDuelQueueStatus(lang: string): Promise<DuelQueueResult> {
 export function leaveDuelQueue(): Promise<{ left: boolean }> {
   return req<{ left: boolean }>("/duels/queue", del());
 }
+// [P20] Duel tarixi + win-rate (retention)
+export interface DuelHistory {
+  items: {
+    duelId: string;
+    vsBot: boolean;
+    opponentName: string;
+    myScore: number;
+    foeScore: number;
+    outcome: "win" | "loss" | "draw";
+    finishedAt: string;
+  }[];
+  stats: { total: number; wins: number; losses: number; draws: number; winRate: number };
+}
+export function getMyDuels(): Promise<DuelHistory> {
+  return req<DuelHistory>("/duels");
+}
 
 // ─────────────── Materiallar (M5) ───────────────
 export function getMaterials(lang: string): Promise<MaterialModuleListItem[]> {

@@ -111,6 +111,7 @@ export function DuelPlay({
   const [rounds, setRounds] = useState<RoundResult[]>([]);
   const [disconnected, setDisconnected] = useState(false); // [P10] real-time uzilish
   const [explanation, setExplanation] = useState<string | null>(null); // [P8] javob izohi
+  const [errFlash, setErrFlash] = useState(false); // [P19] socket xato (i18n banner)
 
   const isReal = !start.vsBot; // real raqib — dekorativ simulyatsiya taqiqlanadi
   const foe = opponentFromDuel(start, lang); // real bo'lsa HAQIQIY ism, aks holda halol bot
@@ -159,15 +160,24 @@ export function DuelPlay({
     // socket.io avtomatik qayta ulanadi; banner faqat uzilgan oynada ko'rinadi.
     const onDisc = () => setDisconnected(true);
     const onConn = () => setDisconnected(false);
+    // [P19] Server socket xatosini foydalanuvchiga i18n banner bilan bildiramiz
+    // (server "message" o'zbekcha — uni ko'rsatmaymiz, generic tarjima chiqaramiz).
+    const onErr = () => {
+      setBusy(false);
+      setErrFlash(true);
+      setTimeout(() => setErrFlash(false), 3000);
+    };
     socket.on("duel_answer_result", onResult);
     socket.on("duel_opponent_answered", onFoe);
     socket.on("disconnect", onDisc);
     socket.on("connect", onConn);
+    socket.on("duel_error", onErr);
     return () => {
       socket.off("duel_answer_result", onResult);
       socket.off("duel_opponent_answered", onFoe);
       socket.off("disconnect", onDisc);
       socket.off("connect", onConn);
+      socket.off("duel_error", onErr);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -309,6 +319,12 @@ export function DuelPlay({
       {disconnected && (
         <div role="alert" style={{ flex: "none", background: "#f59e0b", color: "#fff", fontSize: 12, fontWeight: 700, textAlign: "center", padding: "7px 12px" }}>
           {t(lang, "duel_reconnecting")}
+        </div>
+      )}
+      {/* [P19] Server socket xatosi — generic i18n (uz server-message emas) */}
+      {errFlash && !disconnected && (
+        <div role="alert" style={{ flex: "none", background: "#ef4444", color: "#fff", fontSize: 12, fontWeight: 700, textAlign: "center", padding: "7px 12px" }}>
+          {t(lang, "duel_action_err")}
         </div>
       )}
       <div className="noscroll" style={{ flex: 1, overflowY: "auto", overflowX: "hidden" }}>

@@ -69,6 +69,12 @@ export class LiveController {
     return this.duel.result(req.user.sub, id);
   }
 
+  // [P20] Duel tarixi + win-rate (retention)
+  @Get("duels")
+  myDuels(@Req() req: { user: { sub: string } }) {
+    return this.duel.myDuels(req.user.sub);
+  }
+
   // ─────────────── Duel matchmaking (real raqib navbati) ───────────────
   @Post("duels/queue")
   joinDuelQueue(@Req() req: { user: { sub: string } }, @Body() b: { lang?: string }) {

@@ -1,7 +1,8 @@
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Icon } from "../icons";
 import { t } from "../i18n";
 import type { Lang } from "../i18n";
+import { getMyDuels, type DuelHistory } from "../api";
 
 /**
  * Duel intro — .dc.html spec `vals_duel_intro` / `isDuelIntro` (1478-1495) 1:1 restyle.
@@ -31,6 +32,17 @@ export function DuelIntro({
   onBack: () => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [history, setHistory] = useState<DuelHistory | null>(null); // [P20] tarix + win-rate
+
+  useEffect(() => {
+    let alive = true;
+    void getMyDuels()
+      .then((h) => alive && setHistory(h))
+      .catch(() => alive && setHistory(null));
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   async function start() {
     if (busy) return;
@@ -175,6 +187,36 @@ export function DuelIntro({
               {busy ? t(lang, "loading") : t(lang, "duel_find")}
             </button>
           </div>
+
+          {/* [P20] Duel tarixi + win-rate (retention) */}
+          {history && history.stats.total > 0 && (
+            <div style={{ marginTop: 16, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 16, padding: 14, boxShadow: "var(--shadow)" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+                <span style={{ fontSize: 13.5, fontWeight: 800, color: "var(--text)" }}>{t(lang, "duel_history")}</span>
+                <span style={{ fontSize: 12, fontWeight: 800, color: "#8b5cf6" }}>
+                  {t(lang, "duel_winrate", { n: String(history.stats.winRate) })}
+                </span>
+              </div>
+              <div style={{ display: "flex", gap: 7, marginBottom: 10 }}>
+                <span style={{ flex: 1, textAlign: "center", background: "var(--correct-bg)", borderRadius: 10, padding: "6px 4px", fontSize: 11.5, fontWeight: 800, color: "var(--green-d)" }}>
+                  {history.stats.wins} {t(lang, "duel_wins")}
+                </span>
+                <span style={{ flex: 1, textAlign: "center", background: "var(--wrong-bg)", borderRadius: 10, padding: "6px 4px", fontSize: 11.5, fontWeight: 800, color: "var(--live)" }}>
+                  {history.stats.losses} {t(lang, "duel_losses")}
+                </span>
+                <span style={{ flex: 1, textAlign: "center", background: "var(--surface-2)", borderRadius: 10, padding: "6px 4px", fontSize: 11.5, fontWeight: 800, color: "var(--muted)" }}>
+                  {history.stats.draws} {t(lang, "duel_draws")}
+                </span>
+              </div>
+              {history.items.slice(0, 3).map((d) => (
+                <div key={d.duelId} style={{ display: "flex", alignItems: "center", gap: 9, padding: "8px 0", borderTop: "1px solid var(--border)" }}>
+                  <span style={{ flex: "none", width: 8, height: 8, borderRadius: 999, background: d.outcome === "win" ? "var(--green, #22c55e)" : d.outcome === "loss" ? "var(--live, #ef4444)" : "var(--muted)" }} />
+                  <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.opponentName}</span>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: "var(--muted)" }}>{d.myScore}:{d.foeScore}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>
