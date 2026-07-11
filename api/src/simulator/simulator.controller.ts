@@ -32,8 +32,8 @@ export class SimulatorController {
   }
 
   @Post("simulator-attempts/:id/finish")
-  finish(@Req() req: { user: { sub: string } }, @Param("id") id: string) {
-    return this.simulator.finish(req.user.sub, id);
+  finish(@Req() req: { user: { sub: string } }, @Param("id") id: string, @Query("lang") lang = "uz") {
+    return this.simulator.finish(req.user.sub, id, lang);
   }
 
   @Get("simulator-attempts/:id/result")

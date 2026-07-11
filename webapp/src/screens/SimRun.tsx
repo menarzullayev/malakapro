@@ -71,7 +71,7 @@ export function SimRun({
     if (busy) return;
     setBusy(true);
     try {
-      onDone(await finishSimulator(start.attemptId));
+      onDone(await finishSimulator(start.attemptId, lang));
     } finally {
       setBusy(false);
     }

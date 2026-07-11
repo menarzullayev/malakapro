@@ -318,8 +318,8 @@ export function submitChoice(
 ): Promise<SimulatorChoiceResult> {
   return req<SimulatorChoiceResult>(`/simulator-attempts/${attemptId}/choice`, jsonPost({ situationId, choiceId, lang }));
 }
-export function finishSimulator(attemptId: string): Promise<SimulatorFinishResult> {
-  return req<SimulatorFinishResult>(`/simulator-attempts/${attemptId}/finish`, { method: "POST" });
+export function finishSimulator(attemptId: string, lang = "uz"): Promise<SimulatorFinishResult> {
+  return req<SimulatorFinishResult>(`/simulator-attempts/${attemptId}/finish?lang=${lang}`, { method: "POST" });
 }
 
 // ─────────────── Kurs / Dars (M3) ───────────────

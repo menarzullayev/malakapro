@@ -10,6 +10,7 @@ import {
   computeRank,
   computeScoreFromStats,
   initStats,
+  pickI18n,
   type RankDef,
   type StatDef,
   type StatEffects,
@@ -18,6 +19,14 @@ import {
 
 function tr<T extends { lang: string }>(arr: T[], lang: string): T | undefined {
   return arr.find((x) => x.lang === lang) ?? arr.find((x) => x.lang === "uz") ?? arr[0];
+}
+
+/** [O4] Ko'rsatkich/daraja yorliqlarini joriy tilda tanlab, klientga STRING beradi. */
+function localizeStats(stats: StatDef[], lang: string): StatDef[] {
+  return stats.map((s) => ({ ...s, label: pickI18n(s.label, lang) }));
+}
+function localizeRanks(ranks: RankDef[], lang: string): RankDef[] {
+  return ranks.map((r) => ({ ...r, name: pickI18n(r.name, lang), desc: pickI18n(r.desc, lang) }));
 }
 
 function parseJson<T>(raw: string | null | undefined, fallback: T): T {
@@ -47,7 +56,9 @@ export class SimulatorService {
       isDemo: s.isDemo,
       color: s.color,
       passPercent: s.passPercent,
-      stats: parseJson<StatDef[]>(s.stats, []),
+      stats: localizeStats(parseJson<StatDef[]>(s.stats, []), lang),
+      ranks: localizeRanks(parseJson<RankDef[]>(s.ranks, []), lang),
+      ranksCount: parseJson<RankDef[]>(s.ranks, []).length,
       situationCount: s._count.situations,
     }));
   }
@@ -82,8 +93,8 @@ export class SimulatorService {
       isDemo: sim.isDemo,
       color: sim.color,
       passPercent: sim.passPercent,
-      stats: parseJson<StatDef[]>(sim.stats, []),
-      ranks: parseJson<RankDef[]>(sim.ranks, []),
+      stats: localizeStats(parseJson<StatDef[]>(sim.stats, []), lang), // [O4] i18n
+      ranks: localizeRanks(parseJson<RankDef[]>(sim.ranks, []), lang), // [O4] i18n
       ranksCount: parseJson<RankDef[]>(sim.ranks, []).length, // [P9] daraja soni
       situationCount: sim.situations.length,
     };
@@ -208,7 +219,7 @@ export class SimulatorService {
     };
   }
 
-  async finish(userId: string, attemptId: string) {
+  async finish(userId: string, attemptId: string, lang = "uz") {
     const attempt = await this.prisma.simulatorAttempt.findUnique({
       where: { id: attemptId },
       include: { simulator: true },
@@ -219,23 +230,25 @@ export class SimulatorService {
     const ranks = parseJson<RankDef[]>(attempt.simulator?.ranks, []);
     const score = computeScoreFromStats(stats);
     const rank = computeRank(score, ranks);
+    // [O4] rank nomi i18n bo'lishi mumkin — DB'ga uz saqlanadi, klientga joriy til.
+    const rankNameUz = rank ? pickI18n(rank.name, "uz") : null;
 
     // [O3] Status-guard: allaqachon tugatilgan urinishni QAYTA finish qilmaymiz —
     // aks holda `finishedAt`ni har kuni yangilab streak/faoliyat farming qilinardi.
     if (attempt.status !== "completed") {
       await this.prisma.simulatorAttempt.update({
         where: { id: attemptId },
-        data: { status: "completed", finishedAt: new Date(), score, rank: rank?.name ?? null },
+        data: { status: "completed", finishedAt: new Date(), score, rank: rankNameUz },
       });
     }
 
     return {
       attemptId: attempt.id,
       stats,
-      statDefs: parseJson<StatDef[]>(attempt.simulator?.stats, []), // [FIX-7] yorliqlar
+      statDefs: localizeStats(parseJson<StatDef[]>(attempt.simulator?.stats, []), lang), // [FIX-7/O4]
       score,
       rank: rank
-        ? { name: rank.name, emoji: rank.emoji ?? "", desc: rank.desc ?? "" }
+        ? { name: pickI18n(rank.name, lang), emoji: rank.emoji ?? "", desc: pickI18n(rank.desc, lang) }
         : null,
       status: "completed",
     };

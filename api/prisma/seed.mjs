@@ -694,14 +694,14 @@ async function main() {
     passPercent: 60,
     color: "#f59e0b",
     stats: [
-      { key: "talim_sifati", label: "Ta'lim sifati", color: "#16a34a", initial: 50 },
-      { key: "jamoa", label: "Jamoa ruhi", color: "#0ea5e9", initial: 50 },
-      { key: "moliya", label: "Moliya", color: "#f59e0b", initial: 50 },
+      { key: "talim_sifati", label: { uz: "Ta'lim sifati", ru: "Качество образования", en: "Education quality", kk: "Білім сапасы" }, color: "#16a34a", initial: 50 },
+      { key: "jamoa", label: { uz: "Jamoa ruhi", ru: "Командный дух", en: "Team spirit", kk: "Командалық рух" }, color: "#0ea5e9", initial: 50 },
+      { key: "moliya", label: { uz: "Moliya", ru: "Финансы", en: "Finance", kk: "Қаржы" }, color: "#f59e0b", initial: 50 },
     ],
     ranks: [
-      { min: 0, name: "Yangi tayinlangan", emoji: "🌱", desc: "Endi boshlagan rahbar." },
-      { min: 150, name: "Ishonchli rahbar", emoji: "🧭", desc: "Barqaror natijalar." },
-      { min: 200, name: "Yetakchi menejer", emoji: "🏆", desc: "Muvozanatli va samarali boshqaruv." },
+      { min: 0, name: { uz: "Yangi tayinlangan", ru: "Новоназначенный", en: "Newly appointed", kk: "Жаңа тағайындалған" }, emoji: "🌱", desc: { uz: "Endi boshlagan rahbar.", ru: "Только начал.", en: "Just starting out.", kk: "Енді бастаған." } },
+      { min: 150, name: { uz: "Ishonchli rahbar", ru: "Надёжный руководитель", en: "Reliable leader", kk: "Сенімді басшы" }, emoji: "🧭", desc: { uz: "Barqaror natijalar.", ru: "Стабильные результаты.", en: "Steady results.", kk: "Тұрақты нәтижелер." } },
+      { min: 200, name: { uz: "Yetakchi menejer", ru: "Ведущий менеджер", en: "Leading manager", kk: "Жетекші менеджер" }, emoji: "🏆", desc: { uz: "Muvozanatli va samarali boshqaruv.", ru: "Сбалансированное и эффективное управление.", en: "Balanced and effective management.", kk: "Теңгерімді және тиімді басқару." } },
     ],
     translations: {
       uz: { name: "Direktor kuni", introText: "Siz maktab direktorisiz. Kun davomida qabul qiladigan qarorlaringiz ta'lim sifati, jamoa ruhi va moliyaga ta'sir qiladi.", description: "3 vaziyatli qaror simulyatori." },
@@ -756,14 +756,14 @@ async function main() {
     passPercent: 60,
     color: "#16a34a",
     stats: [
-      { key: "bolalar_xavfsizligi", label: "Bolalar xavfsizligi", color: "#ef4444", initial: 50 },
-      { key: "jamoa", label: "Jamoa", color: "#0ea5e9", initial: 50 },
-      { key: "ota_onalar", label: "Ota-onalar ishonchi", color: "#8b5cf6", initial: 50 },
+      { key: "bolalar_xavfsizligi", label: { uz: "Bolalar xavfsizligi", ru: "Безопасность детей", en: "Child safety", kk: "Балалар қауіпсіздігі" }, color: "#ef4444", initial: 50 },
+      { key: "jamoa", label: { uz: "Jamoa", ru: "Команда", en: "Team", kk: "Команда" }, color: "#0ea5e9", initial: 50 },
+      { key: "ota_onalar", label: { uz: "Ota-onalar ishonchi", ru: "Доверие родителей", en: "Parents' trust", kk: "Ата-аналар сенімі" }, color: "#8b5cf6", initial: 50 },
     ],
     ranks: [
-      { min: 0, name: "Yosh mudira", emoji: "🌷", desc: "Tajriba to'plamoqda." },
-      { min: 160, name: "G'amxo'r rahbar", emoji: "🤝", desc: "Ishonchli va e'tiborli." },
-      { min: 210, name: "Namunali mudira", emoji: "⭐", desc: "Bolalar, jamoa va ota-onalar hurmatida." },
+      { min: 0, name: { uz: "Yosh mudira", ru: "Молодая заведующая", en: "Young director", kk: "Жас меңгеруші" }, emoji: "🌷", desc: { uz: "Tajriba to'plamoqda.", ru: "Набирается опыта.", en: "Gaining experience.", kk: "Тәжірибе жинақтауда." } },
+      { min: 160, name: { uz: "G'amxo'r rahbar", ru: "Заботливый руководитель", en: "Caring leader", kk: "Қамқор басшы" }, emoji: "🤝", desc: { uz: "Ishonchli va e'tiborli.", ru: "Надёжная и внимательная.", en: "Reliable and attentive.", kk: "Сенімді және мұқият." } },
+      { min: 210, name: { uz: "Namunali mudira", ru: "Образцовая заведующая", en: "Exemplary director", kk: "Үлгілі меңгеруші" }, emoji: "⭐", desc: { uz: "Bolalar, jamoa va ota-onalar hurmatida.", ru: "Уважаема детьми, командой и родителями.", en: "Respected by children, team and parents.", kk: "Балалар, команда және ата-аналар құрметінде." } },
     ],
     translations: {
       uz: { name: "Bog'cha mudirasi", introText: "Siz bog'cha mudirasisiz. Qarorlaringiz bolalar xavfsizligi, jamoa va ota-onalar ishonchiga ta'sir qiladi.", description: "4 vaziyatli qaror simulyatori." },

@@ -3,18 +3,28 @@
  * To'g'ri/xato EMAS — stat asosidagi baholash [docs/05-domain-model].
  */
 
+// [O4] Ko'rsatkich/daraja yorliqlari i18n bo'lishi mumkin: eski seed'da oddiy string,
+// yangi kontent'da {uz,ru,en,kk}. Server joriy tilda tanlab, klientga string beradi.
+export type I18nText = string | Record<string, string>;
+
+export function pickI18n(v: I18nText | undefined, lang: string): string {
+  if (v == null) return "";
+  if (typeof v === "string") return v;
+  return v[lang] ?? v.uz ?? Object.values(v)[0] ?? "";
+}
+
 export interface StatDef {
   key: string;
-  label?: string;
+  label?: I18nText;
   color?: string;
   initial: number;
 }
 
 export interface RankDef {
   min: number;
-  name: string;
+  name: I18nText;
   emoji?: string;
-  desc?: string;
+  desc?: I18nText;
 }
 
 export type StatMap = Record<string, number>;
