@@ -37,12 +37,14 @@ zombi "active", duelQueue=0 (real PvP amalda uyquda, deyarli doim bot-fallback).
       createSituation/getSimulatorDetail + endpointlar; AdminForm sim/kurs EDIT'da.
       Jonli tasdiq: admin situatsiya+2 tanlov qo'shdi, soft-delete. **Live-test savol
       muharriri (questionIds checklisti) — QOLDI (savol banki UI, live-test dormant=1).**
-- [x] **O5 (admin kontent til)** ✅ (c564b63): sim situatsiya / kurs dars joriy interfeys
-      tilida saqlanadi (uz-hardcode o'rniga). To'liq bir-vaqtda 4-til tab — keyingi.
-- [ ] **O4 (stats/ranks tarjima) — QOLDI (L, schema):** SimulatorTranslation faqat
-      name/introText/desc; stats-label va rank-name/desc uchun til-ustuni yo'q. Yechim
-      schema (JSON label → {uz,ru,en,kk}) + admin stats/ranks muharriri (hozir seed-only).
-- [ ] **P19 (socket xato i18n) — QOLDI (S, latent):** live.gateway xato matnlari hardcode uz.
+- [x] **O5 (admin kontent til)** ✅ (c564b63): sim situatsiya / kurs dars joriy interfeys tilida.
+- [x] **Y2 (live-test savol muharriri)** ✅ (4c5c21f): AdminLiveContent — mavjud testdan
+      savollarni live-test'ga import; AdminForm live EDIT'da. Uchala kontent turi admin UI'ga ega.
+- [x] **O4 (stats/ranks tarjima)** ✅ (0fe50bb): StatDef.label/RankDef.name/desc endi
+      `string | {uz,ru,en,kk}` (I18nText); server localize (joriy tilda pick → string, webapp
+      o'zgarmaydi); seed 2 sim i18n + jonli DB yangilandi. Jonli: UZ≠RU stat label.
+- [x] **P19 (socket xato i18n)** ✅ (b198aa4): DuelPlay "duel_error" listener → generic i18n
+      banner (uz/ru/en/kk) — server-message emas, tarjima ko'rsatiladi.
 
 ## C guruh — Pedagogika, retention & a11y — ✅ BAJARILDI (yadro) + qoldiq
 - [x] **P8** Duel post-answer izoh (to'g'ri javob izohi submitdan KEYIN, 💡 banner) ✅ (fa18c7b).
@@ -53,29 +55,36 @@ zombi "active", duelQueue=0 (real PvP amalda uyquda, deyarli doim bot-fallback).
 - [x] **P12** prefers-reduced-motion global qoida ✅ (42555e8).
 - [x] **P10** DuelPlay disconnect/reconnect banner (auto-reconnect) ✅ (42555e8).
 - [x] **P20** DuelResult "Yana o'ynash" (rematch) retention CTA ✅ (916dd49).
-- [ ] **P7 — ATAYLAB QOLDIRILDI:** duel g'alaba reyting/streak'ga ulanmagan — audit
-      "ehtimol ataylab (bot-farming himoyasi)". REAL 1v1 streak faqat PvP tirilganда qo'shiladi.
-- [ ] **P2 / P4 / P5 — QOLDI (PvP DORMANT):** finish ikkala tomonni kutmaydi; server-avtoritativ
-      per-savol deadline. Real 1v1 (duelQueue) faol bo'lганда dolzarb; hozir latent.
-- [ ] **P13 / P15 — QOLDI (PAST):** o'lik duel_result handler (Y1 DATA-idempotentlik bor);
-      DuelPlay taymer sub-komponent+useMemo (zamonaviy telefonда sezilmaydi).
-- [ ] **P20-tarix — QOLDI (M):** GET /duels sahifalangan + Profil/Natijalarda duel tarixi/win-rate
-      (rematch bajarildi; tarix read-path keyingi).
+- [x] **P7** ✅ (4c5c21f): REAL 1v1 duel (user2Id!=null, finished) kuni streak faoliyatiga
+      kiradi; BOT-duel ATAYLAB istisno (farming himoyasi saqlanadi).
+- [x] **P2** ✅ (4c5c21f): Real 1v1 duel FAQAT ikkala tomon barcha savollarga javob bergач
+      "finished" (tez o'yinchi raqib javoblarini muzlatmaydi); bot-duel darhol.
+- [x] **P4** ✅ (4c5c21f): DuelIntro "8:00" yolg'on → real ~1:15 (taymer dekorativ, avto-submit yo'q).
+- [x] **P5** ✅ (4c5c21f): Live per-savol deadline SERVER arm qiladi (join + answer'da) —
+      client question_view'ga tayanmaydi.
+- [x] **P13** ✅ (4c5c21f): O'lik duel_result socket handleri olib tashlandi.
+- [x] **P15** ✅ (4c5c21f): DuelPlay taymer alohida TimerBar memo-komponentда (faqat o'zi re-render).
+- [x] **P20-tarix** ✅ (b198aa4): duel.service.myDuels (tugallangan duellar + win/loss/draw +
+      winRate) + GET /duels; DuelIntro'da win-rate + so'nggi 3 duel (retention). Jonli tasdiq.
 
 ## Rad etilgan da'volar (audit dushman-tasdiqi)
 - "SimRun binar To'g'ri/Noto'g'ri verdikt to'qiydi" — RAD: server-adolat buzilmaydi; verdikt REAL
   server-delta yig'indisi ustidagi yorliq, per-KPI +/− chiplar halol; net==0 holat yo'q (DB tekshiruvi).
 
-## Holat (2026-07-11) — A + B(asosiy) + C(yadro) BAJARILDI
-Commitlari: A) fe66af0+a101b61 · B) abd4bc5+afc758d+c564b63 · C) c564b63+42555e8+fa18c7b+916dd49.
-- **A guruh (INTEGRITET)** TO'LIQ: idempotentlik (Y1/O7 mutatsiya-tasdiqli), authz (Y3), matchmaking (O2),
-  zombi-sweep (P1), bot-tablo halol (O1), real jonli raqib (O6), sim guard (O3/P6), opponentId rad (P3).
-- **B guruh:** i18n (P9/P17/P18), Y2 admin muharrirlar (SIMULYATOR situatsiya+tanlov+statEffects, KURS dars —
-  jonli tasdiq), O5 (kontent joriy til). Qoldiq: O4 (schema tarjima), live-savol muharrir (dormant).
-- **C guruh:** P8 (post-answer izoh), P21 (courses guard), P14 (watchdog ref), P11 (aria-live), P16 (kontrast),
-  P12 (reduced-motion), P10 (disconnect banner), P20 (rematch). Qoldiq: P7 (ATAYLAB), P2/P4/P5 (PvP dormant),
-  P13/P15 (past), P20-tarix (read-path).
+## Holat (2026-07-11) — A + B + C TO'LIQ BAJARILDI
+Commitlari: A) fe66af0+a101b61 · B) abd4bc5+afc758d+c564b63+4c5c21f+0fe50bb · C) c564b63+42555e8+fa18c7b+916dd49+4c5c21f.
+- **A guruh (INTEGRITET)** TO'LIQ: Y1/O7 idempotentlik (mutatsiya-tasdiqli), Y3 authz, O2 matchmaking,
+  P1 zombi-sweep, O1 bot-tablo halol, O6 real jonli raqib, O3/P6 sim guard, P3 opponentId rad.
+- **B guruh** TO'LIQ: i18n (P9/P17/P18), Y2 admin muharrirlar (SIMULYATOR + KURS + LIVE — jonli tasdiq),
+  O5 (kontent joriy til), **O4 (stats/ranks i18n — jonli UZ≠RU)**.
+- **C guruh** TO'LIQ: P8 (post-answer izoh), P21 (courses guard), P14 (watchdog ref), P11 (aria-live),
+  P16 (kontrast), P12 (reduced-motion), P10 (disconnect), P20 (rematch), **P7 (streak REAL duel),
+  P2 (finish ikkala tomon), P4 (taymer format), P5 (server deadline arm), P13 (o'lik handler), P15 (TimerBar memo)**.
 
-`api test` **120/120** (interaktiv-e2e mutatsiya-tasdiqli); TF-1 12/12 · TF-4 16/16 saqlandi.
-Qolgan bandlar aniq sabab bilan qayd etilgan: ataylab (P7), PvP dormant (P2/P4/P5), past-perf (P13/P15),
-schema-refactor (O4), dormant (live-savol muharrir). Bular kritik yoki foydalanuvchiga ta'sirli emas.
+`api test` **120/120** (interaktiv-e2e mutatsiya-tasdiqli); TF-1 12/12 · TF-2 6/6 · TF-4 16/16 saqlandi.
+
+## 🏁 BARCHA 31 TASDIQLANGAN TOPILMA BAJARILDI (0 qoldiq)
+A guruh (integritet, 10 band) + B guruh (yozish/i18n: Y2 sim/kurs/live muharrirlar, O4/O5, i18n) +
+C guruh (retention/a11y/pedagogika: P2/P4/P5/P7/P8/P10/P11/P12/P13/P14/P15/P16/P20/P21 + P19).
+Yagona kritik integritet bug'lari (Y1/O7 idempotentlik, Y3 authz) mutatsiya-tasdiqlangan E2E bilan qulflandi.
+Uchala Interaktiv kontent turi (Duel/Simulyator/Kurs+Live) admin UI'ga ega; ru/en/kk to'liq lokalizatsiya.
