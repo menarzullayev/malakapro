@@ -40,6 +40,10 @@ sleep 2
 setsid nohup "$NODE" "$APP/api/dist/main.js"          > "$LOG/api.log"    2>&1 &
 setsid nohup "$NODE" "$APP/scripts/static-server.cjs" > "$LOG/static.log" 2>&1 &
 setsid nohup "$NODE" "$APP/bot/dist/index.js"         > "$LOG/bot.log"    2>&1 &
-setsid nohup "$CF" tunnel run malakapro               > "$LOG/tunnel.log" 2>&1 &
+# NO_AUTOUPDATE=true: cloudflared avto-yangilanganda o'zini o'chiradi (service manager
+# qayta ko'taradi deb kutadi); bizda supervisor yo'q (setsid nohup) — o'chib qolgan edi
+# (2026-07-12 00:11Z 2026.7.1'ga yangilanib tunnel tushdi). Env-var argv'ни o'zgartirmaydi,
+# shu bois yuqoridagi `pkill -f 'tunnel run malakapro'` naqshi mos qolaveradi.
+setsid nohup env NO_AUTOUPDATE=true "$CF" tunnel run malakapro > "$LOG/tunnel.log" 2>&1 &
 sleep 2
 echo "restarted $(date +%T)"
