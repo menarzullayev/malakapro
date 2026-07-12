@@ -30,6 +30,7 @@ export function Interaktiv({
   onGoCourses,
   onGoSim,
   onGoDuel,
+  onGoPsycho,
   coursesCount = 0,
   simsCount = 0,
 }: {
@@ -37,6 +38,7 @@ export function Interaktiv({
   onGoCourses: () => void;
   onGoSim: () => void;
   onGoDuel: () => void;
+  onGoPsycho: () => void;
   coursesCount?: number;
   simsCount?: number;
 }) {
@@ -76,6 +78,18 @@ export function Interaktiv({
       badgeCol: "#7c3aed",
       badgeBg: softColor("#8b5cf6", 0.15),
       onOpen: onGoSim,
+    },
+    {
+      key: "psycho",
+      title: t(lang, "ia_psycho_title"),
+      desc: t(lang, "ia_psycho_desc"),
+      icon: "sparkle",
+      grad: "linear-gradient(135deg,#a855f7,#ec4899)",
+      soft: softColor("#a855f7", 0.09),
+      badge: t(lang, "ia_psycho_badge"),
+      badgeCol: "#9333ea",
+      badgeBg: softColor("#a855f7", 0.15),
+      onOpen: onGoPsycho,
     },
   ];
 

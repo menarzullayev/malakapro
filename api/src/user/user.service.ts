@@ -265,7 +265,9 @@ export class UserService {
         take: 400,
       }),
       this.prisma.simulatorAttempt.findMany({
-        where: { userId, status: "completed", finishedAt: { not: null } },
+        // [psycho] Arxetip profil (mode=psycho) faoliyat/streakka KIRMAYDI — u "amaliyot"
+        // emas, ballsiz insayt; faqat klassik simulyator (mode=sim) kuni sanaladi.
+        where: { userId, status: "completed", finishedAt: { not: null }, simulator: { mode: "sim" } },
         select: { finishedAt: true },
         orderBy: { finishedAt: "desc" },
         take: 400,
@@ -452,7 +454,8 @@ export class UserService {
     const s = profileStats(attempts);
     const [simCount, lessonCount, certCount, streak] = await Promise.all([
       this.prisma.simulatorAttempt.count({
-        where: { userId, status: "completed" },
+        // [psycho] Faqat klassik simulyator profil statistikasiga kiradi (arxetip profil emas).
+        where: { userId, status: "completed", simulator: { mode: "sim" } },
       }),
       this.prisma.lessonAttempt.count({
         where: { userId, status: "completed" },

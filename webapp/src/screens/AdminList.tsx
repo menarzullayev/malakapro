@@ -63,8 +63,17 @@ export function AdminList({
           const items = await getTests(lang);
           r = items.map((x) => ({ id: x.id, title: x.title, meta: `${x.questionCount} ${t(lang, "admin_word_questions")} · ${x.timeLimit} ${t(lang, "admin_word_min")}`, tier: x.tier }));
         } else if (entity === "sims") {
-          const items = await getSimulators(lang);
-          r = items.map((x) => ({ id: x.id, title: x.name, meta: `${x.situationCount} ${t(lang, "admin_word_situations")} · ${x.passPercent}%`, tier: x.tier }));
+          // [psycho] Admin ikkala mode'ni ko'radi (public getSimulators default sim'ga filtrlaydi).
+          const [sims, psychos] = await Promise.all([getSimulators(lang, "sim"), getSimulators(lang, "psycho")]);
+          r = [...sims, ...psychos].map((x) => ({
+            id: x.id,
+            title: (x.mode === "psycho" ? "🧭 " : "") + x.name,
+            meta:
+              x.mode === "psycho"
+                ? `${x.situationCount} ${t(lang, "admin_word_situations")} · ${x.archetypesCount ?? 0} ${t(lang, "psycho_archetypes_word")}`
+                : `${x.situationCount} ${t(lang, "admin_word_situations")} · ${x.passPercent}%`,
+            tier: x.tier,
+          }));
         } else if (entity === "courses") {
           const items = await getCourses(lang);
           r = items.map((x) => ({ id: x.id, title: x.title, meta: `${x.lessonsCount} ${t(lang, "admin_word_lessons")} · ${x.description || ""}`.trim(), tier: x.tier }));

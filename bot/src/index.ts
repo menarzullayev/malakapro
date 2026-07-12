@@ -53,6 +53,7 @@ const START_TARGETS: Record<string, string> = {
   tests: "📝 Testlarga o'tish",
   live: "⚡️ Jonli testga o'tish",
   review: "🔁 Takrorlashni boshlash",
+  psycho: "🧭 Profil o'yinini ochish",
 };
 
 /** `?p=<target>` ni xavfsiz qo'shadi (yo'l/slash normallashtiriladi). */

@@ -8,6 +8,24 @@ import { PrismaService } from "../prisma/prisma.service";
 import { RedisService } from "../redis/redis.service";
 import { computeScore } from "./scoring";
 import { isPracticeKind, PRACTICE_KINDS } from "../common/kinds";
+import { logger } from "../common/logger";
+
+/**
+ * [psycho] Birinchi test yakunlangач botda ko'rsatiladigan taklif matni (til bo'yicha).
+ * Halol ramka: "ballsiz, mulohaza uchun" — ilmiy tashxis emas.
+ */
+const PSYCHO_PROMPT_TEXT: Record<string, string> = {
+  uz: "🎉 Birinchi testni yakunladingiz! Endi o'zingizni boshqacha sinab ko'ring — qanday ta'lim menejerisiz? Qisqa profil o'yini kuchli tomonlaringizni ochadi (ballsiz, mulohaza uchun).",
+  ru: "🎉 Вы завершили первый тест! Теперь узнайте себя с другой стороны — какой вы менеджер образования? Короткая игра-профиль раскроет ваши сильные стороны (без баллов, для размышления).",
+  en: "🎉 You finished your first test! Now discover another side of yourself — what kind of education manager are you? A short profile game reveals your strengths (no scores, for reflection).",
+  kk: "🎉 Бірінші тестті аяқтадыңыз! Енді өзіңізді басқа қырынан танып көріңіз — қандай білім менеджерісіз? Қысқа профиль ойыны күшті жақтарыңызды ашады (баллсыз, ой елегінен өткізу үшін).",
+};
+const PSYCHO_PROMPT_BTN: Record<string, string> = {
+  uz: "🧭 Profilni aniqlash",
+  ru: "🧭 Узнать профиль",
+  en: "🧭 Find my profile",
+  kk: "🧭 Профильді анықтау",
+};
 
 /** [T11] Takrorlash zinapoyasi (kunlarda): stage → keyingi muddat. */
 const REVIEW_LADDER_DAYS = [1, 3, 7, 16];
@@ -444,8 +462,62 @@ export class TestsService {
           await this.enqueueReviewItem(attempt.userId, a.questionId);
         }
       }
+      // [psycho] Birinchi real test yakunlangач bir marta profil-o'yin taklifi (best-effort).
+      void this.maybePromptPsycho(attempt.userId, attempt.kind).catch(() => undefined);
     }
     return result;
+  }
+
+  /**
+   * [psycho] Foydalanuvchini arxetip profil o'yiniga BIR marta taklif qiladi.
+   * Gating: (1) mashq emas, (2) bu — userning 1-yakunlangan HAQIQIY testi,
+   * (3) faol psycho o'yin mavjud, (4) telegramId bor. Best-effort: hech qachon tashlamaydi.
+   */
+  private async maybePromptPsycho(userId: string, kind: string): Promise<void> {
+    try {
+      if (process.env.PSYCHO_PROMPT_ENABLED === "0") return;
+      if (isPracticeKind(kind)) return;
+      const token = process.env.BOT_TOKEN;
+      const webAppUrl = process.env.WEBAPP_URL;
+      if (!token || !webAppUrl) return;
+
+      // Faqat BIRINCHI real test (finalize idempotent → bu blok urinishga bir marta kiradi).
+      const realCount = await this.prisma.attempt.count({
+        where: { userId, status: "completed", kind: { notIn: [...PRACTICE_KINDS] } },
+      });
+      if (realCount !== 1) return;
+
+      // Faol psycho o'yin bo'lmasa — dead-end taklif yubormaymiz.
+      const hasPsycho = await this.prisma.simulator.count({
+        where: { isDeleted: false, isActive: true, mode: "psycho" },
+      });
+      if (hasPsycho === 0) return;
+
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { telegramId: true, language: true },
+      });
+      if (!user?.telegramId) return;
+
+      const lang = user.language || "uz";
+      const url = new URL(webAppUrl);
+      url.searchParams.set("p", "psycho");
+      const text = PSYCHO_PROMPT_TEXT[lang] ?? PSYCHO_PROMPT_TEXT.uz;
+      const btn = PSYCHO_PROMPT_BTN[lang] ?? PSYCHO_PROMPT_BTN.uz;
+
+      await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          chat_id: user.telegramId,
+          text,
+          parse_mode: "HTML",
+          reply_markup: { inline_keyboard: [[{ text: btn, web_app: { url: url.toString() } }]] },
+        }),
+      });
+    } catch (e) {
+      logger.warn("psycho prompt yuborilmadi", { err: (e as Error).message });
+    }
   }
 
   /** Javob — server to'g'ri/xatoni HISOBLAYDI (client is_correct yubormaydi) */

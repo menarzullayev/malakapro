@@ -127,6 +127,8 @@ export interface SimulatorListItem {
   stats: StatDef[];
   ranksCount: number; // [P9] daraja soni real (server beradi — 5 hardcode o'rniga)
   situationCount: number;
+  mode?: string; // "sim" | "psycho" — admin ro'yxatда ajratish uchun
+  archetypesCount?: number; // [psycho] arxetiplar soni
 }
 
 export interface SimChoice {
@@ -176,6 +178,41 @@ export interface SimulatorFinishResult {
   statDefs?: StatDef[]; // [FIX-7] stat kalitlari uchun lokalizatsiyalangan yorliqlar
   score: number;
   rank: SimulatorRank | null;
+  status: string;
+}
+
+// ─────────────── [psycho] Arxetip profil (mode=psycho — ballsiz) ───────────────
+export interface Archetype {
+  key: string;
+  name: string;
+  emoji: string;
+  desc: string;
+  strengths: string;
+  growth: string;
+}
+export interface ArchetypePreview {
+  key: string;
+  name: string;
+  emoji: string;
+  desc: string;
+}
+// GET /simulators/:id (psycho) — intro uchun
+export interface PsychoInfo {
+  id: string;
+  mode: string;
+  name: string;
+  introText: string;
+  description: string;
+  situationCount: number;
+  archetypes: ArchetypePreview[];
+}
+// POST /simulator-attempts/:id/finish (psycho) — natija
+export interface PsychoFinishResult {
+  attemptId: string;
+  mode: "psycho";
+  traits: StatMap;
+  statDefs?: StatDef[];
+  archetype: Archetype | null;
   status: string;
 }
 

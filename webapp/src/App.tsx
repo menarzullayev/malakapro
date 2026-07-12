@@ -44,6 +44,7 @@ import type {
   SimulatorFinishResult,
   SimulatorListItem,
   SimulatorStart,
+  PsychoFinishResult,
   TestListItem,
   CertificateItem,
 } from "./types";
@@ -64,6 +65,9 @@ import { SimList } from "./screens/SimList";
 import { SimIntro } from "./screens/SimIntro";
 import { SimRun } from "./screens/SimRun";
 import { SimResult } from "./screens/SimResult";
+import { PsychoIntro } from "./screens/PsychoIntro";
+import { PsychoRun } from "./screens/PsychoRun";
+import { PsychoResult } from "./screens/PsychoResult";
 import { CourseList } from "./screens/CourseList";
 import { CourseDetail as CourseDetailScreen } from "./screens/CourseDetail";
 import { Lesson } from "./screens/Lesson";
@@ -109,6 +113,9 @@ type Screen =
   | { name: "sim-intro"; sim: SimulatorListItem }
   | { name: "sim-run"; start: SimulatorStart; simLang: string }
   | { name: "sim-result"; result: SimulatorFinishResult }
+  | { name: "psycho-intro" }
+  | { name: "psycho-run"; start: SimulatorStart }
+  | { name: "psycho-result"; result: PsychoFinishResult }
   | { name: "course-list" }
   | { name: "course-detail"; course: CourseDetail }
   | { name: "lesson"; lesson: LessonDetail }
@@ -407,6 +414,7 @@ function AppInner() {
           new URLSearchParams(window.location.search).get("p") ||
           "";
         if (sp === "live") setScreen({ name: "live-list" });
+        else if (sp === "psycho") setScreen({ name: "psycho-intro" });
         else if (sp === "tests") setScreen({ name: "tests" });
         else if (sp === "review") {
           try {
@@ -462,6 +470,13 @@ function AppInner() {
       case "duel-search":
       case "duel-play":
       case "duel-result":
+        setScreen({ name: "interaktiv" });
+        break;
+      case "psycho-run":
+      case "psycho-result":
+        setScreen({ name: "psycho-intro" });
+        break;
+      case "psycho-intro":
         setScreen({ name: "interaktiv" });
         break;
       case "attempt":
@@ -794,6 +809,37 @@ function AppInner() {
   if (screen.name === "sim-result") {
     return <SimResult lang={lang} result={screen.result} onBack={() => setScreen({ name: "sim-list" })} />;
   }
+  if (screen.name === "psycho-intro") {
+    return (
+      <PsychoIntro
+        lang={lang}
+        onBack={() => setScreen({ name: "interaktiv" })}
+        onStart={async (simId) => {
+          const s = await startSimulator(simId, lang);
+          setScreen({ name: "psycho-run", start: s });
+        }}
+      />
+    );
+  }
+  if (screen.name === "psycho-run") {
+    return (
+      <PsychoRun
+        start={screen.start}
+        lang={lang}
+        onDone={(r: PsychoFinishResult) => setScreen({ name: "psycho-result", result: r })}
+      />
+    );
+  }
+  if (screen.name === "psycho-result") {
+    return (
+      <PsychoResult
+        lang={lang}
+        result={screen.result}
+        onReplay={() => setScreen({ name: "psycho-intro" })}
+        onBack={() => setScreen({ name: "interaktiv" })}
+      />
+    );
+  }
   if (screen.name === "sim-intro") {
     return (
       <SimIntro
@@ -953,6 +999,7 @@ function AppInner() {
         onGoCourses={() => setScreen({ name: "course-list" })}
         onGoSim={() => setScreen({ name: "sim-list" })}
         onGoDuel={() => setScreen({ name: "duel-intro" })}
+        onGoPsycho={() => setScreen({ name: "psycho-intro" })}
         coursesCount={courses.length}
         simsCount={simulators.length}
       />

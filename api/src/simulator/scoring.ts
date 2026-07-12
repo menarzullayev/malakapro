@@ -27,6 +27,19 @@ export interface RankDef {
   desc?: I18nText;
 }
 
+/**
+ * [psycho] Arxetip ta'rifi — `key` DOMINANT trait kalitiga mos keladi.
+ * Natija BALL emas, profil ("to'g'ri javob yo'q"). strengths/growth — ko'p qatorli matn.
+ */
+export interface ArchetypeDef {
+  key: string;
+  name: I18nText;
+  emoji?: string;
+  desc?: I18nText;
+  strengths?: I18nText;
+  growth?: I18nText;
+}
+
 export type StatMap = Record<string, number>;
 export type StatEffects = Record<string, number>;
 
@@ -65,4 +78,18 @@ export function computeRank(score: number, ranks: RankDef[]): RankDef | null {
     .filter((r) => score >= r.min)
     .sort((a, b) => b.min - a.min);
   return eligible[0] ?? null;
+}
+
+/**
+ * [psycho] Dominant traitni topib mos arxetipni tanlaydi (argmax).
+ * Teng bo'lsa arxetip TARTIBIDA birinchi mos keluvchi — deterministik (barqaror natija).
+ * Mos arxetip topilmasa (noto'g'ri konfig) birinchisiga qaytadi; arxetip yo'q → null.
+ */
+export function computeArchetype(traits: StatMap, archetypes: ArchetypeDef[]): ArchetypeDef | null {
+  if (archetypes.length === 0) return null;
+  const entries = Object.entries(traits).filter(([, v]) => typeof v === "number");
+  if (entries.length === 0) return archetypes[0];
+  const max = Math.max(...entries.map(([, v]) => v));
+  const topKeys = new Set(entries.filter(([, v]) => v === max).map(([k]) => k));
+  return archetypes.find((a) => topKeys.has(a.key)) ?? archetypes[0];
 }

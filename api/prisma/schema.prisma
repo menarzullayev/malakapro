@@ -434,8 +434,10 @@ model Simulator {
   isDemo       Boolean                @default(false) @map("is_demo")
   passPercent  Int                    @default(60) @map("pass_percent")
   color        String?
-  stats        String                 @default("[]") // JSON: [{key,label,color,initial}]
+  stats        String                 @default("[]") // JSON: [{key,label,color,initial}] (psycho: TRAIT ta'riflari)
   ranks        String                 @default("[]") // JSON: [{min,name,emoji,desc}]
+  mode         String                 @default("sim") // sim | psycho — [psycho] arxetip profil (ballsiz, statdan istisno)
+  archetypes   String                 @default("[]") // JSON: [{key,name,emoji,desc,strengths,growth}] — psycho natija (key ↔ dominant trait)
   isActive     Boolean                @default(true) @map("is_active")
   isDeleted    Boolean                @default(false) @map("is_deleted")
   createdAt    DateTime               @default(now()) @map("created_at")

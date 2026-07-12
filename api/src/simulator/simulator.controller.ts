@@ -8,8 +8,8 @@ export class SimulatorController {
   constructor(private readonly simulator: SimulatorService) {}
 
   @Get("simulators")
-  list(@Query("lang") lang = "uz") {
-    return this.simulator.list(lang);
+  list(@Query("lang") lang = "uz", @Query("mode") mode = "sim") {
+    return this.simulator.list(lang, mode);
   }
 
   @Get("simulators/:id")
@@ -37,8 +37,8 @@ export class SimulatorController {
   }
 
   @Get("simulator-attempts/:id/result")
-  result(@Req() req: { user: { sub: string } }, @Param("id") id: string) {
-    return this.simulator.result(req.user.sub, id);
+  result(@Req() req: { user: { sub: string } }, @Param("id") id: string, @Query("lang") lang = "uz") {
+    return this.simulator.result(req.user.sub, id, lang);
   }
 
   @Get("simulator-attempts")

@@ -68,6 +68,8 @@ import type {
   SimulatorChoiceResult,
   SimulatorFinishResult,
   SimulatorListItem,
+  PsychoInfo,
+  PsychoFinishResult,
   SimulatorStart,
   SubscriptionStatus,
   TestCollectionDetail,
@@ -304,8 +306,8 @@ export function getAttemptReview(attemptId: string, lang: string): Promise<Attem
 }
 
 // ─────────────── Simulyator (M2) ───────────────
-export function getSimulators(lang: string): Promise<SimulatorListItem[]> {
-  return req<SimulatorListItem[]>(`/simulators?lang=${lang}`);
+export function getSimulators(lang: string, mode = "sim"): Promise<SimulatorListItem[]> {
+  return req<SimulatorListItem[]>(`/simulators?lang=${lang}&mode=${mode}`);
 }
 export function startSimulator(simulatorId: string, lang: string): Promise<SimulatorStart> {
   return req<SimulatorStart>("/simulator-attempts/start", jsonPost({ simulatorId, lang }));
@@ -320,6 +322,14 @@ export function submitChoice(
 }
 export function finishSimulator(attemptId: string, lang = "uz"): Promise<SimulatorFinishResult> {
   return req<SimulatorFinishResult>(`/simulator-attempts/${attemptId}/finish?lang=${lang}`, { method: "POST" });
+}
+
+// ─────────────── [psycho] Arxetip profil (mode=psycho) — start/choice bir xil, finish psycho-shakl ───────────────
+export function getPsychoInfo(id: string, lang: string): Promise<PsychoInfo> {
+  return req<PsychoInfo>(`/simulators/${id}?lang=${lang}`);
+}
+export function finishPsycho(attemptId: string, lang = "uz"): Promise<PsychoFinishResult> {
+  return req<PsychoFinishResult>(`/simulator-attempts/${attemptId}/finish?lang=${lang}`, { method: "POST" });
 }
 
 // ─────────────── Kurs / Dars (M3) ───────────────

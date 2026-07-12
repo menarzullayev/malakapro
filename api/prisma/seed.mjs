@@ -124,7 +124,7 @@ async function upsertTest({ moduleId, timeLimit, tier, isDemo, kind, translation
 }
 
 // ─────────────── 3) SIMULYATOR ───────────────
-async function upsertSimulator({ moduleId, order, tier, isDemo, passPercent, color, stats, ranks, translations, situations }) {
+async function upsertSimulator({ moduleId, order, tier, isDemo, passPercent, color, stats, ranks, mode, archetypes, translations, situations }) {
   const uzName = translations.uz.name ?? translations.uz;
   const existing = await prisma.simulator.findFirst({
     where: { isDeleted: false, translations: { some: { lang: "uz", name: uzName } } },
@@ -140,7 +140,9 @@ async function upsertSimulator({ moduleId, order, tier, isDemo, passPercent, col
       passPercent,
       color,
       stats: JSON.stringify(stats),
-      ranks: JSON.stringify(ranks),
+      ranks: JSON.stringify(ranks ?? []),
+      ...(mode ? { mode } : {}),
+      archetypes: JSON.stringify(archetypes ?? []),
       translations: { create: tr(translations, "name") },
     },
   });
@@ -817,6 +819,142 @@ async function main() {
           { text: { uz: "Menyuni ochiq ko'rsatib, mutaxassis bilan tekshiruv va tuzatish taklif qilaman", ru: "Открыто показываю меню, предлагаю проверку со специалистом и корректировку", en: "Openly show the menu and propose a specialist review and correction" }, effects: { ota_onalar: 14, bolalar_xavfsizligi: 8, moliya: -4 } },
           { text: { uz: "Norozilikni rad etib, hammasi joyida deyman", ru: "Отрицаю претензии, говорю, что всё в порядке", en: "Deny the complaints, say everything is fine" }, effects: { ota_onalar: -14, jamoa: -4 } },
           { text: { uz: "Yig'ilishni to'xtataman", ru: "Прекращаю собрание", en: "End the meeting" }, effects: { ota_onalar: -10 } },
+        ],
+      },
+    ],
+  });
+
+  // ===== [psycho] ARXETIP PROFIL O'YINI (mode=psycho — ballsiz, statdan istisno) =====
+  // Vaziyat→tanlov→trait effekti (server-only)→dominant trait→arxetip. "To'g'ri javob yo'q".
+  const P = (uz, ru, en) => ({ uz, ru, en }); // qisqa yordamchi (situation/choice matni uz/ru/en)
+  await upsertSimulator({
+    order: 1,
+    tier: "free",
+    isDemo: false,
+    passPercent: 0,
+    color: "#8b5cf6",
+    mode: "psycho",
+    stats: [
+      { key: "strateg", label: { uz: "Strategik fikrlash", ru: "Стратегическое мышление", en: "Strategic thinking", kk: "Стратегиялық ойлау" }, color: "#6366f1", initial: 0 },
+      { key: "murabbiy", label: { uz: "Odamlarni rivojlantirish", ru: "Развитие людей", en: "Developing people", kk: "Адамдарды дамыту" }, color: "#16a34a", initial: 0 },
+      { key: "tizim", label: { uz: "Tizim va tartib", ru: "Система и порядок", en: "Systems & order", kk: "Жүйе мен тәртіп" }, color: "#0ea5e9", initial: 0 },
+      { key: "ilhom", label: { uz: "Ilhom va vizyon", ru: "Вдохновение и видение", en: "Inspiration & vision", kk: "Шабыт пен көзқарас" }, color: "#f59e0b", initial: 0 },
+      { key: "muvozanat", label: { uz: "Muvozanat va g'amxo'rlik", ru: "Баланс и забота", en: "Balance & care", kk: "Теңгерім мен қамқорлық" }, color: "#ec4899", initial: 0 },
+    ],
+    ranks: [],
+    archetypes: [
+      {
+        key: "strateg", emoji: "🎯",
+        name: { uz: "Strateg", ru: "Стратег", en: "The Strategist", kk: "Стратег" },
+        desc: { uz: "Uzoqni ko'rasiz, qarorlarni ma'lumot va maqsadga tayanib qabul qilasiz.", ru: "Вы видите далеко и принимаете решения на основе данных и целей.", en: "You see far ahead and decide based on data and goals.", kk: "Сіз алысты көресіз және шешімді деректер мен мақсатқа сүйеніп қабылдайсыз." },
+        strengths: { uz: "Rejalashtirish, ustuvorlik belgilash, tahlil.", ru: "Планирование, приоритизация, анализ.", en: "Planning, prioritization, analysis.", kk: "Жоспарлау, басымдық, талдау." },
+        growth: { uz: "Odamlarning his-tuyg'ulariga ko'proq e'tibor bering.", ru: "Уделяйте больше внимания чувствам людей.", en: "Pay more attention to people's emotions.", kk: "Адамдардың сезіміне көбірек көңіл бөліңіз." },
+      },
+      {
+        key: "murabbiy", emoji: "🌱",
+        name: { uz: "Murabbiy-lider", ru: "Лидер-наставник", en: "The Mentor", kk: "Тәлімгер-көшбасшы" },
+        desc: { uz: "Odamlarni o'stirasiz, har kimning salohiyatini ochishga intilasiz.", ru: "Вы развиваете людей и раскрываете их потенциал.", en: "You grow people and unlock their potential.", kk: "Сіз адамдарды дамытып, әлеуетін ашасыз." },
+        strengths: { uz: "Empatiya, jamoa qurish, ustozlik.", ru: "Эмпатия, командообразование, наставничество.", en: "Empathy, team-building, mentoring.", kk: "Эмпатия, команда құру, тәлімгерлік." },
+        growth: { uz: "Qat'iy qarorlar va natija bosimini ham unutmang.", ru: "Не забывайте о твёрдых решениях и фокусе на результат.", en: "Don't forget firm decisions and results focus.", kk: "Батыл шешім мен нәтижені де ұмытпаңыз." },
+      },
+      {
+        key: "tizim", emoji: "🏗️",
+        name: { uz: "Tizim-quruvchi", ru: "Системостроитель", en: "The Systems Builder", kk: "Жүйе құрушы" },
+        desc: { uz: "Aniq jarayon va tartib qurasiz, barqarorlik yaratasiz.", ru: "Вы строите чёткие процессы и создаёте стабильность.", en: "You build clear processes and create stability.", kk: "Сіз нақты процестер құрып, тұрақтылық жасайсыз." },
+        strengths: { uz: "Tashkilotchilik, izchillik, sifat nazorati.", ru: "Организованность, последовательность, контроль качества.", en: "Organization, consistency, quality control.", kk: "Ұйымшылдық, дәйектілік, сапа бақылауы." },
+        growth: { uz: "Moslashuvchanlik va yangi g'oyalarga ochiqlikni oshiring.", ru: "Развивайте гибкость и открытость новому.", en: "Grow flexibility and openness to new ideas.", kk: "Икемділік пен жаңалыққа ашықтықты арттырыңыз." },
+      },
+      {
+        key: "ilhom", emoji: "✨",
+        name: { uz: "Ilhomlantiruvchi", ru: "Вдохновитель", en: "The Inspirer", kk: "Шабыттандырушы" },
+        desc: { uz: "Vizyon bilan yetaklaysiz, odamlarni umumiy orzu atrofida birlashtirasiz.", ru: "Вы ведёте видением и объединяете людей вокруг общей мечты.", en: "You lead with vision and unite people around a shared dream.", kk: "Сіз көзқараспен жетелеп, адамдарды ортақ арман төңірегінде біріктіресіз." },
+        strengths: { uz: "Motivatsiya, kommunikatsiya, o'zgarishlarni boshlash.", ru: "Мотивация, коммуникация, инициация изменений.", en: "Motivation, communication, driving change.", kk: "Мотивация, коммуникация, өзгеріс бастау." },
+        growth: { uz: "G'oyalarni izchil rejaga aylantirishga e'tibor bering.", ru: "Уделяйте внимание превращению идей в план.", en: "Focus on turning ideas into steady plans.", kk: "Идеяны жоспарға айналдыруға көңіл бөліңіз." },
+      },
+      {
+        key: "muvozanat", emoji: "⚖️",
+        name: { uz: "Muvozanat-saqlovchi", ru: "Хранитель баланса", en: "The Balancer", kk: "Теңгерім сақтаушы" },
+        desc: { uz: "Inson va natija muvozanatini saqlaysiz, munosabatlarни asraysiz.", ru: "Вы храните баланс людей и результата, бережёте отношения.", en: "You keep the balance of people and results, protecting relationships.", kk: "Сіз адам мен нәтиже теңгерімін сақтап, қарым-қатынасты қорғайсыз." },
+        strengths: { uz: "Murosa, barqarorlik, g'amxo'rlik.", ru: "Компромисс, стабильность, забота.", en: "Compromise, stability, care.", kk: "Ымыра, тұрақтылық, қамқорлық." },
+        growth: { uz: "Ba'zan qat'iy tanlov va tavakkalchilik ham zarur.", ru: "Иногда нужны твёрдый выбор и разумный риск.", en: "Sometimes firm choices and calculated risk are needed.", kk: "Кейде батыл таңдау мен есептелген тәуекел қажет." },
+      },
+    ],
+    translations: {
+      uz: { name: "Qanday ta'lim menejerisiz?", introText: "8 ta hayotiy vaziyat. Har birida sizga eng yaqin yondashuvni tanlang — natijada boshqaruv arxetipingizni bilib olasiz. To'g'ri javob yo'q, bu ball emas — o'zingizni yaxshiroq tushunish uchun.", description: "Arxetip profil o'yini — ballsiz, mulohaza uchun." },
+      ru: { name: "Какой вы менеджер образования?", introText: "8 жизненных ситуаций. В каждой выберите близкий вам подход — и узнаете свой управленческий архетип. Правильных ответов нет, это не баллы — чтобы лучше понять себя.", description: "Игра-профиль архетипа — без баллов, для размышления." },
+      en: { name: "What kind of education manager are you?", introText: "8 real situations. In each, pick the approach closest to you — and discover your management archetype. There are no right answers, no scores — just to understand yourself better.", description: "Archetype profile game — no scores, for reflection." },
+    },
+    situations: [
+      {
+        text: P("Yangi o'quv yili boshlanmoqda. Jamoaga qanday yondashasiz?", "Начинается новый учебный год. Как вы подойдёте к команде?", "A new school year begins. How do you approach your team?"),
+        choices: [
+          { text: P("Yillik maqsad va ko'rsatkichlarni aniqlab, reja tuzaman", "Определяю годовые цели и показатели, составляю план", "Set annual goals and metrics, build a plan"), effects: { strateg: 10 } },
+          { text: P("Har bir xodim bilan suhbatlashib, rivoj rejasini tuzaman", "Беседую с каждым сотрудником и составляю план развития", "Talk with each staff member and build a growth plan"), effects: { murabbiy: 10 } },
+          { text: P("Aniq qoida va jarayonlar bilan tartib o'rnataman", "Устанавливаю порядок через чёткие правила и процессы", "Set order through clear rules and processes"), effects: { tizim: 10 } },
+          { text: P("Umumiy vizyon va ilhomlantiruvchi maqsad bilan boshlayman", "Начинаю с общего видения и вдохновляющей цели", "Start with a shared vision and an inspiring goal"), effects: { ilhom: 10 } },
+        ],
+      },
+      {
+        text: P("Kutilmaganda byudjet qisqardi. Birinchi harakatingiz?", "Внезапно сократился бюджет. Ваше первое действие?", "The budget was suddenly cut. Your first move?"),
+        choices: [
+          { text: P("Vaziyatni tahlil qilib, ustuvorliklarni qayta belgilayman", "Анализирую ситуацию и пересматриваю приоритеты", "Analyze and re-prioritize"), effects: { strateg: 10 } },
+          { text: P("Zaxira reja va protsedurani ishga solaman", "Запускаю резервный план и процедуру", "Activate the backup plan and procedure"), effects: { tizim: 10 } },
+          { text: P("Jamoani tinchlantirib, hech kim zarar ko'rmasligini ta'minlayman", "Успокаиваю команду и слежу, чтобы никто не пострадал", "Calm the team and ensure no one is harmed"), effects: { muvozanat: 10 } },
+          { text: P("Qiyinchilikni imkoniyatga aylantiruvchi g'oya taklif qilaman", "Предлагаю идею, превращающую трудность в возможность", "Offer an idea that turns the difficulty into opportunity"), effects: { ilhom: 10 } },
+        ],
+      },
+      {
+        text: P("Jamoada ikki xodim o'rtasida nizo chiqdi. Qanday hal qilasiz?", "Между двумя сотрудниками возник конфликт. Как решаете?", "A conflict arose between two staff members. How do you resolve it?"),
+        choices: [
+          { text: P("Ikkala tomonni tinglaб, o'sish nuqtasi sifatida ishlayman", "Выслушиваю обе стороны и работаю как с точкой роста", "Hear both sides and treat it as a growth point"), effects: { murabbiy: 10 } },
+          { text: P("Murosaga keltirib, munosabatlarni tiklayman", "Привожу к компромиссу и восстанавливаю отношения", "Reach a compromise and restore the relationship"), effects: { muvozanat: 10 } },
+          { text: P("Aniq qoida va reglamentga tayanib qaror qabul qilaman", "Принимаю решение по чётким правилам и регламенту", "Decide based on clear rules and regulations"), effects: { tizim: 10 } },
+          { text: P("Nizoning tub sababini topib, tizimli yechim qidiraman", "Нахожу коренную причину и ищу системное решение", "Find the root cause and seek a systemic fix"), effects: { strateg: 10 } },
+        ],
+      },
+      {
+        text: P("Yangi tashabbus joriy qilmoqchisiz. Qanday boshlaysiz?", "Хотите внедрить новую инициативу. С чего начнёте?", "You want to launch a new initiative. How do you start?"),
+        choices: [
+          { text: P("Jamoani vizyon bilan ilhomlantirib, ergashtiraman", "Вдохновляю команду видением и веду за собой", "Inspire the team with a vision and lead them"), effects: { ilhom: 10 } },
+          { text: P("Pilot loyiha va o'lchash mezonlari bilan sinab ko'raman", "Тестирую через пилот и критерии измерения", "Test via a pilot with measurable criteria"), effects: { strateg: 10 } },
+          { text: P("Bosqichma-bosqich reja va mas'uliyat taqsimoti tuzaman", "Составляю поэтапный план и распределяю ответственность", "Build a step-by-step plan and assign responsibility"), effects: { tizim: 10 } },
+          { text: P("Xodimlarni o'rgatib, jarayonga tayyorlayman", "Обучаю сотрудников и готовлю их к процессу", "Train staff and prepare them for the process"), effects: { murabbiy: 10 } },
+        ],
+      },
+      {
+        text: P("Jamoa katta natijaga erishdi. Buni qanday nishonlaysiz?", "Команда достигла большого результата. Как отметите?", "The team achieved a big result. How do you celebrate?"),
+        choices: [
+          { text: P("Har kimning hissasini alohida tan olaman", "Отдельно признаю вклад каждого", "Recognize each person's contribution individually"), effects: { murabbiy: 10 } },
+          { text: P("Umumiy g'alaba sifatida ruhlantirib nishonlayman", "Отмечаю как общую победу, вдохновляя всех", "Celebrate as a shared win, inspiring everyone"), effects: { ilhom: 10 } },
+          { text: P("Kamtarona, jamoaga rahmat aytib o'taman", "Скромно благодарю команду", "Modestly thank the team"), effects: { muvozanat: 10 } },
+          { text: P("Natijani tahlil qilib, keyingi maqsadni belgilayman", "Анализирую результат и ставлю следующую цель", "Analyze the result and set the next goal"), effects: { strateg: 10 } },
+        ],
+      },
+      {
+        text: P("Yuqori bosim va qisqa muddat. Qanday ishlaysiz?", "Высокое давление и сжатый срок. Как работаете?", "High pressure and a tight deadline. How do you work?"),
+        choices: [
+          { text: P("Vazifalarni tartibga solib, jarayonni nazorat qilaman", "Упорядочиваю задачи и контролирую процесс", "Order the tasks and control the process"), effects: { tizim: 10 } },
+          { text: P("Eng muhim natijaga fokuslanaman, qolganini keyinga qoldiraman", "Фокусируюсь на главном, остальное — потом", "Focus on the key result, defer the rest"), effects: { strateg: 10 } },
+          { text: P("Jamoaning kuchini asrab, barqaror sur'atni saqlayman", "Берегу силы команды и держу устойчивый темп", "Protect the team's energy and keep a steady pace"), effects: { muvozanat: 10 } },
+          { text: P("Jamoani motivatsiya bilan safarbar qilaman", "Мобилизую команду мотивацией", "Rally the team with motivation"), effects: { ilhom: 10 } },
+        ],
+      },
+      {
+        text: P("Xodim jiddiy xato qildi. Reaksiyangiz?", "Сотрудник допустил серьёзную ошибку. Ваша реакция?", "A staff member made a serious mistake. Your reaction?"),
+        choices: [
+          { text: P("Xatoni o'rganish imkoniyatiga aylantirib, yordam beraman", "Превращаю ошибку в урок и помогаю", "Turn the mistake into a lesson and help"), effects: { murabbiy: 10 } },
+          { text: P("Jarayonni tuzatib, takrorlanmasligini ta'minlayman", "Исправляю процесс, чтобы это не повторилось", "Fix the process so it won't repeat"), effects: { tizim: 10 } },
+          { text: P("Insonni qo'llab, ishonchni saqlayman", "Поддерживаю человека и сохраняю доверие", "Support the person and keep their trust"), effects: { muvozanat: 10 } },
+          { text: P("Xato tizimli sababini topib bartaraf etaman", "Нахожу и устраняю системную причину", "Find and remove the systemic cause"), effects: { strateg: 10 } },
+        ],
+      },
+      {
+        text: P("Kelajak haqida o'ylaysiz. Diqqatingiz asosan qayerda?", "Вы думаете о будущем. На чём главный фокус?", "You think about the future. Where is your main focus?"),
+        choices: [
+          { text: P("Uzoq muddatli strategiya va o'sish yo'nalishi", "Долгосрочная стратегия и направление роста", "Long-term strategy and growth direction"), effects: { strateg: 10 } },
+          { text: P("Jamoani birlashtiruvchi katta orzu", "Большая мечта, объединяющая команду", "A big dream that unites the team"), effects: { ilhom: 10 } },
+          { text: P("Kelajak yetakchilarini tayyorlash", "Подготовка будущих лидеров", "Preparing future leaders"), effects: { murabbiy: 10 } },
+          { text: P("Barqaror, takrorlanadigan tizim qurish", "Построение устойчивой воспроизводимой системы", "Building a stable, repeatable system"), effects: { tizim: 10 } },
         ],
       },
     ],

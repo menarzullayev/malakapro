@@ -523,6 +523,7 @@ export class AdminService {
     return sims.map((s) => ({
       id: s.id,
       name: s.translations.find((x) => x.lang === "uz")?.name ?? s.translations[0]?.name ?? "",
+      mode: s.mode, // [psycho] admin sim'ni ajratsin (psycho = arxetip profil)
       tier: s.tier,
       isDemo: s.isDemo,
       passPercent: s.passPercent,
