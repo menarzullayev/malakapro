@@ -188,7 +188,9 @@ export class SimulatorService {
       attemptId: attempt.id,
       startedAt: attempt.startedAt,
       stats: initial,
-      statDefs,
+      // [O4-fix] statDefs LOKALIZATSIYALANGAN bo'lishi SHART — xom `label` i18n obyekti
+      // ({uz,ru,en,kk}) klientga borsa React uni render qilolmaydi (error #31 → oq ekran).
+      statDefs: localizeStats(statDefs, lang),
       situation: first.situation,
       index: first.index,
       total: first.total,

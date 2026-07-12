@@ -82,6 +82,17 @@ test("psycho: server-adolat, arxetip argmax, statga sizmaslik", async (t) => {
       assert.ok(!("effects" in c), "F1: effects submitdan oldin sizmasin");
     }
 
+    // ─── I18N-1: statDefs LOKALIZATSIYALANGAN (label STRING) ───
+    // Regressiya qorovuli: startAttempt xom `label` i18n obyektini ({uz,ru,en,kk}) qaytarsa,
+    // React uni render qilolmaydi → error #31 → OQ EKRAN (2026-07-12 jonli bug).
+    for (const d of start.body.data.statDefs ?? []) {
+      assert.equal(
+        typeof d.label,
+        "string",
+        `I18N-1: statDefs.label STRING bo'lishi SHART (i18n obyekt emas) — oldi: ${JSON.stringify(d.label)}`,
+      );
+    }
+
     // ─── O'yin: har vaziyatда "strateg"ni tanlaymiz ───
     let guard = 0;
     while (situation && guard++ < 50) {
