@@ -7,6 +7,7 @@ import { STORAGE_PROVIDER } from "../storage/storage.provider";
 import { LocalStorageProvider } from "../storage/local-storage.provider";
 import { MaterialsService } from "./materials.service";
 import { MaterialsAdminService } from "./materials-admin.service";
+import { TelegramGateService } from "./telegram-gate.service";
 import { MaterialsController } from "./materials.controller";
 import { MaterialsAdminController } from "./materials-admin.controller";
 
@@ -17,6 +18,7 @@ import { MaterialsAdminController } from "./materials-admin.controller";
   providers: [
     MaterialsService,
     MaterialsAdminService,
+    TelegramGateService,
     // StorageProvider — hozir Local; keyin R2 shu token ostida almashadi [ADR-0027].
     { provide: STORAGE_PROVIDER, useClass: LocalStorageProvider },
     JwtGuard,

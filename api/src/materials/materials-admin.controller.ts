@@ -57,6 +57,15 @@ export class MaterialsAdminController {
     return this.admin.upload(topicId, dto);
   }
 
+  // [gibrid] Telegram file_id ro'yxatga olish (katta video/media)
+  @Post("materials/:topicId/register-telegram")
+  registerTelegram(
+    @Param("topicId") topicId: string,
+    @Body() dto: Parameters<MaterialsAdminService["registerTelegram"]>[1],
+  ) {
+    return this.admin.registerTelegram(topicId, dto);
+  }
+
   @Delete("material-files/:id")
   removeFile(@Param("id") id: string) {
     return this.admin.softDeleteFile(id);

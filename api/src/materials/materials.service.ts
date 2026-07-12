@@ -9,6 +9,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { STORAGE_PROVIDER, StorageProvider } from "../storage/storage.provider";
 import { verifyToken } from "../storage/signing";
 import { canAccessMaterial } from "./access";
+import { TelegramGateService } from "./telegram-gate.service";
 
 /** Express Response'ning bizga kerak bo'lgan minimal qismi (express type'siz). */
 export interface HttpResponseLike extends Writable {
@@ -29,13 +30,14 @@ export class MaterialsService {
   constructor(
     private readonly prisma: PrismaService,
     @Inject(STORAGE_PROVIDER) private readonly storage: StorageProvider,
+    private readonly telegramGate: TelegramGateService,
   ) {}
 
-  /** Foydalanuvchi (isPremium/role) — kirish nazorati uchun. */
+  /** Foydalanuvchi (isPremium/role/telegramId) — kirish nazorati uchun. */
   private async loadUser(userId: string) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new ForbiddenException();
-    return { isPremium: user.isPremium, role: user.role };
+    return { isPremium: user.isPremium, role: user.role, telegramId: user.telegramId };
   }
 
   /** [B3/O1] Admin nashrdan olingan (isActive:false) kontentni ham ko'radi (tahrir uchun). */
@@ -135,6 +137,14 @@ export class MaterialsService {
     });
     if (!topic) throw new NotFoundException("Mavzu topilmadi");
     const hasAccess = canAccessMaterial(topic.module, user);
+    const isAdmin = user.role === "admin" || user.role === "superadmin";
+    // [gibrid] Kanal a'zoligini faqat KERAK bo'lsa bir marta hisoblaymiz (channel-gated fayl
+    // bor + user premium/admin emas). Har fayl uchun getChatMember chaqirmaymiz.
+    const anyChannel = topic.files.some((f) => f.gate === "channel");
+    const isMember =
+      anyChannel && !user.isPremium && !isAdmin
+        ? await this.telegramGate.isChannelMember(user.telegramId)
+        : false;
     return {
       id: topic.id,
       moduleId: topic.moduleId,
@@ -142,9 +152,12 @@ export class MaterialsService {
       order: topic.order,
       hasAccess,
       files: topic.files.map((f) => {
-        // [A2] Fayl fizik yozilmagan bo'lsa (storageKey bo'sh) — downloadUrl bermaymiz;
-        // klient "hali mavjud emas" halol holatini ko'rsatadi (soxta URL emas).
-        const available = !!f.storageKey;
+        const isTelegram = f.deliverVia === "telegram";
+        // [A2] Fizik yozilmagan (http: storageKey bo'sh; telegram: file_id bo'sh) → halol "hali yo'q".
+        const available = isTelegram ? !!f.telegramFileId : !!f.storageKey;
+        // Per-fayl kirish: gate="channel" → admin/premium/kanal-a'zosi; aks holda modul tier.
+        const fileAccess =
+          f.gate === "channel" ? isAdmin || user.isPremium || isMember : hasAccess;
         return {
           id: f.id,
           name: tr(f.translations, lang)?.name ?? "",
@@ -152,12 +165,45 @@ export class MaterialsService {
           sizeBytes: f.sizeBytes,
           order: f.order,
           available,
-          // URL faqat kirish bo'lsa VA fayl mavjud bo'lsa (server tomonda qayta tekshiriladi).
+          deliverVia: f.deliverVia, // http | telegram
+          gate: f.gate, // tier | channel
+          hasAccess: fileAccess,
+          // http fayl uchun signed URL (telegram fayl deliver endpoint orqali beriladi).
           downloadUrl:
-            hasAccess && available ? this.storage.signedUrl(f.id, userId, SIGNED_URL_TTL) : null,
+            fileAccess && available && !isTelegram
+              ? this.storage.signedUrl(f.id, userId, SIGNED_URL_TTL)
+              : null,
         };
       }),
     };
+  }
+
+  /**
+   * [gibrid] Telegram-yetkazish (deliverVia=telegram) video/media'ni foydalanuvchi
+   * chatiga yuboradi. Kirish loadFileForUser'da tekshiriladi (kanal a'zosi YOKI premium).
+   * Katta videolar uchun (getFile 20MB limitidan katta) yagona ishonchli yo'l.
+   */
+  async deliverToTelegram(userId: string, fileId: string): Promise<{ delivered: boolean }> {
+    const { file, name } = await this.loadFileForUser(userId, fileId);
+    if (file.deliverVia !== "telegram" || !file.telegramFileId) {
+      throw new NotFoundException("Bu fayl Telegram orqali yetkazilmaydi");
+    }
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { telegramId: true },
+    });
+    const token = process.env.BOT_TOKEN;
+    if (!user?.telegramId || !token) throw new ForbiddenException();
+    const method = file.type === "audio" ? "sendAudio" : file.type === "image" ? "sendPhoto" : "sendVideo";
+    const field = file.type === "audio" ? "audio" : file.type === "image" ? "photo" : "video";
+    const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ chat_id: user.telegramId, [field]: file.telegramFileId, caption: name }),
+    });
+    const json = (await res.json()) as { ok: boolean; description?: string };
+    if (!json.ok) throw new ForbiddenException(json.description ?? "Telegram yetkazib bo'lmadi");
+    return { delivered: true };
   }
 
   /**
@@ -297,8 +343,17 @@ export class MaterialsService {
       },
     });
     if (!file) throw new NotFoundException("Fayl topilmadi");
-    if (!canAccessMaterial(file.topic.module, user)) {
-      throw new ForbiddenException("Ushbu materialga kirish yopiq (premium)");
+    // [gibrid] Kirish gate'i FAYL darajasida:
+    //  - gate="channel" (video): admin YOKI premium YOKI kanal a'zosi — modul bepul bo'lsa
+    //    ham video MAXSUS gated (bepul tier avtomatik ochmaydi).
+    //  - gate="tier": mavjud modul tier gate'i (premium/free/demo).
+    const isAdmin = user.role === "admin" || user.role === "superadmin";
+    const allowed =
+      file.gate === "channel"
+        ? isAdmin || user.isPremium || (await this.telegramGate.isChannelMember(user.telegramId))
+        : canAccessMaterial(file.topic.module, user);
+    if (!allowed) {
+      throw new ForbiddenException("Ushbu materialga kirish yopiq (premium yoki kanal a'zoligi)");
     }
     const name =
       file.translations.find((x) => x.lang === "uz")?.name ??

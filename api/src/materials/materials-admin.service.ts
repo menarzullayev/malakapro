@@ -47,6 +47,15 @@ interface UploadDto {
   translations: { lang: string; name: string }[];
 }
 
+interface RegisterTelegramDto {
+  type: string; // video | audio | image (Telegram file_id orqali)
+  fileId: string; // Telegram file_id (bot qaytargan)
+  gate?: string; // channel (default) | tier
+  mime?: string;
+  order?: number;
+  translations: { lang: string; name: string }[];
+}
+
 const ALLOWED_TYPES = ["pdf", "audio", "video", "image"];
 const MAX_BYTES = Number(process.env.MATERIAL_MAX_BYTES ?? 10 * 1024 * 1024); // 10MB
 
@@ -267,6 +276,37 @@ export class MaterialsAdminService {
       await this.storage.delete(key).catch(() => {});
       throw e;
     }
+  }
+
+  /**
+   * [gibrid] Telegram file_id'ni ro'yxatga oladi (katta video/media — o'z serverimizda
+   * saqlamasdan). Admin media'ni botga yuboradi → bot file_id'ni qaytaradi → admin shu
+   * yerga joylaydi. deliverVia="telegram"; default gate="channel" (kanal a'zosi YOKI premium).
+   */
+  async registerTelegram(topicId: string, dto: RegisterTelegramDto) {
+    const topic = await this.prisma.materialTopic.findFirst({ where: { id: topicId, isDeleted: false } });
+    if (!topic) throw new NotFoundException("Mavzu topilmadi");
+    if (!ALLOWED_TYPES.includes(dto.type)) {
+      throw new BadRequestException("type: pdf | audio | video | image bo'lishi kerak");
+    }
+    if (!dto.fileId?.trim()) throw new BadRequestException("fileId: Telegram file_id yo'q");
+
+    const count = await this.prisma.materialFile.count({ where: { topicId, isDeleted: false } });
+    const file = await this.prisma.materialFile.create({
+      data: {
+        topicId,
+        type: dto.type,
+        storageKey: "", // Telegram — o'z serverimizda saqlanmaydi
+        telegramFileId: dto.fileId.trim(),
+        deliverVia: "telegram",
+        gate: dto.gate === "tier" ? "tier" : "channel", // default: channel (kanal a'zosi YOKI premium)
+        sizeBytes: 0,
+        mimeType: dto.mime ?? null,
+        order: dto.order ?? count + 1,
+        translations: { create: dto.translations },
+      },
+    });
+    return { id: file.id, topicId, type: file.type, deliverVia: "telegram", gate: file.gate };
   }
 
   async softDeleteFile(id: string) {

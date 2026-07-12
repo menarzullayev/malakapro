@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Icon } from "../icons";
 import { t, type Lang } from "../i18n";
 import {
@@ -7,6 +7,7 @@ import {
   adminCreateMaterialTopic,
   adminDeleteMaterialTopic,
   adminUploadMaterialFile,
+  adminRegisterTelegram,
   adminDeleteMaterialFile,
 } from "../api";
 import type { MaterialTopicRef, MaterialFileRef } from "../types";
@@ -174,6 +175,13 @@ function TopicRow({
   const [uploading, setUploading] = useState(false);
   const [fileTick, setFileTick] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  // [gibrid] Telegram file_id ro'yxatga olish (katta video/media)
+  const [tgOpen, setTgOpen] = useState(false);
+  const [tgFileId, setTgFileId] = useState("");
+  const [tgName, setTgName] = useState("");
+  const [tgType, setTgType] = useState<"video" | "audio" | "image">("video");
+  const [tgGate, setTgGate] = useState<"channel" | "tier">("channel");
+  const [tgBusy, setTgBusy] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -247,6 +255,25 @@ function TopicRow({
     }
   };
 
+  const registerTg = async () => {
+    const fileId = tgFileId.trim();
+    const name = tgName.trim();
+    if (!fileId || !name || tgBusy) return;
+    setTgBusy(true);
+    try {
+      await adminRegisterTelegram(topic.id, { type: tgType, fileId, gate: tgGate, translations: [{ lang: "uz", name }] });
+      setTgFileId("");
+      setTgName("");
+      setTgOpen(false);
+      setFileTick((n) => n + 1);
+      onChanged();
+    } catch {
+      onFlash(t(lang, "admin_mat_upload_err"));
+    } finally {
+      setTgBusy(false);
+    }
+  };
+
   return (
     <div style={{ border: "1px solid var(--border)", borderRadius: 13, background: "var(--surface)", marginBottom: 9, overflow: "hidden" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "11px 12px" }}>
@@ -309,6 +336,50 @@ function TopicRow({
                 {uploading ? t(lang, "loading") : t(lang, "admin_mat_upload")}
               </button>
               <div style={{ fontSize: 10, color: "var(--faint)", marginTop: 6, textAlign: "center" }}>{t(lang, "admin_mat_upload_note")}</div>
+
+              {/* [gibrid] Telegram file_id ro'yxatga olish (katta video) */}
+              <button
+                onClick={() => setTgOpen((o) => !o)}
+                style={{ width: "100%", marginTop: 8, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, border: "1px dashed var(--border)", borderRadius: 11, background: "var(--surface-2)", color: "#2AABEE", fontWeight: 750, fontSize: 12.5, padding: 10, cursor: "pointer", fontFamily: "inherit" }}
+              >
+                <Icon name="play" color="#2AABEE" size={14} />
+                {t(lang, "admin_tg_add")}
+              </button>
+              {tgOpen && (
+                <div style={{ marginTop: 8, padding: 10, border: "1px solid var(--border)", borderRadius: 11, background: "var(--surface-2)", display: "flex", flexDirection: "column", gap: 7 }}>
+                  <input
+                    value={tgFileId}
+                    onChange={(e) => setTgFileId(e.target.value)}
+                    placeholder={t(lang, "admin_tg_fileid")}
+                    style={inp}
+                  />
+                  <input
+                    value={tgName}
+                    onChange={(e) => setTgName(e.target.value)}
+                    placeholder={t(lang, "admin_f_title")}
+                    style={inp}
+                  />
+                  <div style={{ display: "flex", gap: 7 }}>
+                    <select value={tgType} onChange={(e) => setTgType(e.target.value as "video" | "audio" | "image")} style={{ ...inp, flex: 1 }}>
+                      <option value="video">video</option>
+                      <option value="audio">audio</option>
+                      <option value="image">image</option>
+                    </select>
+                    <select value={tgGate} onChange={(e) => setTgGate(e.target.value as "channel" | "tier")} style={{ ...inp, flex: 2 }}>
+                      <option value="channel">{t(lang, "admin_tg_gate_channel")}</option>
+                      <option value="tier">{t(lang, "admin_tg_gate_tier")}</option>
+                    </select>
+                  </div>
+                  <button
+                    onClick={() => void registerTg()}
+                    disabled={tgBusy || !tgFileId.trim() || !tgName.trim()}
+                    style={{ border: "none", borderRadius: 10, background: "#2AABEE", color: "#fff", fontWeight: 750, fontSize: 12.5, padding: 10, cursor: "pointer", opacity: tgBusy || !tgFileId.trim() || !tgName.trim() ? 0.6 : 1, fontFamily: "inherit" }}
+                  >
+                    {tgBusy ? t(lang, "loading") : t(lang, "admin_tg_register")}
+                  </button>
+                  <div style={{ fontSize: 10, color: "var(--faint)", lineHeight: 1.4 }}>{t(lang, "admin_tg_hint")}</div>
+                </div>
+              )}
             </>
           )}
         </div>
@@ -316,3 +387,15 @@ function TopicRow({
     </div>
   );
 }
+
+const inp: CSSProperties = {
+  width: "100%",
+  border: "1px solid var(--border)",
+  borderRadius: 9,
+  background: "var(--surface)",
+  color: "var(--text)",
+  fontSize: 12.5,
+  padding: "9px 10px",
+  fontFamily: "inherit",
+  boxSizing: "border-box",
+};

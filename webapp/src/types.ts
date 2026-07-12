@@ -457,10 +457,13 @@ export interface MaterialModuleDetail {
 export interface MaterialFileRef {
   id: string;
   name: string;
-  type: string; // pdf | audio | video
+  type: string; // pdf | audio | video | image
   sizeBytes: number;
   order: number;
-  available?: boolean; // [A2] fayl fizik yuklanganmi (storageKey bo'sh emas)
+  available?: boolean; // [A2] fayl fizik yuklanganmi (storageKey/file_id bo'sh emas)
+  deliverVia?: string; // http (stream) | telegram (bot sendVideo)
+  gate?: string; // tier | channel
+  hasAccess?: boolean; // [gibrid] per-fayl kirish (kanal-gated uchun)
   downloadUrl: string | null;
 }
 

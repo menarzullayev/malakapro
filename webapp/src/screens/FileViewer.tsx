@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Icon } from "../icons";
-import { getFileDownload, fileStreamUrl } from "../api";
+import { getFileDownload, fileStreamUrl, deliverFile } from "../api";
 import { openLink } from "../telegram";
 import { t } from "../i18n";
 import type { Lang } from "../i18n";
@@ -40,16 +40,35 @@ export function FileViewer({
   onBack: () => void;
 }) {
   const kind = typeOf(file.type);
+  // [gibrid] Telegram-yetkazish fayllar o'z serverimizda stream QILINMAYDI — bot chatga yuboradi.
+  const isTelegram = file.deliverVia === "telegram";
   // [A2/C1] Fayl fizik yuklanmagan bo'lsa (available===false) — URL so'ramaymiz,
   // halol "hali yuklanmagan" holatini ko'rsatamiz (soxta ko'ruvchi emas).
   const notUploaded = file.available === false;
   const [url, setUrl] = useState<string | null>(file.downloadUrl ? fileStreamUrl(file.downloadUrl) : null);
   const [err, setErr] = useState(false);
   const [zoom, setZoom] = useState(100);
+  const [delivering, setDelivering] = useState(false);
+  const [delivered, setDelivered] = useState(false);
+  const [deliverErr, setDeliverErr] = useState(false);
+
+  async function watchInTelegram() {
+    if (delivering) return;
+    setDelivering(true);
+    setDeliverErr(false);
+    try {
+      await deliverFile(file.id);
+      setDelivered(true);
+    } catch {
+      setDeliverErr(true);
+    } finally {
+      setDelivering(false);
+    }
+  }
 
   useEffect(() => {
     let alive = true;
-    if (!url && !notUploaded) {
+    if (!url && !notUploaded && !isTelegram) {
       getFileDownload(file.id)
         .then((dl) => {
           if (alive) setUrl(fileStreamUrl(dl.url));
@@ -140,8 +159,66 @@ export function FileViewer({
             </div>
           )}
 
+          {/* ── Telegram-yetkazish (katta video/media — bot chatga yuboradi) ── */}
+          {!notUploaded && isTelegram && (
+            <div
+              style={{
+                background: "var(--surface)",
+                border: "1px solid var(--border)",
+                borderRadius: 16,
+                padding: "26px 20px",
+                boxShadow: "var(--shadow)",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: 16,
+                textAlign: "center",
+              }}
+            >
+              <div style={{ width: 84, height: 84, borderRadius: 22, background: "linear-gradient(135deg,#2AABEE,#3b82f6)", display: "grid", placeItems: "center" }}>
+                <Icon name={file.type === "audio" ? "headphones" : "video"} color="#fff" size={38} />
+              </div>
+              <div style={{ fontSize: 14.5, fontWeight: 750 }}>{file.name}</div>
+              {delivered ? (
+                <div style={{ fontSize: 13, color: "var(--green-d, #16a34a)", fontWeight: 700, lineHeight: 1.5 }}>
+                  ✅ {t(lang, "tg_delivered")}
+                </div>
+              ) : (
+                <>
+                  <p style={{ fontSize: 12.5, color: "var(--muted)", lineHeight: 1.5, maxWidth: 300, margin: 0 }}>
+                    {t(lang, "tg_deliver_hint")}
+                  </p>
+                  <button
+                    onClick={() => void watchInTelegram()}
+                    disabled={delivering}
+                    style={{
+                      width: "100%",
+                      border: "none",
+                      borderRadius: 14,
+                      background: "linear-gradient(120deg,#2AABEE,#3b82f6)",
+                      color: "#fff",
+                      fontWeight: 800,
+                      fontSize: 14.5,
+                      padding: 14,
+                      cursor: "pointer",
+                      opacity: delivering ? 0.75 : 1,
+                      boxShadow: "0 8px 20px rgba(42,171,238,.3)",
+                    }}
+                  >
+                    {delivering ? t(lang, "loading") : t(lang, "tg_watch")}
+                  </button>
+                  {deliverErr && (
+                    <div style={{ fontSize: 12, color: "#ef4444", fontWeight: 700, lineHeight: 1.5 }}>
+                      {t(lang, "tg_deliver_locked")}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
           {/* ── PDF ── */}
-          {!notUploaded && !err && kind === "pdf" && (
+          {!notUploaded && !err && !isTelegram && kind === "pdf" && (
             <>
               <div
                 style={{
@@ -242,7 +319,7 @@ export function FileViewer({
           )}
 
           {/* ── Video ── */}
-          {!notUploaded && !err && kind === "video" &&
+          {!notUploaded && !err && !isTelegram && kind === "video" &&
             (url ? (
               <video
                 controls
@@ -274,7 +351,7 @@ export function FileViewer({
             ))}
 
           {/* ── Audio ── */}
-          {!notUploaded && !err && kind === "audio" && (
+          {!notUploaded && !err && !isTelegram && kind === "audio" && (
             <div
               style={{
                 background: "var(--surface)",
@@ -310,7 +387,7 @@ export function FileViewer({
           )}
 
           {/* ── Rasm ── */}
-          {!notUploaded && !err && kind === "image" && (
+          {!notUploaded && !err && !isTelegram && kind === "image" && (
             <div
               style={{
                 background: "var(--surface)",
@@ -336,7 +413,7 @@ export function FileViewer({
           )}
 
           {/* ── Boshqa turlar ── */}
-          {!notUploaded && !err && kind === "other" && (
+          {!notUploaded && !err && !isTelegram && kind === "other" && (
             <div
               style={{
                 background: "var(--surface)",

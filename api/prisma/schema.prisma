@@ -793,13 +793,16 @@ model MaterialTopicTranslation {
 }
 
 model MaterialFile {
-  id           String                    @id @default(uuid())
-  topicId      String                    @map("topic_id")
-  type         String                    // pdf | audio | video
-  storageKey   String                    @map("storage_key")
-  sizeBytes    Int                       @default(0) @map("size_bytes")
-  mimeType     String?                   @map("mime_type")
-  order        Int                       @default(0)
+  id             String                    @id @default(uuid())
+  topicId        String                    @map("topic_id")
+  type           String                    // pdf | audio | video | image
+  storageKey     String                    @map("storage_key") // http yetkazish uchun (deliverVia=http)
+  telegramFileId String?                   @map("telegram_file_id") // [gibrid] katta video — Telegram file_id (deliverVia=telegram)
+  deliverVia     String                    @default("http") @map("deliver_via") // http (o'z serverimiz stream) | telegram (bot sendVideo)
+  gate           String                    @default("tier") // tier (premium/free) | channel (kanal a'zosi YOKI premium)
+  sizeBytes      Int                       @default(0) @map("size_bytes")
+  mimeType       String?                   @map("mime_type")
+  order          Int                       @default(0)
   isDeleted    Boolean                   @default(false) @map("is_deleted")
   createdAt    DateTime                  @default(now()) @map("created_at")
   updatedAt    DateTime                  @updatedAt @map("updated_at")

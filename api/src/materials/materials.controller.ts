@@ -1,4 +1,4 @@
-import { Controller, Get, Headers, Param, Query, Req, Res, UseGuards } from "@nestjs/common";
+import { Controller, Get, Headers, Param, Post, Query, Req, Res, UseGuards } from "@nestjs/common";
 import { JwtGuard } from "../auth/jwt.guard";
 import { FileAccessGuard } from "../auth/file-access.guard";
 import { MaterialsService, HttpResponseLike } from "./materials.service";
@@ -55,5 +55,15 @@ export class MaterialsController {
     }
     const payload = await this.materials.getDownloadUrl(req.user.sub, id);
     res.json({ status_code: 200, data: payload, message: "OK" });
+  }
+
+  /**
+   * [gibrid] Telegram-yetkazish video/media'ni foydalanuvchi chatiga yuboradi
+   * (deliverVia=telegram). Kirish serverда tekshiriladi (kanal a'zosi YOKI premium).
+   */
+  @UseGuards(JwtGuard)
+  @Post("files/:id/deliver")
+  deliver(@Req() req: { user: { sub: string } }, @Param("id") id: string) {
+    return this.materials.deliverToTelegram(req.user.sub, id);
   }
 }

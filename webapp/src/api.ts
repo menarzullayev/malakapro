@@ -407,6 +407,10 @@ export function getMaterialTopic(id: string, lang: string): Promise<MaterialTopi
 export function getFileDownload(fileId: string): Promise<FileDownload> {
   return req<FileDownload>(`/files/${fileId}/download`);
 }
+// [gibrid] Telegram-yetkazish media'ni foydalanuvchi chatiga yuboradi (kanal a'zosi YOKI premium).
+export function deliverFile(fileId: string): Promise<{ delivered: boolean }> {
+  return req<{ delivered: boolean }>(`/files/${fileId}/deliver`, { method: "POST" });
+}
 export function fileStreamUrl(signedUrl: string): string {
   if (signedUrl.startsWith("/api/v1")) return signedUrl.replace("/api/v1", API_BASE);
   return signedUrl;
@@ -723,6 +727,23 @@ export function adminUploadMaterialFile(
 ): Promise<{ id: string; topicId: string; type: string; sizeBytes: number }> {
   return req<{ id: string; topicId: string; type: string; sizeBytes: number }>(
     `/admin/materials/${topicId}/upload`,
+    jsonPost(dto),
+  );
+}
+// [gibrid] Telegram file_id ro'yxatga olish (katta video/media — o'z serverimizda emas)
+export function adminRegisterTelegram(
+  topicId: string,
+  dto: {
+    type: string; // video | audio | image
+    fileId: string;
+    gate?: string; // channel (default) | tier
+    mime?: string;
+    order?: number;
+    translations: { lang: string; name: string }[];
+  },
+): Promise<{ id: string; topicId: string; type: string; deliverVia: string; gate: string }> {
+  return req<{ id: string; topicId: string; type: string; deliverVia: string; gate: string }>(
+    `/admin/materials/${topicId}/register-telegram`,
     jsonPost(dto),
   );
 }

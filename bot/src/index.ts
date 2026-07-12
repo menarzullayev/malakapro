@@ -39,6 +39,10 @@ if (!token) {
   process.exit(1);
 }
 const webAppUrl = process.env.WEBAPP_URL || "https://example.com";
+// [gibrid] Faqat adminlar media yuborganda file_id qaytariladi (oddiy userga sizmasin).
+const ADMIN_IDS = new Set(
+  (process.env.ROOT_TELEGRAM_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
+);
 
 const bot = new Bot(token);
 
@@ -80,6 +84,41 @@ bot.command("start", async (ctx) => {
     parse_mode: "HTML",
     reply_markup: new InlineKeyboard().webApp(label, url),
   });
+});
+
+/**
+ * [gibrid] Admin media (video/audio/photo/document) yuborsa — Telegram file_id'ni
+ * qaytaradi. Admin uni Mini App admin panelida "Telegram media qo'shish"ga joylaydi
+ * (katta video o'z serverimizda saqlanmaydi). Oddiy foydalanuvchiga file_id BERILMAYDI.
+ */
+bot.on(["message:video", "message:audio", "message:voice", "message:photo", "message:document"], async (ctx) => {
+  if (!ADMIN_IDS.has(String(ctx.from?.id))) return;
+  const msg = ctx.message;
+  let fileId = "";
+  let type = "";
+  if (msg?.video) {
+    fileId = msg.video.file_id;
+    type = "video";
+  } else if (msg?.audio) {
+    fileId = msg.audio.file_id;
+    type = "audio";
+  } else if (msg?.voice) {
+    fileId = msg.voice.file_id;
+    type = "audio";
+  } else if (msg?.photo?.length) {
+    fileId = msg.photo[msg.photo.length - 1].file_id; // eng katta o'lcham
+    type = "image";
+  } else if (msg?.document) {
+    fileId = msg.document.file_id;
+    const m = msg.document.mime_type ?? "";
+    type = m.startsWith("video/") ? "video" : m.startsWith("audio/") ? "audio" : m.startsWith("image/") ? "image" : "document";
+  }
+  if (!fileId) return;
+  await ctx.reply(
+    `📎 <b>Telegram file_id</b> (turi: <b>${type}</b>):\n<code>${fileId}</code>\n\n` +
+      `Mini App → Admin → Materiallar → mavzu → "Telegram media qo'shish"ga joylang.`,
+    { parse_mode: "HTML" },
+  );
 });
 
 bot.catch((err) => {
