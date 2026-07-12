@@ -607,6 +607,52 @@ export interface UserLeaderboard {
   leaderboard: UserLeaderboardRow[];
 }
 
+// ─────────────── Haftalik mukofot (top-3 pul) ───────────────
+export interface WeeklyPrizeEntry {
+  rank: number;
+  userId: string;
+  fullName: string;
+  score: number;
+  refCount: number;
+  testPoints: number;
+}
+export interface WeeklyPrize {
+  enabled: boolean;
+  prizes: number[]; // [prize1, prize2, prize3]
+  weekStart: string;
+  weekEnd: string;
+  leaderboard: WeeklyPrizeEntry[];
+  myRank: number | null;
+  myScore: number;
+}
+export interface WeeklyWinnerRow {
+  id: string;
+  weekStart: string;
+  rank: number;
+  fullName: string;
+  telegramId: string;
+  username: string | null;
+  score: number;
+  refCount: number;
+  testPoints: number;
+  prizeAmount: number;
+  status: string; // pending | paid | rejected
+  note: string | null;
+  paidAt: string | null;
+}
+export interface PrizeSettingsDto {
+  enabled: boolean;
+  prize1: number;
+  prize2: number;
+  prize3: number;
+  refWeight: number;
+  testWeight: number;
+  refCapWeekly: number;
+  testCapWeekly: number;
+  activeTests: number;
+  passPercent: number;
+}
+
 // ─────────────── Admin panel (M7 · MP-081) ───────────────
 export interface AdminAnalytics {
   users: { total: number; premium: number; free: number; conversionPercent: number };

@@ -43,8 +43,48 @@ model User {
   freezeUses        StreakFreezeUse[]
   ownedGroups       Group[]            @relation("GroupOwner")
   groupMemberships  GroupMember[]
+  weeklyWins        WeeklyWinner[]
 
   @@map("users")
+}
+
+// ─────────────── Haftalik mukofot (top-3 pul) ───────────────
+// Sozlamalar singleton (admin panelдан tahrirlanadi) — pul summasi + ball formulasi og'irliklari.
+model PrizeSettings {
+  id            String   @id @default("singleton")
+  enabled       Boolean  @default(false) // pul mukofoti yoqilganmi
+  prize1        Int      @default(100000)
+  prize2        Int      @default(50000)
+  prize3        Int      @default(25000)
+  refWeight     Int      @default(50) @map("ref_weight") // faol referal uchun ball
+  testWeight    Int      @default(5) @map("test_weight") // o'tgan real test uchun ball
+  refCapWeekly  Int      @default(20) @map("ref_cap_weekly") // haftalik referal cap
+  testCapWeekly Int      @default(50) @map("test_cap_weekly") // haftalik test-ball cap (grinding cheklovi)
+  activeTests   Int      @default(2) @map("active_tests") // do'st "faol" = >= N real test yechgan
+  passPercent   Int      @default(60) @map("pass_percent") // "o'tgan test" bo'sag'asi
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@map("prize_settings")
+}
+
+// Haftalik g'olib SNAPSHOT (yakshanba tunda muzlatiladi; admin qo'lda payout qiladi).
+model WeeklyWinner {
+  id          String    @id @default(uuid())
+  weekStart   DateTime  @map("week_start") // UTC+5 Dush 00:00 ning real UTC instanti
+  rank        Int
+  userId      String    @map("user_id")
+  score       Int
+  refCount    Int       @map("ref_count")
+  testPoints  Int       @map("test_points")
+  prizeAmount Int       @map("prize_amount")
+  status      String    @default("pending") // pending | paid | rejected
+  note        String?
+  paidAt      DateTime? @map("paid_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  user        User      @relation(fields: [userId], references: [id])
+
+  @@unique([weekStart, rank])
+  @@map("weekly_winners")
 }
 
 // ─────────────── Refresh token rotatsiyasi [MP-088, ADR-0030] ───────────────

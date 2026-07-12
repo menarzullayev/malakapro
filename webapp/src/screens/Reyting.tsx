@@ -206,9 +206,15 @@ export function LeaderboardBoard({ lang, user }: { lang: Lang; user: UserDto | n
 }
 
 /** Reyting ekrani (mustaqil) — Home "barchasi" yoki Natijalar'дан ochiladi. */
-export function Reyting({ lang, user }: { lang: Lang; user: UserDto | null }) {
+export function Reyting({ lang, user, onGoPrize }: { lang: Lang; user: UserDto | null; onGoPrize: () => void }) {
   return (
     <div style={{ padding: "2px 16px 96px", maxWidth: 560, margin: "0 auto" }}>
+      <button
+        onClick={onGoPrize}
+        style={{ width: "100%", marginBottom: 12, border: "none", borderRadius: 14, background: "linear-gradient(120deg,#f59e0b,#ef4444)", color: "#fff", fontWeight: 800, fontSize: 14, padding: 14, cursor: "pointer", boxShadow: "0 8px 20px rgba(245,158,11,.3)", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
+      >
+        🏆 {t(lang, "prize_cta")}
+      </button>
       <LeaderboardBoard lang={lang} user={user} />
     </div>
   );

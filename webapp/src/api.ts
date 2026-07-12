@@ -77,6 +77,9 @@ import type {
   TestListItem,
   TierInfo,
   UserLeaderboard,
+  WeeklyPrize,
+  WeeklyWinnerRow,
+  PrizeSettingsDto,
   Readiness,
   WeakTopics,
 } from "./types";
@@ -511,6 +514,22 @@ export function claimReferral(code: string): Promise<{ claimed: boolean }> {
 }
 export function getLeaderboard(period: "week" | "all"): Promise<UserLeaderboard> {
   return req<UserLeaderboard>(`/leaderboard?period=${period}`);
+}
+// ─────────────── Haftalik mukofot (top-3 pul) ───────────────
+export function getWeeklyPrize(): Promise<WeeklyPrize> {
+  return req<WeeklyPrize>("/leaderboard/weekly-prize");
+}
+export function adminGetWinners(): Promise<WeeklyWinnerRow[]> {
+  return req<WeeklyWinnerRow[]>("/admin/weekly-winners");
+}
+export function adminMarkWinner(id: string, status: "paid" | "rejected", note?: string): Promise<{ id: string; status: string }> {
+  return req<{ id: string; status: string }>(`/admin/weekly-winners/${id}/mark`, jsonPost({ status, note }));
+}
+export function adminGetPrizeSettings(): Promise<PrizeSettingsDto> {
+  return req<PrizeSettingsDto>("/admin/prize-settings");
+}
+export function adminUpdatePrizeSettings(dto: Partial<PrizeSettingsDto>): Promise<PrizeSettingsDto> {
+  return req<PrizeSettingsDto>("/admin/prize-settings", jsonPatch(dto));
 }
 export function getUserStats(): Promise<ProfileStats> {
   return req<ProfileStats>("/user/stats");

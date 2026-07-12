@@ -20,6 +20,7 @@ import {
   getActiveAttempt,
   startMistakesPractice,
   startReviewSession,
+  claimReferral,
   shareAttemptResult,
   startSimulator,
   submitAnswer,
@@ -89,6 +90,7 @@ import { CertificateView } from "./screens/CertificateView";
 import { Verify } from "./screens/Verify";
 import { Natijalar } from "./screens/Natijalar";
 import { Reyting } from "./screens/Reyting";
+import { PrizeBoard } from "./screens/PrizeBoard";
 import { Profile } from "./screens/Profile";
 import { Admin, type AdminEntity } from "./screens/Admin";
 import { AdminList } from "./screens/AdminList";
@@ -96,6 +98,7 @@ import { AdminForm } from "./screens/AdminForm";
 import { AdminQuestions } from "./screens/AdminQuestions";
 import { resetDraftQuestions } from "./screens/adminDraft";
 import { AdminPayments } from "./screens/AdminPayments";
+import { AdminPrize } from "./screens/AdminPrize";
 
 const LANG_KEY = "malakapro_lang";
 
@@ -134,6 +137,7 @@ type Screen =
   | { name: "payment"; tier: string }
   | { name: "natijalar" }
   | { name: "reyting" }
+  | { name: "prize-board" }
   | { name: "certificates" }
   | { name: "certificate-view"; cert: CertificateItem }
   | { name: "verify"; code?: string }
@@ -142,7 +146,8 @@ type Screen =
   | { name: "admin-list"; entity: AdminEntity }
   | { name: "admin-form"; entity: AdminEntity; id?: string }
   | { name: "admin-questions"; entity: AdminEntity; id?: string }
-  | { name: "admin-payments" };
+  | { name: "admin-payments" }
+  | { name: "admin-prize" };
 
 /** Foydalanuvchi admin/superadmin ekanini tekshiradi (role-gate). */
 function isAdmin(user: UserDto | null): boolean {
@@ -407,6 +412,15 @@ function AppInner() {
         setMaterials(mats);
         setLiveTests(lts);
         setPhase("ready");
+        // [referral] Do'st taklif havolasi: `?ref=ref_<id>` (bot) yoki start_param.
+        // Login'dan keyin AVTO-claim (best-effort, idempotent — server o'zi/allaqachon/yangi-emas gate qiladi).
+        const refParam =
+          (tg?.initDataUnsafe?.start_param?.startsWith("ref_") ? tg.initDataUnsafe.start_param : "") ||
+          new URLSearchParams(window.location.search).get("ref") ||
+          "";
+        if (refParam.startsWith("ref_")) {
+          void claimReferral(refParam).catch(() => undefined);
+        }
         // [№14] Deep-link: `?p=<target>` (bot tugmasidan — har doim ishlaydi) yoki
         // `startapp=<target>` (faqat Main Mini App yoqilganda) → kerakli ekran.
         const sp =
@@ -511,6 +525,7 @@ function AppInner() {
         break;
       case "admin-list":
       case "admin-payments":
+      case "admin-prize":
         setScreen({ name: "admin" });
         break;
       case "admin-form":
@@ -645,6 +660,8 @@ function AppInner() {
         return { immersive: false, brand: false, back: true, tab: "profile", title: t(lang, "admin_q_title") };
       case "admin-payments":
         return { immersive: false, brand: false, back: true, tab: "profile", title: t(lang, "admin_payments") };
+      case "admin-prize":
+        return { immersive: false, brand: false, back: true, tab: "profile", title: t(lang, "admin_prize_title") };
       default:
         return { immersive: true, brand: false, back: true, tab: "home", title: "" };
     }
@@ -1065,7 +1082,17 @@ function AppInner() {
     );
   }
   if (screen.name === "reyting") {
-    return <Reyting lang={lang} user={user} />;
+    return <Reyting lang={lang} user={user} onGoPrize={() => setScreen({ name: "prize-board" })} />;
+  }
+  if (screen.name === "prize-board") {
+    return (
+      <PrizeBoard
+        lang={lang}
+        userId={user?.id ?? ""}
+        onBack={() => setScreen({ name: "reyting" })}
+        onInvite={() => setScreen({ name: "profile" })}
+      />
+    );
   }
   if (screen.name === "certificates") {
     return (
@@ -1110,6 +1137,7 @@ function AppInner() {
         lang={lang}
         onOpenList={(entity) => setScreen({ name: "admin-list", entity })}
         onOpenPayments={() => setScreen({ name: "admin-payments" })}
+        onOpenPrize={() => setScreen({ name: "admin-prize" })}
       />
     );
   }
@@ -1146,6 +1174,9 @@ function AppInner() {
         onDone={() => setScreen({ name: "admin-form", entity: screen.entity, id: screen.id })}
       />
     );
+  }
+  if (screen.name === "admin-prize" && isAdmin(user)) {
+    return <AdminPrize lang={lang} />;
   }
   if (screen.name === "admin-payments" && isAdmin(user)) {
     return <AdminPayments lang={lang} />;

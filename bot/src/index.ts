@@ -72,8 +72,27 @@ function appUrlWith(target: string): string {
   }
 }
 
+/** [referral] `?ref=ref_<id>` — Mini App birinchi kirishда avto-claim qiladi. */
+function appUrlWithRef(ref: string): string {
+  try {
+    const u = new URL(webAppUrl);
+    u.searchParams.set("ref", ref);
+    return u.toString();
+  } catch {
+    return webAppUrl;
+  }
+}
+
 bot.command("start", async (ctx) => {
   const payload = (ctx.match ?? "").trim();
+  // [referral] `ref_<id>` — do'st taklif havolasi: Mini App'ga ?ref= bilan uzatamiz.
+  if (payload.startsWith("ref_")) {
+    await ctx.reply(
+      "🎁 Do'stingiz sizni <b>Malaka Pro</b>'ga taklif qildi!\n\nBoshlash uchun tugmani bosing 👇",
+      { parse_mode: "HTML", reply_markup: new InlineKeyboard().webApp("🚀 Malaka Pro'ni ochish", appUrlWithRef(payload)) },
+    );
+    return;
+  }
   const target = Object.hasOwn(START_TARGETS, payload) ? payload : "";
   const url = appUrlWith(target);
   const label = target ? START_TARGETS[target] : "🚀 Malaka Pro'ni ochish";

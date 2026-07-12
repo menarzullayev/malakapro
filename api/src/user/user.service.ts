@@ -142,6 +142,16 @@ export class UserService {
     });
     if (!referrer) throw new NotFoundException("Taklif qiluvchi topilmadi");
 
+    // [fraud] Faqat YANGI user (24 soat ichida ro'yxatdan o'tgan) referal bo'la oladi —
+    // aks holda eski userlarni ref-havola bilan "ferma" qilib bo'lardi (pul mukofoti bilan KRITIK).
+    const referred = await this.prisma.user.findUnique({
+      where: { id: referredId },
+      select: { createdAt: true },
+    });
+    if (referred && Date.now() - referred.createdAt.getTime() > 24 * 60 * 60 * 1000) {
+      return { claimed: false, reason: "not_new" };
+    }
+
     // Har user faqat bir marta taklif qilinadi (referredId unique).
     const existing = await this.prisma.referral.findUnique({
       where: { referredId },
