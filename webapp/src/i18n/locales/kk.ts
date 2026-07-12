@@ -323,6 +323,7 @@ export const messages: Translations = {
   no_results: "Ештеңе табылмады",
   pdf_files: "PDF файлдар",
   audio_files: "Аудио файлдар",
+  image_files: "Суреттер",
   video_files: "Видео файлдар",
   doc_files: "Құжаттар",
   zoom_reset: "Бастапқыға",

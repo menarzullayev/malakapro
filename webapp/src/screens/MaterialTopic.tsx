@@ -22,7 +22,7 @@ function fmtSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-type GroupKind = "pdf" | "video" | "audio" | "doc";
+type GroupKind = "pdf" | "video" | "audio" | "image" | "doc";
 
 const GROUPS: {
   kind: GroupKind;
@@ -34,6 +34,7 @@ const GROUPS: {
   { kind: "pdf", icon: "doc", color: "#ef4444", action: "eye", labelKey: "pdf_files" },
   { kind: "video", icon: "video", color: "#8b5cf6", action: "play", labelKey: "video_files" },
   { kind: "audio", icon: "headphones", color: "var(--material)", action: "play", labelKey: "audio_files" },
+  { kind: "image", icon: "grid", color: "#0ea5e9", action: "eye", labelKey: "image_files" },
   { kind: "doc", icon: "doc", color: "var(--muted)", action: "download", labelKey: "doc_files" },
 ];
 
@@ -43,6 +44,7 @@ function groupOf(type: string): GroupKind {
   if (tp === "pdf") return "pdf";
   if (tp === "video" || tp === "mp4") return "video";
   if (tp === "audio" || tp === "mp3") return "audio";
+  if (tp === "image" || /^(jpg|jpeg|png|webp|gif)$/.test(tp)) return "image";
   return "doc";
 }
 

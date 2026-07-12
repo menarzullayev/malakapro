@@ -3,8 +3,11 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
+  type OnModuleInit,
 } from "@nestjs/common";
+import { Cron, CronExpression } from "@nestjs/schedule";
 import { join } from "path";
 import { PAID_TIERS } from "@malakapro/shared";
 import { PrismaService } from "../prisma/prisma.service";
@@ -27,12 +30,62 @@ const MAX_RECEIPT_BYTES = Number(
 ); // 5MB
 
 @Injectable()
-export class PaymentService {
+export class PaymentService implements OnModuleInit {
+  private readonly logger = new Logger(PaymentService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     @Inject(STORAGE_PROVIDER) private readonly storage: StorageProvider,
     @Inject(PAYMENT_PROVIDER) private readonly provider: PaymentProvider,
   ) {}
+
+  /** Boot'da bir marta — deploy paytida allaqachon muddati o'tganlarni darhol tozalaydi. */
+  onModuleInit(): void {
+    void this.reconcileExpiredPremium().catch((e) =>
+      this.logger.warn(`boot premium reconcile xato: ${(e as Error).message}`),
+    );
+  }
+
+  /**
+   * [FIX] Obuna muddati tugaganda `user.isPremium` DOIMIY `true` bo'lib qolardi
+   * (gate'lar xom flag'ni o'qiydi) → tugagan obunachi premium kontentni ko'raverardi.
+   * Bu cron muddati o'tgan active obunalarni `expired` qiladi va boshqa aktiv obunasi
+   * bo'lmagan userlarga `isPremium=false` beradi (admin/superadmin ROL orqali ochiq qoladi).
+   */
+  @Cron(CronExpression.EVERY_HOUR, { name: "premium-expiry-reconcile" })
+  async reconcileExpiredPremium(): Promise<{ expiredSubs: number; clearedUsers: number }> {
+    const now = new Date();
+    const expiring = await this.prisma.subscription.findMany({
+      where: { status: "active", expiresAt: { not: null, lt: now } },
+      select: { id: true, userId: true },
+    });
+    if (expiring.length === 0) return { expiredSubs: 0, clearedUsers: 0 };
+
+    await this.prisma.subscription.updateMany({
+      where: { id: { in: expiring.map((s) => s.id) } },
+      data: { status: "expired" },
+    });
+
+    const userIds = [...new Set(expiring.map((s) => s.userId))];
+    let clearedUsers = 0;
+    for (const userId of userIds) {
+      // Muddatsiz (expiresAt=null) yoki hali amal qiladigan aktiv obuna qolganmi?
+      const stillActive = await this.prisma.subscription.count({
+        where: { userId, status: "active", OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+      });
+      if (stillActive === 0) {
+        const res = await this.prisma.user.updateMany({
+          where: { id: userId, isPremium: true },
+          data: { isPremium: false },
+        });
+        clearedUsers += res.count;
+      }
+    }
+    if (clearedUsers > 0 || expiring.length > 0) {
+      this.logger.log(`premium reconcile: ${expiring.length} obuna expired, ${clearedUsers} user isPremium=false`);
+    }
+    return { expiredSubs: expiring.length, clearedUsers };
+  }
 
   /** Yagona sozlama qatorini (bo'lmasa yaratib) qaytaradi. */
   private async settings() {

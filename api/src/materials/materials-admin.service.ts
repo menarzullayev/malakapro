@@ -47,7 +47,7 @@ interface UploadDto {
   translations: { lang: string; name: string }[];
 }
 
-const ALLOWED_TYPES = ["pdf", "audio", "video"];
+const ALLOWED_TYPES = ["pdf", "audio", "video", "image"];
 const MAX_BYTES = Number(process.env.MATERIAL_MAX_BYTES ?? 10 * 1024 * 1024); // 10MB
 
 /**
@@ -225,7 +225,7 @@ export class MaterialsAdminService {
     });
     if (!topic) throw new NotFoundException("Mavzu topilmadi");
     if (!ALLOWED_TYPES.includes(dto.type)) {
-      throw new BadRequestException("type: pdf | audio | video bo'lishi kerak");
+      throw new BadRequestException("type: pdf | audio | video | image bo'lishi kerak");
     }
     if (!dto.base64) throw new BadRequestException("base64: fayl mazmuni yo'q");
 
@@ -243,7 +243,9 @@ export class MaterialsAdminService {
     // put xato bersa `storageKey=""` orfan yozuv "mavjud" ko'rinardi va getStream
     // root katalogini ochib jarayonni yiqitardi.
     const fileId = randomUUID();
-    const ext = dto.ext ?? (dto.type === "pdf" ? "pdf" : dto.type === "audio" ? "mp3" : "mp4");
+    const ext =
+      dto.ext ??
+      (dto.type === "pdf" ? "pdf" : dto.type === "audio" ? "mp3" : dto.type === "image" ? "jpg" : "mp4");
     const key = LocalStorageProvider.buildKey(topicId, fileId, ext);
     await this.storage.put(key, buffer, dto.mime);
     try {

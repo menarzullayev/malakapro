@@ -319,6 +319,7 @@ export const messages: Translations = {
   no_results: "Ничего не найдено",
   pdf_files: "PDF файлы",
   audio_files: "Аудио файлы",
+  image_files: "Изображения",
   video_files: "Видео файлы",
   doc_files: "Документы",
   zoom_reset: "Сброс",

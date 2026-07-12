@@ -11,6 +11,7 @@
 import { PrismaClient } from "@prisma/client";
 import { randomUUID } from "crypto";
 import { writeFileSync, mkdirSync } from "fs";
+import { deflateSync } from "node:zlib";
 import { dirname, join, resolve } from "path";
 import { fileURLToPath } from "url";
 
@@ -213,6 +214,49 @@ async function upsertCourse({ moduleId, category, order, tier, isPremium, isDemo
   return course;
 }
 
+// Real, ochiladigan PNG (8-bit RGB) — rasm darslik namunasi uchun (uydirma emas).
+const CRC_TABLE = (() => {
+  const t = [];
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+function pngChunk(type, data) {
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(data.length, 0);
+  const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(body), 0);
+  return Buffer.concat([len, body, crc]);
+}
+function makePng(w = 480, h = 270, rgb = [139, 92, 246]) {
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  let p = 0;
+  for (let y = 0; y < h; y++) {
+    raw[p++] = 0; // filter baytи (None)
+    for (let x = 0; x < w; x++) {
+      raw[p++] = Math.min(255, rgb[0] + Math.floor((x / w) * 50));
+      raw[p++] = Math.min(255, rgb[1] + Math.floor((y / h) * 50));
+      raw[p++] = rgb[2];
+    }
+  }
+  const sig = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 2; // color type RGB
+  return Buffer.concat([sig, pngChunk("IHDR", ihdr), pngChunk("IDAT", deflateSync(raw)), pngChunk("IEND", Buffer.alloc(0))]);
+}
+
 // ─────────────── 6) MATERIAL MODULE + TOPIC + FILE ───────────────
 async function upsertMaterialModule({ category, order, tier, isPremium, translations, topics }) {
   const uzName = translations.uz.name ?? translations.uz;
@@ -243,22 +287,32 @@ async function upsertMaterialModule({ category, order, tier, isPremium, translat
     let fOrder = 1;
     for (const f of t.files ?? []) {
       created.materialFiles++;
-      // [A2] Real, ochiladigan PDF yozamiz — metadata fizik fayldan olinadi (uydirma emas).
+      // [A2] Real, ochiladigan fayl yozamiz — metadata fizik fayldan (uydirma emas).
       const fileId = randomUUID();
-      const key = `${topic.id}/${fileId}.pdf`;
+      const ftype = f.type ?? "pdf";
       const uzName = f.name.uz?.name ?? f.name.uz ?? "Malaka Pro materiali";
-      const pdf = makePdf(uzName, f.body ?? ["Malaka Pro — namuna material hujjati."]);
+      let bytes, ext, mime;
+      if (ftype === "image") {
+        bytes = makePng();
+        ext = "png";
+        mime = "image/png";
+      } else {
+        bytes = makePdf(uzName, f.body ?? ["Malaka Pro — namuna material hujjati."]);
+        ext = "pdf";
+        mime = "application/pdf";
+      }
+      const key = `${topic.id}/${fileId}.${ext}`;
       const dest = join(STORAGE_ROOT, key);
       mkdirSync(dirname(dest), { recursive: true });
-      writeFileSync(dest, pdf);
+      writeFileSync(dest, bytes);
       await prisma.materialFile.create({
         data: {
           id: fileId,
           topic: { connect: { id: topic.id } },
-          type: "pdf",
+          type: ftype,
           storageKey: key,
-          sizeBytes: pdf.length,
-          mimeType: "application/pdf",
+          sizeBytes: bytes.length,
+          mimeType: mime,
           order: fOrder++,
           translations: { create: tr(f.name) },
         },
@@ -1067,6 +1121,14 @@ async function main() {
               uz: { name: "Yillik ish rejasi — namuna" },
               ru: { name: "Годовой план работы — образец" },
               en: { name: "Annual Work Plan — sample" },
+            },
+          },
+          {
+            type: "image",
+            name: {
+              uz: { name: "Reja tuzilmasi — infografika" },
+              ru: { name: "Структура плана — инфографика" },
+              en: { name: "Plan structure — infographic" },
             },
           },
         ],

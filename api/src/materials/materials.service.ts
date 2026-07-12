@@ -208,7 +208,9 @@ export class MaterialsService {
           ? "audio/mpeg"
           : file.type === "video"
             ? "video/mp4"
-            : "application/octet-stream");
+            : file.type === "image"
+              ? "image/jpeg"
+              : "application/octet-stream");
     res.setHeader("Content-Type", mime);
     res.setHeader("Content-Disposition", `inline; filename="${encodeURIComponent(name)}"`);
     // [B4/O5] Range/206 — iOS Telegram WebView video/audio seek uchun MAJBURIY.

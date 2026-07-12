@@ -330,6 +330,7 @@ export const messages = {
   no_results: "Hech narsa topilmadi",
   pdf_files: "PDF fayllar",
   audio_files: "Audio fayllar",
+  image_files: "Rasm fayllar",
   video_files: "Video fayllar",
   doc_files: "Hujjatlar",
   zoom_reset: "Asliga",

@@ -22,12 +22,13 @@ import type { MaterialTopicRef, MaterialFileRef } from "../types";
 
 const MAX_BYTES = 10 * 1024 * 1024; // server bilan bir xil (MATERIAL_MAX_BYTES default)
 
-function detectType(mime: string, name: string): "pdf" | "audio" | "video" | null {
+function detectType(mime: string, name: string): "pdf" | "audio" | "video" | "image" | null {
   const m = (mime || "").toLowerCase();
   const n = (name || "").toLowerCase();
   if (m === "application/pdf" || n.endsWith(".pdf")) return "pdf";
   if (m.startsWith("audio/") || /\.(mp3|m4a|ogg|wav)$/.test(n)) return "audio";
   if (m.startsWith("video/") || /\.(mp4|mov|webm|mkv)$/.test(n)) return "video";
+  if (m.startsWith("image/") || /\.(jpg|jpeg|png|webp|gif)$/.test(n)) return "image";
   return null;
 }
 
@@ -292,7 +293,7 @@ function TopicRow({
               <input
                 ref={inputRef}
                 type="file"
-                accept="application/pdf,audio/*,video/*,.pdf,.mp3,.mp4"
+                accept="application/pdf,audio/*,video/*,image/*,.pdf,.mp3,.mp4,.jpg,.png"
                 style={{ display: "none" }}
                 onChange={(e) => {
                   const file = e.target.files?.[0];

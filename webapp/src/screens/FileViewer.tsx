@@ -21,11 +21,12 @@ const PdfView = lazy(() => import("./PdfView").then((m) => ({ default: m.PdfView
  * • Yuklab olish tugmasi getFileDownload/fileStreamUrl signed url'iga.
  */
 
-function typeOf(type: string): "pdf" | "video" | "audio" | "other" {
+function typeOf(type: string): "pdf" | "video" | "audio" | "image" | "other" {
   const tp = (type || "").toLowerCase();
   if (tp === "pdf") return "pdf";
   if (tp === "video" || tp === "mp4") return "video";
   if (tp === "audio" || tp === "mp3") return "audio";
+  if (tp === "image" || tp === "jpg" || tp === "jpeg" || tp === "png" || tp === "webp") return "image";
   return "other";
 }
 
@@ -305,6 +306,32 @@ export function FileViewer({
               ) : (
                 <div style={{ color: "var(--faint)", fontSize: 12 }}>{t(lang, "loading")}</div>
               )}
+            </div>
+          )}
+
+          {/* ── Rasm ── */}
+          {!notUploaded && !err && kind === "image" && (
+            <div
+              style={{
+                background: "var(--surface)",
+                border: "1px solid var(--border)",
+                borderRadius: 16,
+                padding: 12,
+                boxShadow: "var(--shadow)",
+                textAlign: "center",
+              }}
+            >
+              {url ? (
+                <img
+                  src={url}
+                  alt={file.name}
+                  onError={() => setErr(true)}
+                  style={{ maxWidth: "100%", height: "auto", borderRadius: 10, display: "block", margin: "0 auto" }}
+                />
+              ) : (
+                <div style={{ color: "var(--faint)", fontSize: 12, padding: 24 }}>{t(lang, "loading")}</div>
+              )}
+              <div style={{ fontSize: 13, fontWeight: 700, marginTop: 10 }}>{file.name}</div>
             </div>
           )}
 
