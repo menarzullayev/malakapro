@@ -43,7 +43,9 @@ export class BotService implements OnModuleInit {
     });
     bot.catch((err) => logger.error("bot_error", { message: String(err.error) }));
     // Webhook rejimida handleUpdate'dan oldin init MAJBURIY (bot ma'lumotini oladi).
-    await bot.init().catch((err: Error) => logger.warn("bot_init_failed", { message: err.message }));
+    await bot
+      .init()
+      .catch((err: Error) => logger.warn("bot_init_failed", { message: err.message }));
     this.bot = bot;
     this.initialized = true;
     logger.info("bot_webhook_ready", { mode: this.mode });

@@ -47,7 +47,9 @@ export function LivePlay({
   const [feedback, setFeedback] = useState<boolean | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [score, setScore] = useState(join.score);
-  const [gain, setGain] = useState<{ delta: number; correct: boolean; timedOut: boolean } | null>(null);
+  const [gain, setGain] = useState<{ delta: number; correct: boolean; timedOut: boolean } | null>(
+    null,
+  );
   const [board, setBoard] = useState<Leaderboard | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -95,7 +97,6 @@ export function LivePlay({
       setElapsed(Math.min(WINDOW, Date.now() - qStartRef.current));
     }, 100);
     return () => clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i]);
 
   function pick(optId: string) {
@@ -153,7 +154,11 @@ export function LivePlay({
               background: "var(--surface-2)",
             }}
           >
-            <span style={{ width: compact ? 18 : 20, fontWeight: 800, fontSize: compact ? 11 : 12 }}>{r.rank}</span>
+            <span
+              style={{ width: compact ? 18 : 20, fontWeight: 800, fontSize: compact ? 11 : 12 }}
+            >
+              {r.rank}
+            </span>
             <div
               style={{
                 width: compact ? 24 : 28,
@@ -194,7 +199,14 @@ export function LivePlay({
     return (
       <div style={fill}>
         <div className="noscroll" style={{ flex: 1, overflowY: "auto", overflowX: "hidden" }}>
-          <div style={{ maxWidth: 640, margin: "0 auto", padding: "16px 16px 40px", textAlign: "center" }}>
+          <div
+            style={{
+              maxWidth: 640,
+              margin: "0 auto",
+              padding: "16px 16px 40px",
+              textAlign: "center",
+            }}
+          >
             <div style={{ fontSize: 56, animation: "mpPop .5s ease both" }}>🏁</div>
             <div style={{ fontSize: 13, color: "var(--muted)" }}>{t(lang, "points_word")}</div>
             <div style={{ fontSize: 40, fontWeight: 850, color: "var(--live)" }}>{score}</div>
@@ -274,7 +286,14 @@ export function LivePlay({
       <div className="noscroll" style={{ flex: 1, overflowY: "auto", overflowX: "hidden" }}>
         <div style={{ maxWidth: 640, margin: "0 auto", padding: "10px 16px 40px" }}>
           {/* Hisoblagich + taymer + ball */}
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              marginBottom: 8,
+            }}
+          >
             <span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>
               {i + 1} / {test.questions.length}
             </span>
@@ -321,7 +340,9 @@ export function LivePlay({
           {boardPanel(true)}
 
           {/* Savol */}
-          <div style={{ fontSize: 17, fontWeight: 750, lineHeight: 1.35, marginBottom: 14 }}>{q.content}</div>
+          <div style={{ fontSize: 17, fontWeight: 750, lineHeight: 1.35, marginBottom: 14 }}>
+            {q.content}
+          </div>
 
           {/* Variantlar */}
           {q.options.map((o) => {
@@ -331,12 +352,12 @@ export function LivePlay({
             let op = 1;
             let mark = "";
             if (answered) {
-              if (feedback === true && o.id === picked) {
+              if (feedback && o.id === picked) {
                 bg = "var(--correct-bg)";
                 bd = "var(--green)";
                 cl = "var(--green-d)";
                 mark = "✓";
-              } else if (feedback === false && o.id === picked) {
+              } else if (!feedback && o.id === picked) {
                 bg = "var(--wrong-bg)";
                 bd = "var(--live)";
                 cl = "var(--live)";
@@ -392,7 +413,9 @@ export function LivePlay({
                   {gain.delta > 0 ? "+" : ""}
                   {gain.delta} {t(lang, "points_word")}
                   {gain.timedOut && (
-                    <div style={{ fontSize: 12, fontWeight: 700, color: "var(--muted)", marginTop: 4 }}>
+                    <div
+                      style={{ fontSize: 12, fontWeight: 700, color: "var(--muted)", marginTop: 4 }}
+                    >
                       {t(lang, "live_timed_out")}
                     </div>
                   )}

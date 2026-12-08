@@ -12,7 +12,10 @@ import type { Server, Socket } from "socket.io";
 import { LiveService } from "./live.service";
 import { DuelService } from "./duel.service";
 
-type AnswerResult = { isCorrect: boolean; score: number };
+interface AnswerResult {
+  isCorrect: boolean;
+  score: number;
+}
 
 interface AuthedSocket extends Socket {
   data: {
@@ -52,7 +55,7 @@ export class LiveGateway implements OnGatewayConnection {
   handleConnection(client: AuthedSocket): void {
     const token =
       (client.handshake.auth?.token as string | undefined) ??
-      (client.handshake.headers["authorization"] as string | undefined)?.replace(/^Bearer /, "");
+      client.handshake.headers.authorization?.replace(/^Bearer /, "");
     if (!token) {
       client.emit("auth_error", { message: "Token yo'q" });
       client.disconnect(true);
@@ -195,7 +198,11 @@ export class LiveGateway implements OnGatewayConnection {
       const cache = (client.data.duelAnswers ??= new Map());
       const prev = cache.get(key);
       if (prev) {
-        client.emit("duel_answer_result", { ...prev, questionId: body.questionId, duplicate: true });
+        client.emit("duel_answer_result", {
+          ...prev,
+          questionId: body.questionId,
+          duplicate: true,
+        });
         return prev;
       }
       const res = await this.duel.answer(userId, body.duelId, body.questionId, body.optionId);

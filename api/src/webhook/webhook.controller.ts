@@ -1,11 +1,4 @@
-import {
-  Body,
-  Controller,
-  HttpCode,
-  NotFoundException,
-  Param,
-  Post,
-} from "@nestjs/common";
+import { Body, Controller, HttpCode, NotFoundException, Param, Post } from "@nestjs/common";
 import { SkipThrottle } from "@nestjs/throttler";
 import type { Update } from "grammy/types";
 import { BotService } from "./bot.service";

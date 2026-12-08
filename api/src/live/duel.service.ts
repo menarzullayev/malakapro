@@ -224,7 +224,12 @@ export class DuelService {
           data: { [field]: { increment: delta } },
         });
       });
-      return { isCorrect: option.isCorrect, score: isUser1 ? updated.score1 : updated.score2, opponentId, explanation };
+      return {
+        isCorrect: option.isCorrect,
+        score: isUser1 ? updated.score1 : updated.score2,
+        opponentId,
+        explanation,
+      };
     } catch (e) {
       if (isUniqueViolation(e)) {
         const prev = await this.prisma.duelAnswer.findUnique({
@@ -233,7 +238,7 @@ export class DuelService {
         const d = await this.prisma.duel.findUnique({ where: { id: duelId } });
         return {
           isCorrect: prev?.isCorrect ?? option.isCorrect,
-          score: isUser1 ? d?.score1 ?? 0 : d?.score2 ?? 0,
+          score: isUser1 ? (d?.score1 ?? 0) : (d?.score2 ?? 0),
           opponentId,
           explanation,
           duplicate: true,
@@ -300,11 +305,8 @@ export class DuelService {
       if (outcome === "win") wins++;
       else if (outcome === "loss") losses++;
       else draws++;
-      const foeName = d.user2Id === null
-        ? "🤖 Bot"
-        : isUser1
-          ? d.user2?.fullName ?? "—"
-          : d.user1.fullName;
+      const foeName =
+        d.user2Id === null ? "🤖 Bot" : isUser1 ? (d.user2?.fullName ?? "—") : d.user1.fullName;
       return {
         duelId: d.id,
         vsBot: d.user2Id === null,
@@ -318,7 +320,13 @@ export class DuelService {
     const total = wins + losses + draws;
     return {
       items,
-      stats: { total, wins, losses, draws, winRate: total > 0 ? Math.round((wins / total) * 100) : 0 },
+      stats: {
+        total,
+        wins,
+        losses,
+        draws,
+        winRate: total > 0 ? Math.round((wins / total) * 100) : 0,
+      },
     };
   }
 

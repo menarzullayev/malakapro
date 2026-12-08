@@ -13,11 +13,13 @@
     },
     "./tokens.css": "./src/tokens.css"
   },
-  "files": ["dist", "src/tokens.css"],
+  "files": [
+    "dist",
+    "src/tokens.css"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "lint": "echo \"(ui) lint skip\"",
-    "test": "echo \"(ui) no tests\""
+    "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "peerDependencies": {
     "react": ">=18"

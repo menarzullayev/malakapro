@@ -24,24 +24,24 @@ function beat(): void {
 
 // Jim o'lishning oldini olamiz: sabab HAR DOIM logga tushsin.
 process.on("unhandledRejection", (e) => {
-  // eslint-disable-next-line no-console
   console.error("[malakapro-bot] unhandledRejection", e);
 });
 process.on("uncaughtException", (e) => {
-  // eslint-disable-next-line no-console
   console.error("[malakapro-bot] uncaughtException", e);
 });
 
 const token = process.env.BOT_TOKEN;
 if (!token) {
-  // eslint-disable-next-line no-console
   console.error("[malakapro-bot] BOT_TOKEN yo'q");
   process.exit(1);
 }
 const webAppUrl = process.env.WEBAPP_URL || "https://example.com";
 // [gibrid] Faqat adminlar media yuborganda file_id qaytariladi (oddiy userga sizmasin).
 const ADMIN_IDS = new Set(
-  (process.env.ROOT_TELEGRAM_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
+  (process.env.ROOT_TELEGRAM_IDS ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean),
 );
 
 const bot = new Bot(token);
@@ -89,7 +89,13 @@ bot.command("start", async (ctx) => {
   if (payload.startsWith("ref_")) {
     await ctx.reply(
       "🎁 Do'stingiz sizni <b>Malaka Pro</b>'ga taklif qildi!\n\nBoshlash uchun tugmani bosing 👇",
-      { parse_mode: "HTML", reply_markup: new InlineKeyboard().webApp("🚀 Malaka Pro'ni ochish", appUrlWithRef(payload)) },
+      {
+        parse_mode: "HTML",
+        reply_markup: new InlineKeyboard().webApp(
+          "🚀 Malaka Pro'ni ochish",
+          appUrlWithRef(payload),
+        ),
+      },
     );
     return;
   }
@@ -110,38 +116,46 @@ bot.command("start", async (ctx) => {
  * qaytaradi. Admin uni Mini App admin panelida "Telegram media qo'shish"ga joylaydi
  * (katta video o'z serverimizda saqlanmaydi). Oddiy foydalanuvchiga file_id BERILMAYDI.
  */
-bot.on(["message:video", "message:audio", "message:voice", "message:photo", "message:document"], async (ctx) => {
-  if (!ADMIN_IDS.has(String(ctx.from?.id))) return;
-  const msg = ctx.message;
-  let fileId = "";
-  let type = "";
-  if (msg?.video) {
-    fileId = msg.video.file_id;
-    type = "video";
-  } else if (msg?.audio) {
-    fileId = msg.audio.file_id;
-    type = "audio";
-  } else if (msg?.voice) {
-    fileId = msg.voice.file_id;
-    type = "audio";
-  } else if (msg?.photo?.length) {
-    fileId = msg.photo[msg.photo.length - 1].file_id; // eng katta o'lcham
-    type = "image";
-  } else if (msg?.document) {
-    fileId = msg.document.file_id;
-    const m = msg.document.mime_type ?? "";
-    type = m.startsWith("video/") ? "video" : m.startsWith("audio/") ? "audio" : m.startsWith("image/") ? "image" : "document";
-  }
-  if (!fileId) return;
-  await ctx.reply(
-    `📎 <b>Telegram file_id</b> (turi: <b>${type}</b>):\n<code>${fileId}</code>\n\n` +
-      `Mini App → Admin → Materiallar → mavzu → "Telegram media qo'shish"ga joylang.`,
-    { parse_mode: "HTML" },
-  );
-});
+bot.on(
+  ["message:video", "message:audio", "message:voice", "message:photo", "message:document"],
+  async (ctx) => {
+    if (!ADMIN_IDS.has(String(ctx.from?.id))) return;
+    const msg = ctx.message;
+    let fileId = "";
+    let type = "";
+    if (msg?.video) {
+      fileId = msg.video.file_id;
+      type = "video";
+    } else if (msg?.audio) {
+      fileId = msg.audio.file_id;
+      type = "audio";
+    } else if (msg?.voice) {
+      fileId = msg.voice.file_id;
+      type = "audio";
+    } else if (msg?.photo?.length) {
+      fileId = msg.photo[msg.photo.length - 1].file_id; // eng katta o'lcham
+      type = "image";
+    } else if (msg?.document) {
+      fileId = msg.document.file_id;
+      const m = msg.document.mime_type ?? "";
+      type = m.startsWith("video/")
+        ? "video"
+        : m.startsWith("audio/")
+          ? "audio"
+          : m.startsWith("image/")
+            ? "image"
+            : "document";
+    }
+    if (!fileId) return;
+    await ctx.reply(
+      `📎 <b>Telegram file_id</b> (turi: <b>${type}</b>):\n<code>${fileId}</code>\n\n` +
+        `Mini App → Admin → Materiallar → mavzu → "Telegram media qo'shish"ga joylang.`,
+      { parse_mode: "HTML" },
+    );
+  },
+);
 
 bot.catch((err) => {
-  // eslint-disable-next-line no-console
   console.error("[malakapro-bot] error", err.error);
 });
 
@@ -159,7 +173,6 @@ async function startWithRetry(): Promise<void> {
     try {
       await bot.start({
         onStart: () => {
-          // eslint-disable-next-line no-console
           console.log("[malakapro-bot] polling ishga tushdi");
         },
       });
@@ -168,8 +181,10 @@ async function startWithRetry(): Promise<void> {
       const code = (e as { error_code?: number }).error_code;
       const fatal = code != null && code !== 409;
       if (fatal || i === MAX_TRIES) throw e;
-      // eslint-disable-next-line no-console
-      console.warn(`[malakapro-bot] ${code ?? "tarmoq"} — 5s dan keyin qayta urinish (${i}/${MAX_TRIES})`);
+
+      console.warn(
+        `[malakapro-bot] ${code ?? "tarmoq"} — 5s dan keyin qayta urinish (${i}/${MAX_TRIES})`,
+      );
       await sleep(5000);
     }
   }
@@ -192,7 +207,6 @@ async function main(): Promise<void> {
   if (mode === "polling") {
     await startWithRetry();
   } else {
-    // eslint-disable-next-line no-console
     console.log("[malakapro-bot] webhook rejimi — update'lar api orqali qabul qilinadi");
   }
 }
@@ -201,7 +215,6 @@ async function main(): Promise<void> {
 export { bot };
 
 void main().catch((e) => {
-  // eslint-disable-next-line no-console
   console.error("[malakapro-bot] ishga tushmadi", e);
   process.exit(1);
 });
