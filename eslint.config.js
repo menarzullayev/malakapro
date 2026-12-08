@@ -43,13 +43,6 @@ export default defineConfig(
         { checksVoidReturn: { attributes: false } },
       ],
       "@typescript-eslint/no-empty-function": ["error", { allow: ["arrowFunctions"] }],
-      // shortcut: untyped Express/Socket.IO/Telegram objects in guards and gateways; typed in the L3 layer (PR2+), then re-enable.
-      "@typescript-eslint/no-unsafe-assignment": "off",
-      "@typescript-eslint/no-unsafe-member-access": "off",
-      "@typescript-eslint/no-unsafe-argument": "off",
-      "@typescript-eslint/no-unsafe-return": "off",
-      // shortcut: Prisma/DOM lookups where the value is guaranteed by the surrounding code; narrowing per module later.
-      "@typescript-eslint/no-non-null-assertion": "off",
       // shortcut: async service methods keep their Promise return type (removing async would change error delivery).
       "@typescript-eslint/require-await": "off",
       // shortcut: catch callbacks keep the untyped error they already handle; typed with the L3 layer.

@@ -314,13 +314,17 @@ export class TestsService {
       });
       const last = new Map<string, (typeof logs)[number]>();
       for (const a of logs) last.set(a.questionId, a); // asc — oxirgisi qoladi
-      answers = [...last.values()]
-        .filter((a) => a.optionId)
-        .map((a) => ({
-          questionId: a.questionId,
-          optionId: a.optionId!,
-          isCorrect: reveal ? a.isCorrect : null,
-        }));
+      answers = [...last.values()].flatMap((a) =>
+        a.optionId
+          ? [
+              {
+                questionId: a.questionId,
+                optionId: a.optionId,
+                isCorrect: reveal ? a.isCorrect : null,
+              },
+            ]
+          : [],
+      );
     }
     // [T8] Seed bo'lsa savol/variant tartibi deterministik aralashtiriladi —
     // pozitsiya yodlash qadrsizlanadi, resume AYNAN shu tartibni qaytaradi.

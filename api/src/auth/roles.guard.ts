@@ -1,5 +1,6 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
+import type { AuthedRequest } from "../common/http";
 import { ROLES_KEY } from "./roles.decorator";
 
 @Injectable()
@@ -12,8 +13,8 @@ export class RolesGuard implements CanActivate {
       ctx.getClass(),
     ]);
     if (!roles || roles.length === 0) return true;
-    const req = ctx.switchToHttp().getRequest();
-    if (!roles.includes(req.user?.role)) {
+    const req = ctx.switchToHttp().getRequest<AuthedRequest>();
+    if (!roles.includes(req.user?.role ?? "")) {
       throw new ForbiddenException("Ruxsat yo'q (admin talab qilinadi)");
     }
     return true;

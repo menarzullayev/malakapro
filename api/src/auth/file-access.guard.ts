@@ -1,5 +1,6 @@
 import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
+import type { AuthedRequest, AuthUser } from "../common/http";
 import { verifyToken } from "../storage/signing";
 
 /**
@@ -23,13 +24,13 @@ export class FileAccessGuard implements CanActivate {
   constructor(private readonly jwt: JwtService) {}
 
   canActivate(ctx: ExecutionContext): boolean {
-    const req = ctx.switchToHttp().getRequest();
+    const req = ctx.switchToHttp().getRequest<AuthedRequest>();
 
     // 1) Bearer JWT (fetch / Mini App).
-    const auth: string | undefined = req.headers.authorization;
+    const auth = req.headers.authorization;
     if (auth?.startsWith("Bearer ")) {
       try {
-        req.user = this.jwt.verify(auth.slice(7));
+        req.user = this.jwt.verify<AuthUser>(auth.slice(7));
         return true;
       } catch {
         throw new UnauthorizedException("Token noto'g'ri yoki eskirgan");
@@ -37,9 +38,9 @@ export class FileAccessGuard implements CanActivate {
     }
 
     // 2) Signed token + userId (header-siz brauzer navigatsiyasi).
-    const fileId: string = req.params?.id ?? "";
-    const token: string | undefined = req.query?.token;
-    const userId: string | undefined = req.query?.u;
+    const fileId = req.params?.id ?? "";
+    const token = typeof req.query?.token === "string" ? req.query.token : undefined;
+    const userId = typeof req.query?.u === "string" ? req.query.u : undefined;
     if (token && userId && verifyToken(fileId, userId, token, this.secret)) {
       req.user = { sub: userId };
       return true;
