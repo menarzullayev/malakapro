@@ -1,6 +1,6 @@
 import { Module } from "@nestjs/common";
-import { BotService } from "./bot.service";
-import { WebhookController } from "./webhook.controller";
+import { BotService } from "./infrastructure/bot.service";
+import { WebhookController } from "./presentation/webhook.controller";
 
 /**
  * Bot webhook modul [MP-009]. `BOT_MODE=webhook` bo'lganда faollashadi;

@@ -1,11 +1,11 @@
 import { Module } from "@nestjs/common";
 import { JwtModule } from "@nestjs/jwt";
-import { AdminService } from "./admin.service";
-import { AdminController } from "./admin.controller";
-import { AnalyticsService } from "./analytics.service";
-import { AnalyticsController } from "./analytics.controller";
-import { JwtGuard } from "../auth/jwt.guard";
-import { RolesGuard } from "../auth/roles.guard";
+import { AdminService } from "./application/admin.service";
+import { AdminController } from "./presentation/admin.controller";
+import { AnalyticsService } from "./application/analytics.service";
+import { AnalyticsController } from "./presentation/analytics.controller";
+import { JwtGuard } from "../shared/presentation/guards/jwt.guard";
+import { RolesGuard } from "../shared/presentation/guards/roles.guard";
 
 @Module({
   imports: [

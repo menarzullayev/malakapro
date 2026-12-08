@@ -1,10 +1,10 @@
 import { Module } from "@nestjs/common";
 import { JwtModule } from "@nestjs/jwt";
-import { JwtGuard } from "../auth/jwt.guard";
-import { STORAGE_PROVIDER } from "../storage/storage.provider";
-import { LocalStorageProvider } from "../storage/local-storage.provider";
-import { CertificatesService } from "./certificates.service";
-import { CertificatesController } from "./certificates.controller";
+import { JwtGuard } from "../shared/presentation/guards/jwt.guard";
+import { STORAGE_PROVIDER } from "../shared/domain/storage/storage.provider";
+import { LocalStorageProvider } from "../shared/infrastructure/storage/local-storage.provider";
+import { CertificatesService } from "./application/certificates.service";
+import { CertificatesController } from "./presentation/certificates.controller";
 
 @Module({
   imports: [

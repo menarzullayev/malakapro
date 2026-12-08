@@ -1,14 +1,14 @@
 import { Module } from "@nestjs/common";
 import { JwtModule } from "@nestjs/jwt";
-import { JwtGuard } from "../auth/jwt.guard";
-import { RolesGuard } from "../auth/roles.guard";
-import { STORAGE_PROVIDER } from "../storage/storage.provider";
-import { LocalStorageProvider } from "../storage/local-storage.provider";
-import { PAYMENT_PROVIDER, ManualProvider } from "./payment.provider";
-import { PaymentService } from "./payment.service";
-import { PaymentAdminService } from "./payment-admin.service";
-import { PaymentController } from "./payment.controller";
-import { PaymentAdminController } from "./payment-admin.controller";
+import { JwtGuard } from "../shared/presentation/guards/jwt.guard";
+import { RolesGuard } from "../shared/presentation/guards/roles.guard";
+import { STORAGE_PROVIDER } from "../shared/domain/storage/storage.provider";
+import { LocalStorageProvider } from "../shared/infrastructure/storage/local-storage.provider";
+import { PAYMENT_PROVIDER, ManualProvider } from "./infrastructure/payment.provider";
+import { PaymentService } from "./application/payment.service";
+import { PaymentAdminService } from "./application/payment-admin.service";
+import { PaymentController } from "./presentation/payment.controller";
+import { PaymentAdminController } from "./presentation/payment-admin.controller";
 
 @Module({
   imports: [

@@ -6,7 +6,7 @@ import {
   rankLeaderboard,
   duelWinner,
   botScore,
-} from "../dist/live/scoring.js";
+} from "../dist/live/domain/scoring.js";
 
 // ─────────────── pointsForAnswer ───────────────
 test("pointsForAnswer: to'g'ri → basePoints", () => {

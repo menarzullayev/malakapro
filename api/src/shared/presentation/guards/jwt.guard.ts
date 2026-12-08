@@ -1,0 +1,22 @@
+import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from "@nestjs/common";
+import { JwtService } from "@nestjs/jwt";
+import type { AuthedRequest, AuthUser } from "../http";
+
+@Injectable()
+export class JwtGuard implements CanActivate {
+  constructor(private readonly jwt: JwtService) {}
+
+  canActivate(ctx: ExecutionContext): boolean {
+    const req = ctx.switchToHttp().getRequest<AuthedRequest>();
+    const auth = req.headers.authorization;
+    if (!auth?.startsWith("Bearer ")) {
+      throw new UnauthorizedException("Token yo'q");
+    }
+    try {
+      req.user = this.jwt.verify<AuthUser>(auth.slice(7));
+    } catch {
+      throw new UnauthorizedException("Token noto'g'ri yoki eskirgan");
+    }
+    return true;
+  }
+}

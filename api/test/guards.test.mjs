@@ -1,9 +1,9 @@
 // Characterization of the auth guards: they pin the behaviour the typing PR must keep.
 import { test } from "vitest";
 import assert from "node:assert";
-import { JwtGuard } from "../dist/auth/jwt.guard.js";
-import { RolesGuard } from "../dist/auth/roles.guard.js";
-import { ResponseInterceptor } from "../dist/common/response.interceptor.js";
+import { JwtGuard } from "../dist/shared/presentation/guards/jwt.guard.js";
+import { RolesGuard } from "../dist/shared/presentation/guards/roles.guard.js";
+import { ResponseInterceptor } from "../dist/shared/presentation/response.interceptor.js";
 
 /** A fake ExecutionContext exposing only what the guards read. */
 function ctxOf(req, res = {}) {
