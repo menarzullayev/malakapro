@@ -18,7 +18,7 @@ const require = createRequire(import.meta.url);
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 export const apiDir = join(__dirname, "..");
-export const SEED_DB = join(apiDir, "prisma", "malakapro.db");
+export const SEED_DB = join(apiDir, "prisma", "e2e-seed.db");
 export const BOT_TOKEN = "e2e-test-bot-token-1234567890";
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -55,7 +55,7 @@ async function waitReady(port, timeoutMs = 25000) {
 
 /** Seed DB va dist mavjudmi (yo'q bo'lsa test skip qilinadi). */
 export function prerequisitesMissing() {
-  if (!existsSync(SEED_DB)) return "seed DB yo'q (prisma/malakapro.db)";
+  if (!existsSync(SEED_DB)) return "seed DB yo'q (prisma/e2e-seed.db, globalSetup)";
   if (!existsSync(join(apiDir, "dist", "main.js"))) return "dist/main.js yo'q — avval `nest build`";
   return null;
 }
