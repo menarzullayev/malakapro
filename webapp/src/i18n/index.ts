@@ -65,7 +65,9 @@ export function normLang(code?: string): Lang {
 
 /** Til kodi uchun to'liq BCP-47 lokal kodi — `Intl.*` (sana/son formatlash) uchun. */
 export function bcp47(lang?: string): string {
-  return registry.get(normLang(lang))?.meta.bcp47 ?? registry.get(DEFAULT_LANG)!.meta.bcp47;
+  const fallback = registry.get(DEFAULT_LANG);
+  if (!fallback) throw new Error(`i18n: bazaviy til "${DEFAULT_LANG}" yo'q`);
+  return registry.get(normLang(lang))?.meta.bcp47 ?? fallback.meta.bcp47;
 }
 
 /**

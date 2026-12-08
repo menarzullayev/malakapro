@@ -923,7 +923,9 @@ function AppInner() {
           onRetry={
             screen.result.testId
               ? async () => {
-                  const a = await startAttempt(screen.result.testId!, lang);
+                  const testId = screen.result.testId;
+                  if (!testId) return;
+                  const a = await startAttempt(testId, lang);
                   setScreen({ name: "test", attempt: a });
                 }
               : undefined

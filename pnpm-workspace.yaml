@@ -8,7 +8,7 @@ allowBuilds:
   prisma: true
   better-sqlite3: true
 overrides:
-  body-parser: ">=2.4.0"
-  engine.io: ">=6.6.12"
-  socket.io-parser: ">=4.2.7"
-  ws: ">=8.23.0"
+  body-parser: ">=2.4.0 <3"
+  engine.io: ">=6.6.12 <7"
+  socket.io-parser: ">=4.2.7 <5"
+  ws: ">=8.23.0 <9"

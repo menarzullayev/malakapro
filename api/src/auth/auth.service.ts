@@ -33,7 +33,8 @@ export class AuthService {
     }
     const userJson = params.get("user");
     if (!userJson) throw new UnauthorizedException("initData: user yo'q");
-    return JSON.parse(userJson);
+    // userJson is covered by the HMAC check above (Telegram-signed), so this cast is the trust boundary.
+    return JSON.parse(userJson) as Record<string, string> & { id: number };
   }
 
   async login(initData: string): Promise<AuthResponse> {
@@ -95,9 +96,10 @@ export class AuthService {
     if (!user) throw new UnauthorizedException("refresh: user topilmadi");
     if (user.isBlocked) throw new UnauthorizedException("Hisob bloklangan");
 
+    if (!stored) throw new UnauthorizedException("refresh: rad etildi");
     // Eski tokenni bekor qilamiz (rotatsiya) — endi qayta ishlatilmaydi.
     await this.prisma.refreshToken.update({
-      where: { id: stored!.id },
+      where: { id: stored.id },
       data: { revokedAt: new Date() },
     });
 

@@ -26,8 +26,9 @@ function tr<T extends { lang: string }>(arr: T[], lang: string): T | undefined {
 function parseIds(raw: string | null | undefined): string[] {
   if (!raw) return [];
   try {
-    const val = JSON.parse(raw);
-    return Array.isArray(val) ? val.filter((x): x is string => typeof x === "string") : [];
+    const val: unknown = JSON.parse(raw);
+    const arr: unknown[] = Array.isArray(val) ? val : [];
+    return arr.filter((x): x is string => typeof x === "string");
   } catch {
     return [];
   }

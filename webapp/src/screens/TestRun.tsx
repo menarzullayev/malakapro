@@ -54,7 +54,7 @@ export function TestRun({
   const total = questions.length;
   // [T2] Resume: oldin berilgan javoblar tiklanadi, kursor birinchi javobsiz savolda
   const initialAnswers = useMemo(() => {
-    const arr: (Answer | undefined)[] = new Array(total).fill(undefined);
+    const arr: (Answer | undefined)[] = new Array<Answer | undefined>(total).fill(undefined);
     for (const a of attempt.answers ?? []) {
       const idx = questions.findIndex((qq) => qq.id === a.questionId);
       if (idx >= 0) arr[idx] = { picked: a.optionId, ok: a.isCorrect };

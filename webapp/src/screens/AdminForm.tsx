@@ -46,6 +46,12 @@ import { AdminCourseContent } from "./AdminCourseContent";
 import { AdminLiveContent } from "./AdminLiveContent";
 import type { AdminModuleRow, StatDef } from "../types";
 
+/** Required form value: throws like the old non-null assertion did when it is missing. */
+function must(value: string | undefined): string {
+  if (value === undefined) throw new TypeError("admin form: value missing");
+  return value;
+}
+
 /**
  * Admin — qo'shish/tahrirlash formasi.
  * REAL backend CRUD'ga ulangan (api/src/admin, materials/live-admin controllerlari):
@@ -377,7 +383,7 @@ export function AdminForm({
             kind: f.kind || "test",
             moduleId: f.moduleId ? f.moduleId : null,
             passScore: Number(f.passScore) || 60,
-            translations: [{ lang: "uz", title: f.title!.trim() }],
+            translations: [{ lang: "uz", title: must(f.title).trim() }],
             questions,
           });
           resetDraftQuestions();
@@ -394,7 +400,7 @@ export function AdminForm({
             tier: f.tier || "free",
             isDemo: f.tier === "demo",
             translations: [
-              { lang: "uz", name: f.name!.trim(), description: (f.desc || "").trim() },
+              { lang: "uz", name: must(f.name).trim(), description: (f.desc || "").trim() },
             ],
             situations: [],
           });
@@ -407,7 +413,7 @@ export function AdminForm({
             category: f.cat || "school",
             tier: f.tier || "free",
             translations: [
-              { lang: "uz", title: f.title!.trim(), description: (f.desc || "").trim() },
+              { lang: "uz", title: must(f.title).trim(), description: (f.desc || "").trim() },
             ],
             lessons: [],
           });
@@ -432,7 +438,7 @@ export function AdminForm({
             tier: f.tier || "free",
             translations: mlTranslations.length
               ? mlTranslations
-              : [{ lang: "uz", name: f.name!.trim(), description: (f.desc || "").trim() }],
+              : [{ lang: "uz", name: must(f.name).trim(), description: (f.desc || "").trim() }],
             topics: [],
           });
         }
@@ -452,7 +458,7 @@ export function AdminForm({
             isPremium: f.tier === "premium",
             basePoints: Number(f.ball) || 100,
             perQuestionSeconds: perQ ?? undefined,
-            translations: [{ lang: "uz", name: f.name!.trim() }],
+            translations: [{ lang: "uz", name: must(f.name).trim() }],
             questionIds: [],
           });
         }
@@ -462,7 +468,7 @@ export function AdminForm({
         } else {
           await adminCreateCollection({
             translations: [
-              { lang: "uz", title: f.title!.trim(), description: (f.desc || "").trim() },
+              { lang: "uz", title: must(f.title).trim(), description: (f.desc || "").trim() },
             ],
             testIds: f.collTestIds ?? [],
           });
@@ -479,7 +485,7 @@ export function AdminForm({
           await adminCreateAnnouncement({
             isActive: f.pub,
             translations: [
-              { lang: "uz", title: f.title!.trim(), body: (f.desc || "").trim() || null },
+              { lang: "uz", title: must(f.title).trim(), body: (f.desc || "").trim() || null },
             ],
           });
         }
