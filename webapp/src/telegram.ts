@@ -68,7 +68,10 @@ export interface TgWebApp {
   openLink?: (url: string, options?: { try_instant_view?: boolean }) => void;
   // Ulashish
   openTelegramLink?: (url: string) => void;
-  shareToStory?: (mediaUrl: string, params?: { text?: string; widget_link?: { url: string; name?: string } }) => void;
+  shareToStory?: (
+    mediaUrl: string,
+    params?: { text?: string; widget_link?: { url: string; name?: string } },
+  ) => void;
   // [Bot API 6.2] Yopishdan oldin tasdiq (aktiv urinish himoyasi, T4)
   enableClosingConfirmation?: () => void;
   disableClosingConfirmation?: () => void;
@@ -177,7 +180,9 @@ export function checkHomeScreenStatus(cb: (s: HomeScreenStatus) => void): void {
   }
   try {
     tg.checkHomeScreenStatus?.((status) => {
-      cb(status === "added" || status === "missed" || status === "unknown" ? status : "unsupported");
+      cb(
+        status === "added" || status === "missed" || status === "unknown" ? status : "unsupported",
+      );
     });
   } catch {
     cb("unsupported");
@@ -224,7 +229,9 @@ export function openLink(url: string, instantView = false): void {
 
 /** Matn+havolani Telegram share dialogi orqali ulashish. */
 export function shareViaTelegram(link: string, text: string): void {
-  openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`);
+  openTelegramLink(
+    `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`,
+  );
 }
 
 /** shareToStory qo'llab-quvvatlanadimi (Bot API 7.8+). */
@@ -239,7 +246,11 @@ export function supportsShareToStory(): boolean {
 }
 
 /** Rasmni (HTTPS media URL) Story'ga joylash taklifi — qo'llab-quvvatlanmasa jimgina o'tadi. */
-export function shareToStory(mediaUrl: string, text?: string, widgetLink?: { url: string; name?: string }): void {
+export function shareToStory(
+  mediaUrl: string,
+  text?: string,
+  widgetLink?: { url: string; name?: string },
+): void {
   if (!supportsShareToStory()) return;
   try {
     getTelegram()?.shareToStory?.(mediaUrl, { text, widget_link: widgetLink });
@@ -249,7 +260,9 @@ export function shareToStory(mediaUrl: string, text?: string, widgetLink?: { url
 }
 
 /** Haptik javob — qurilma qo'llab-quvvatlamasa jimgina o'tadi. */
-export function haptic(type: "success" | "error" | "warning" | "light" | "medium" | "heavy" | "selection"): void {
+export function haptic(
+  type: "success" | "error" | "warning" | "light" | "medium" | "heavy" | "selection",
+): void {
   const h = getTelegram()?.HapticFeedback;
   if (!h) return;
   try {

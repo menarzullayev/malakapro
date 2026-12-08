@@ -31,8 +31,10 @@ export const messages = {
   collection_detail_title: "To'plam",
   admin_q_saved_real: "Savollar mavjud testga real saqlanadi (server CRUD).",
   admin_q_save_error: "Ba'zi o'zgarishlarni saqlab bo'lmadi",
-  admin_users_no_create: "Foydalanuvchilar faqat Telegram orqali kirganda avtomatik yaratiladi — qo'lda qo'shib bo'lmaydi.",
-  admin_test_title_locked: "Test sarlavhasini tahrirlash hozircha qo'llab-quvvatlanmaydi — faqat vaqt/tarif/holat o'zgartiriladi.",
+  admin_users_no_create:
+    "Foydalanuvchilar faqat Telegram orqali kirganda avtomatik yaratiladi — qo'lda qo'shib bo'lmaydi.",
+  admin_test_title_locked:
+    "Test sarlavhasini tahrirlash hozircha qo'llab-quvvatlanmaydi — faqat vaqt/tarif/holat o'zgartiriladi.",
   admin_role_superadmin_only: "faqat superadmin o'zgartira oladi",
   admin_u_premium: "Premium",
   admin_u_premium_sub: "Foydalanuvchiga premium kirish berish",
@@ -206,7 +208,8 @@ export const messages = {
   admin_form_title: "Element",
   admin_form_edit: "Tahrirlash",
   admin_form_new: "Yangi",
-  admin_form_gap: "Ushbu forma hozircha saqlanmaydi — kontent-CRUD backend endpoint talab qilinadi.",
+  admin_form_gap:
+    "Ushbu forma hozircha saqlanmaydi — kontent-CRUD backend endpoint talab qilinadi.",
   admin_cat_school: "Maktab",
   admin_cat_kindergarten: "Bog‘cha",
   admin_role_user: "Foydalanuvchi",
@@ -282,7 +285,8 @@ export const messages = {
   sim_tile_indicators: "Ko‘rsatkich",
   sim_tile_levels: "Daraja",
   sim_indicators_hdr: "Ko‘rsatkichlar",
-  sim_intro_tip: "Har bir qarorda ko‘rsatkichlaringiz o‘zgaradi. Maqsad — muvozanatni saqlab, to‘g‘ri boshqaruv tamoyilini qo‘llash.",
+  sim_intro_tip:
+    "Har bir qarorda ko‘rsatkichlaringiz o‘zgaradi. Maqsad — muvozanatni saqlab, to‘g‘ri boshqaruv tamoyilini qo‘llash.",
   sim_start_cta: "Simulyatorni boshlash",
   sim_situation: "Vaziyat",
   sim_good_verdict: "To‘g‘ri qaror!",
@@ -429,7 +433,8 @@ export const messages = {
   psycho_empty: "Profil o'yini hali mavjud emas.",
   psycho_start: "Boshlash",
   psycho_possible: "Mumkin bo'lgan arxetiplar",
-  psycho_disclaimer: "Bu ilmiy psixologik tashxis emas — faqat o'zingizni yaxshiroq tushunish uchun mulohaza.",
+  psycho_disclaimer:
+    "Bu ilmiy psixologik tashxis emas — faqat o'zingizni yaxshiroq tushunish uchun mulohaza.",
   psycho_your_archetype: "Sizning arxetipingiz",
   psycho_strengths: "Kuchli tomonlaringiz",
   psycho_growth: "Rivojlantirish uchun",
@@ -676,7 +681,8 @@ export const messages = {
   get_cert: "Sertifikat olish",
   review_answers: "To‘liq tahlil",
   analysis_hdr: "Savollar tahlili",
-  review_unavailable: "Savollar bo‘yicha batafsil tahlil hozircha mavjud emas. Umumiy natijangiz yuqorida ko‘rsatilgan.",
+  review_unavailable:
+    "Savollar bo‘yicha batafsil tahlil hozircha mavjud emas. Umumiy natijangiz yuqorida ko‘rsatilgan.",
   back_results: "Natijaga qaytish",
   all_word: "Barchasi",
   // [TF-2] Mehnat himoyasi
@@ -725,7 +731,8 @@ export const messages = {
   flt_skip: "Tashlab ketilgan",
   tut_title: "Interfeys bo‘yicha qisqa yo‘riq",
   tut_palette: "Pastdagi raqamlar — savollar xaritasi: istalgan savolga sakrashingiz mumkin.",
-  tut_flag: "Yulduzcha bilan savolni belgilab, keyin qaytishingiz mumkin — belgilanganlar xaritada sariq halqa bilan ko‘rinadi.",
+  tut_flag:
+    "Yulduzcha bilan savolni belgilab, keyin qaytishingiz mumkin — belgilanganlar xaritada sariq halqa bilan ko‘rinadi.",
   tut_timer: "Taymerni bosib yashirsangiz bo‘ladi — 5 daqiqa qolganda baribir ogohlantiramiz.",
   tut_ok: "Tushunarli",
   admin_e_announce: "E'lonlar",
@@ -769,7 +776,8 @@ export const messages = {
   // [Admin-yozish qatlami] modul/tur/chegara/mavzu
   admin_f_module: "Modul",
   admin_module_none: "— Modul tanlanmagan —",
-  admin_module_hint: "Modul zaif-mavzular tahlili, tayyorgarlik indeksi va maqsadli mashq uchun kerak",
+  admin_module_hint:
+    "Modul zaif-mavzular tahlili, tayyorgarlik indeksi va maqsadli mashq uchun kerak",
   admin_live_questions: "Savollar",
   admin_live_hint: "Jonli testga savollar biriktiring — mavjud testdan import qilinadi.",
   admin_live_current: "Hozir {n} ta savol biriktirilgan",
@@ -779,7 +787,8 @@ export const messages = {
   admin_live_no_q: "Bu testda savol yo‘q",
   admin_live_err: "Xatolik yuz berdi",
   admin_sim_situations: "Situatsiyalar",
-  admin_sim_hint: "Simulyatorga situatsiya va tanlovlar qo‘shing — har tanlov ko‘rsatkichlarga ta’sir qiladi.",
+  admin_sim_hint:
+    "Simulyatorga situatsiya va tanlovlar qo‘shing — har tanlov ko‘rsatkichlarga ta’sir qiladi.",
   admin_sim_empty: "Hali situatsiya yo‘q",
   admin_sim_add: "Situatsiya qo‘shish",
   admin_sim_situation_text: "Situatsiya matni",

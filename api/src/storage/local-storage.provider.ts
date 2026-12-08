@@ -14,10 +14,8 @@ import { makeToken } from "./signing";
 @Injectable()
 export class LocalStorageProvider implements StorageProvider {
   // api/dist/... yoki api/src/... dan -> api/storage
-  private readonly root =
-    process.env.STORAGE_ROOT || resolve(__dirname, "../../storage");
-  private readonly secret =
-    process.env.JWT_SECRET || "dev-insecure-secret-change-me";
+  private readonly root = process.env.STORAGE_ROOT || resolve(__dirname, "../../storage");
+  private readonly secret = process.env.JWT_SECRET || "dev-insecure-secret-change-me";
 
   private full(key: string): string {
     // Bo'sh key root katalogining o'zini beradi (EISDIR/traversal xavfi) — rad etamiz.
@@ -32,7 +30,7 @@ export class LocalStorageProvider implements StorageProvider {
     return target;
   }
 
-  async put(key: string, buffer: Buffer, _mime?: string): Promise<void> {
+  async put(key: string, buffer: Buffer): Promise<void> {
     const target = this.full(key);
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, buffer);

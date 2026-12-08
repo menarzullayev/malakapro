@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { computeExpiry } from "./subscription";
 
@@ -86,9 +82,7 @@ export class PaymentAdminService {
       },
       orderBy: { expiresAt: "desc" },
     });
-    const currentExpiry = existing?.expiresAt
-      ? existing.expiresAt.getTime()
-      : null;
+    const currentExpiry = existing?.expiresAt ? existing.expiresAt.getTime() : null;
     const expiresAt = new Date(computeExpiry(request.tier, now, currentExpiry));
 
     let subscriptionId: string;

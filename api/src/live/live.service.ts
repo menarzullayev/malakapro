@@ -6,7 +6,7 @@ import {
 } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
-import { addScore, pointsForAnswer, rankLeaderboard } from "./scoring";
+import { pointsForAnswer, rankLeaderboard } from "./scoring";
 
 function isUniqueViolation(e: unknown): boolean {
   return e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
@@ -31,13 +31,17 @@ export class LiveService {
   constructor(private readonly prisma: PrismaService) {}
 
   /** Eng dolzarb sessiya (active > scheduled > finished, eng yangisi) + ishtirokchilar soni. */
-  private async sessionInfo(liveTestId: string): Promise<{ status: string | null; participantCount: number }> {
+  private async sessionInfo(
+    liveTestId: string,
+  ): Promise<{ status: string | null; participantCount: number }> {
     const session = await this.prisma.liveSession.findFirst({
       where: { liveTestId, status: { in: ["scheduled", "active", "finished"] } },
       orderBy: { createdAt: "desc" },
     });
     if (!session) return { status: null, participantCount: 0 };
-    const participantCount = await this.prisma.liveParticipant.count({ where: { sessionId: session.id } });
+    const participantCount = await this.prisma.liveParticipant.count({
+      where: { sessionId: session.id },
+    });
     return { status: session.status, participantCount };
   }
 
@@ -236,7 +240,12 @@ export class LiveService {
           where: { sessionId_userId_questionId: { sessionId, userId, questionId } },
         });
         const p = await this.prisma.liveParticipant.findUnique({ where: { id: participant.id } });
-        return { isCorrect: prev?.isCorrect ?? option.isCorrect, score: p?.score ?? 0, timedOut, duplicate: true };
+        return {
+          isCorrect: prev?.isCorrect ?? option.isCorrect,
+          score: p?.score ?? 0,
+          timedOut,
+          duplicate: true,
+        };
       }
       throw e;
     }

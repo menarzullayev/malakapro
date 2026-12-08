@@ -39,12 +39,9 @@ export class AuthService {
   async login(initData: string): Promise<AuthResponse> {
     const tg = this.verifyInitData(initData);
     const telegramId = String(tg.id);
-    const roots = (process.env.ROOT_TELEGRAM_IDS ?? "")
-      .split(",")
-      .map((s) => s.trim());
+    const roots = (process.env.ROOT_TELEGRAM_IDS ?? "").split(",").map((s) => s.trim());
     const isSuper = roots.includes(telegramId);
-    const fullName =
-      [tg["first_name"], tg["last_name"]].filter(Boolean).join(" ") || "User";
+    const fullName = [tg.first_name, tg.last_name].filter(Boolean).join(" ") || "User";
     // Yangi foydalanuvchi HAR DOIM o'zbek tili bilan boshlanadi — Telegram
     // `language_code`'iga tayanmaymiz (auditoriya o'zbek, lekin ko'p hollarda
     // Telegram mijoz tili inglizcha bo'ladi). Til faqat foydalanuvchining O'ZI
@@ -56,13 +53,13 @@ export class AuthService {
       create: {
         telegramId,
         fullName,
-        username: tg["username"] ?? null,
+        username: tg.username ?? null,
         language,
         role: isSuper ? "superadmin" : "user",
       },
       update: {
         fullName,
-        username: tg["username"] ?? null,
+        username: tg.username ?? null,
         ...(isSuper ? { role: "superadmin" } : {}),
       },
     });

@@ -1,10 +1,4 @@
-import {
-  ArgumentsHost,
-  Catch,
-  ExceptionFilter,
-  HttpException,
-  HttpStatus,
-} from "@nestjs/common";
+import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from "@nestjs/common";
 import { logger } from "./logger";
 import { notifyAdmin } from "./notify";
 
@@ -39,9 +33,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const req = ctx.getRequest<MinimalRequest>();
 
     const status =
-      exception instanceof HttpException
-        ? exception.getStatus()
-        : HttpStatus.INTERNAL_SERVER_ERROR;
+      exception instanceof HttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
 
     const message = this.extractMessage(exception);
     const path = req?.originalUrl ?? req?.url ?? "";
@@ -71,7 +63,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       const r = exception.getResponse();
       if (typeof r === "string") return r;
       if (r && typeof r === "object" && "message" in r) {
-        const m = (r as { message: unknown }).message;
+        const m = r.message;
         return Array.isArray(m) ? m.join(", ") : String(m);
       }
       return exception.message;

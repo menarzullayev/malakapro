@@ -7,9 +7,7 @@
     "build": "vite build",
     "dev": "vite",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
-    "lint": "echo \"(webapp) lint skip\"",
-    "test": "echo \"(webapp) no tests\""
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@malakapro/shared": "workspace:*",

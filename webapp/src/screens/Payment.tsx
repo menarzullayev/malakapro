@@ -28,21 +28,25 @@ export function Payment({
 }) {
   const [instr, setInstr] = useState<PaymentInstructions | null>(null);
   const [requests, setRequests] = useState<PaymentRequestItem[]>([]);
-  const [receipt, setReceipt] = useState<{ base64: string; ext: string; mime: string } | null>(null);
+  const [receipt, setReceipt] = useState<{ base64: string; ext: string; mime: string } | null>(
+    null,
+  );
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function refresh() {
-    const [ins, rq] = await Promise.all([getPaymentInstructions(tier, lang), getMyPaymentRequests()]);
+    const [ins, rq] = await Promise.all([
+      getPaymentInstructions(tier, lang),
+      getMyPaymentRequests(),
+    ]);
     setInstr(ins);
     setRequests(rq);
   }
 
   useEffect(() => {
     void refresh();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tier, lang]);
 
   function onFile(e: ChangeEvent<HTMLInputElement>) {
@@ -112,14 +116,24 @@ export function Payment({
       >
         <div style={{ fontSize: 12, color: "var(--muted)" }}>{t(lang, "pay_card")}</div>
         <div style={{ fontSize: 19, fontWeight: 800, letterSpacing: 1, marginTop: 2 }}>{card}</div>
-        <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 10 }}>{t(lang, "pay_holder")}</div>
+        <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 10 }}>
+          {t(lang, "pay_holder")}
+        </div>
         <div style={{ fontSize: 14, fontWeight: 700 }}>{holder}</div>
       </div>
 
-      <p style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.5, margin: "14px 2px" }}>{t(lang, "pay_note")}</p>
+      <p style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.5, margin: "14px 2px" }}>
+        {t(lang, "pay_note")}
+      </p>
 
       {/* CHEK YUKLASH */}
-      <input ref={fileRef} type="file" accept="image/*" onChange={onFile} style={{ display: "none" }} />
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        onChange={onFile}
+        style={{ display: "none" }}
+      />
       {receipt ? (
         <div
           style={{
@@ -203,18 +217,26 @@ export function Payment({
       )}
 
       {err && (
-        <p style={{ marginTop: 10, fontSize: 13, color: "var(--live)", textAlign: "center" }}>⚠️ {err}</p>
+        <p style={{ marginTop: 10, fontSize: 13, color: "var(--live)", textAlign: "center" }}>
+          ⚠️ {err}
+        </p>
       )}
 
       {/* MENING SO'ROVLARIM */}
       {requests.length > 0 && (
         <>
-          <div style={{ fontSize: 14, fontWeight: 800, margin: "22px 2px 12px" }}>{t(lang, "my_requests")}</div>
+          <div style={{ fontSize: 14, fontWeight: 800, margin: "22px 2px 12px" }}>
+            {t(lang, "my_requests")}
+          </div>
           {requests.map((r) => {
             const ok = r.status === "approved";
             const bad = r.status === "rejected";
             const col = ok ? "var(--green-d)" : bad ? "var(--live)" : "var(--muted)";
-            const label = ok ? t(lang, "req_approved") : bad ? t(lang, "req_rejected") : t(lang, "req_pending");
+            const label = ok
+              ? t(lang, "req_approved")
+              : bad
+                ? t(lang, "req_rejected")
+                : t(lang, "req_pending");
             return (
               <div
                 key={r.id}
@@ -235,7 +257,11 @@ export function Payment({
                   <div style={{ fontSize: 13.5, fontWeight: 750 }}>
                     {r.tier} · {fmt(r.amount)} {t(lang, "sum_currency")}
                   </div>
-                  {r.note && <div style={{ fontSize: 11.5, color: "var(--faint)", marginTop: 2 }}>{r.note}</div>}
+                  {r.note && (
+                    <div style={{ fontSize: 11.5, color: "var(--faint)", marginTop: 2 }}>
+                      {r.note}
+                    </div>
+                  )}
                 </div>
                 <span style={{ fontSize: 12, fontWeight: 800, color: col, flex: "none" }}>
                   {ok ? "✅" : bad ? "❌" : "⏳"} {label}

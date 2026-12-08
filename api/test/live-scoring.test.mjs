@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { test } from "vitest";
 import assert from "node:assert";
 import {
   pointsForAnswer,
@@ -92,14 +92,23 @@ test("duelWinner: durrang", () => {
 // ─────────────── botScore ───────────────
 test("botScore: rng=0 → barchasi to'g'ri (accuracy=0.6)", () => {
   // rng() < 0.6 doim rost (0 < 0.6) → har savol to'g'ri
-  assert.equal(botScore(5, 100, 0.6, () => 0), 500);
+  assert.equal(
+    botScore(5, 100, 0.6, () => 0),
+    500,
+  );
 });
 
 test("botScore: rng=0.9 → hech biri to'g'ri emas (accuracy=0.6)", () => {
   // 0.9 < 0.6 doim yolg'on → 0 ball
-  assert.equal(botScore(5, 100, 0.6, () => 0.9), 0);
+  assert.equal(
+    botScore(5, 100, 0.6, () => 0.9),
+    0,
+  );
 });
 
 test("botScore: 0 savol → 0 ball", () => {
-  assert.equal(botScore(0, 100, 0.6, () => 0), 0);
+  assert.equal(
+    botScore(0, 100, 0.6, () => 0),
+    0,
+  );
 });

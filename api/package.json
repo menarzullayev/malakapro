@@ -5,8 +5,7 @@
     "build": "prisma generate && nest build",
     "start": "node dist/main.js",
     "dev": "nest start --watch",
-    "lint": "echo \"(api) lint skip\"",
-    "test": "node --test test/*.test.mjs",
+    "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
     "seed": "node prisma/seed.mjs",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate deploy",
@@ -38,7 +37,7 @@
   "devDependencies": {
     "@nestjs/cli": "^12.0.15",
     "@nestjs/schematics": "^12.0.17",
-    "@types/node": "^24.19.4",
+    "@types/node": "^26",
     "@types/pdfkit": "^0.17.7",
     "@types/qrcode": "^1.5.6",
     "prisma": "^7.10.1",

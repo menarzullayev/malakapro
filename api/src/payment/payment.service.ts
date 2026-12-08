@@ -12,10 +12,7 @@ import { join } from "path";
 import { PAID_TIERS } from "@malakapro/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { STORAGE_PROVIDER, StorageProvider } from "../storage/storage.provider";
-import {
-  PAYMENT_PROVIDER,
-  PaymentProvider,
-} from "./payment.provider";
+import { PAYMENT_PROVIDER, PaymentProvider } from "./payment.provider";
 import { tierCatalog } from "./tiers";
 
 interface CreateRequestDto {
@@ -25,9 +22,7 @@ interface CreateRequestDto {
   base64?: string; // chek rasmi (base64) — ixtiyoriy (keyin yuklash mumkin)
 }
 
-const MAX_RECEIPT_BYTES = Number(
-  process.env.RECEIPT_MAX_BYTES ?? 5 * 1024 * 1024,
-); // 5MB
+const MAX_RECEIPT_BYTES = Number(process.env.RECEIPT_MAX_BYTES ?? 5 * 1024 * 1024); // 5MB
 
 @Injectable()
 export class PaymentService implements OnModuleInit {
@@ -82,7 +77,9 @@ export class PaymentService implements OnModuleInit {
       }
     }
     if (clearedUsers > 0 || expiring.length > 0) {
-      this.logger.log(`premium reconcile: ${expiring.length} obuna expired, ${clearedUsers} user isPremium=false`);
+      this.logger.log(
+        `premium reconcile: ${expiring.length} obuna expired, ${clearedUsers} user isPremium=false`,
+      );
     }
     return { expiredSubs: expiring.length, clearedUsers };
   }
@@ -97,10 +94,7 @@ export class PaymentService implements OnModuleInit {
   }
 
   /** Tarif narxi (so'm) — PaymentSettings'дан. */
-  private priceFor(
-    tier: string,
-    s: { priceStandart: number; pricePro: number },
-  ): number {
+  private priceFor(tier: string, s: { priceStandart: number; pricePro: number }): number {
     if (tier === "standart") return s.priceStandart;
     if (tier === "pro") return s.pricePro;
     return 0;
@@ -159,9 +153,7 @@ export class PaymentService implements OnModuleInit {
       const buffer = Buffer.from(dto.base64, "base64");
       if (buffer.length === 0) throw new BadRequestException("Chek bo'sh");
       if (buffer.length > MAX_RECEIPT_BYTES) {
-        throw new BadRequestException(
-          `Chek juda katta (max ${MAX_RECEIPT_BYTES} bayt)`,
-        );
+        throw new BadRequestException(`Chek juda katta (max ${MAX_RECEIPT_BYTES} bayt)`);
       }
       const ext = (dto.ext ?? "jpg").replace(/[^a-zA-Z0-9]/g, "").slice(0, 8);
       const key = join("receipts", `${request.id}${ext ? "." + ext : ""}`);
