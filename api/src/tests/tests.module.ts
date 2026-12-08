@@ -1,10 +1,10 @@
 import { Module } from "@nestjs/common";
 import { JwtModule } from "@nestjs/jwt";
-import { TestsService } from "./tests.service";
-import { TestsController } from "./tests.controller";
-import { PracticeService } from "./practice.service";
-import { PracticeController } from "./practice.controller";
-import { JwtGuard } from "../auth/jwt.guard";
+import { TestsService } from "./application/tests.service";
+import { TestsController } from "./presentation/tests.controller";
+import { PracticeService } from "./application/practice.service";
+import { PracticeController } from "./presentation/practice.controller";
+import { JwtGuard } from "../shared/presentation/guards/jwt.guard";
 
 @Module({
   imports: [

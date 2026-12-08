@@ -1,15 +1,15 @@
 import { Module } from "@nestjs/common";
 import { JwtModule } from "@nestjs/jwt";
-import { JwtGuard } from "../auth/jwt.guard";
-import { FileAccessGuard } from "../auth/file-access.guard";
-import { RolesGuard } from "../auth/roles.guard";
-import { STORAGE_PROVIDER } from "../storage/storage.provider";
-import { LocalStorageProvider } from "../storage/local-storage.provider";
-import { MaterialsService } from "./materials.service";
-import { MaterialsAdminService } from "./materials-admin.service";
-import { TelegramGateService } from "./telegram-gate.service";
-import { MaterialsController } from "./materials.controller";
-import { MaterialsAdminController } from "./materials-admin.controller";
+import { JwtGuard } from "../shared/presentation/guards/jwt.guard";
+import { FileAccessGuard } from "../shared/presentation/guards/file-access.guard";
+import { RolesGuard } from "../shared/presentation/guards/roles.guard";
+import { STORAGE_PROVIDER } from "../shared/domain/storage/storage.provider";
+import { LocalStorageProvider } from "../shared/infrastructure/storage/local-storage.provider";
+import { MaterialsService } from "./application/materials.service";
+import { MaterialsAdminService } from "./application/materials-admin.service";
+import { TelegramGateService } from "./infrastructure/telegram-gate.service";
+import { MaterialsController } from "./presentation/materials.controller";
+import { MaterialsAdminController } from "./presentation/materials-admin.controller";
 
 @Module({
   imports: [

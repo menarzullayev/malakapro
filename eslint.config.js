@@ -2,6 +2,7 @@ import js from "@eslint/js";
 import prettier from "eslint-config-prettier";
 import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
+import layers from "./eslint-rules/layers.mjs";
 
 export default defineConfig(
   globalIgnores([
@@ -84,6 +85,12 @@ export default defineConfig(
     // Operator scripts are CommonJS (run with node directly, no build).
     files: ["scripts/**/*.cjs"],
     rules: { "@typescript-eslint/no-require-imports": "off" },
+  },
+  {
+    // 0007 L3 layers and module boundaries (eslint-rules/layers.mjs, tested in api/test/layers-rule.test.mjs).
+    files: ["api/src/**/*.ts"],
+    plugins: { local: { rules: { layers } } },
+    rules: { "local/layers": "error" },
   },
   {
     // Plain JavaScript (tests, Prisma helpers, this file): no type information.

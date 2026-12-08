@@ -1,15 +1,15 @@
 import { Module } from "@nestjs/common";
 import { JwtModule } from "@nestjs/jwt";
 import { ScheduleModule } from "@nestjs/schedule";
-import { JwtGuard } from "../auth/jwt.guard";
-import { RolesGuard } from "../auth/roles.guard";
-import { LiveService } from "./live.service";
-import { DuelService } from "./duel.service";
-import { LiveController } from "./live.controller";
-import { LiveGateway } from "./live.gateway";
-import { LiveAdminService } from "./live-admin.service";
-import { LiveAdminController } from "./live-admin.controller";
-import { LiveSchedulerService } from "./live-scheduler.service";
+import { JwtGuard } from "../shared/presentation/guards/jwt.guard";
+import { RolesGuard } from "../shared/presentation/guards/roles.guard";
+import { LiveService } from "./application/live.service";
+import { DuelService } from "./application/duel.service";
+import { LiveController } from "./presentation/live.controller";
+import { LiveGateway } from "./presentation/live.gateway";
+import { LiveAdminService } from "./application/live-admin.service";
+import { LiveAdminController } from "./presentation/live-admin.controller";
+import { LiveSchedulerService } from "./application/live-scheduler.service";
 
 @Module({
   imports: [

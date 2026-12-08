@@ -1,8 +1,8 @@
 import { Module } from "@nestjs/common";
 import { JwtModule } from "@nestjs/jwt";
-import { SimulatorService } from "./simulator.service";
-import { SimulatorController } from "./simulator.controller";
-import { JwtGuard } from "../auth/jwt.guard";
+import { SimulatorService } from "./application/simulator.service";
+import { SimulatorController } from "./presentation/simulator.controller";
+import { JwtGuard } from "../shared/presentation/guards/jwt.guard";
 
 @Module({
   imports: [

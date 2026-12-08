@@ -8,10 +8,10 @@ import helmet from "helmet";
 import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { AppModule } from "./app.module";
-import { ResponseInterceptor } from "./common/response.interceptor";
-import { ReengageService } from "./user/reengage.service";
-import { AllExceptionsFilter } from "./common/exception.filter";
-import { logger } from "./common/logger";
+import { ResponseInterceptor } from "./shared/presentation/response.interceptor";
+import { ReengageService } from "./user/application/reengage.service";
+import { AllExceptionsFilter } from "./shared/presentation/exception.filter";
+import { logger } from "./shared/infrastructure/logger";
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);

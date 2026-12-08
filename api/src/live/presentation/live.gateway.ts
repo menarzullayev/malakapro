@@ -1,0 +1,226 @@
+import { Logger } from "@nestjs/common";
+import { JwtService } from "@nestjs/jwt";
+import {
+  ConnectedSocket,
+  MessageBody,
+  OnGatewayConnection,
+  SubscribeMessage,
+  WebSocketGateway,
+  WebSocketServer,
+} from "@nestjs/websockets";
+import type { Server, Socket } from "socket.io";
+import { LiveService } from "../application/live.service";
+import { DuelService } from "../application/duel.service";
+
+interface AnswerResult {
+  isCorrect: boolean;
+  score: number;
+}
+
+interface AuthedSocket extends Socket {
+  data: {
+    userId?: string;
+    role?: string;
+    // [FIX-6] Idempotentlik: har savolga bitta javob (ulanish bo'yicha dedupe).
+    liveAnswers?: Map<string, AnswerResult>;
+    duelAnswers?: Map<string, AnswerResult>;
+  };
+}
+
+/**
+ * Live + Duel real-time gateway (Socket.IO).
+ * - Handshake JWT auth: token `socket.handshake.auth.token` dan o'qiladi.
+ * - Live: join_session / answer / leaderboard_update / session_end.
+ * - Duel: duel_answer / duel_result (bot fallback service tarafida).
+ * - Server-side scoring: is_correct hech qachon oldindan yuborilmaydi.
+ *
+ * Adapter: standart in-memory (bitta instans uchun yetarli). Redis adapter
+ * ko'p-instans deploy'da qo'shiladi (MP-012).
+ */
+@WebSocketGateway({
+  cors: { origin: true, credentials: true },
+})
+export class LiveGateway implements OnGatewayConnection {
+  private readonly logger = new Logger(LiveGateway.name);
+
+  @WebSocketServer()
+  server!: Server;
+
+  constructor(
+    private readonly jwt: JwtService,
+    private readonly live: LiveService,
+    private readonly duel: DuelService,
+  ) {}
+
+  handleConnection(client: AuthedSocket): void {
+    const token =
+      (client.handshake.auth?.token as string | undefined) ??
+      client.handshake.headers.authorization?.replace(/^Bearer /, "");
+    if (!token) {
+      client.emit("auth_error", { message: "Token yo'q" });
+      client.disconnect(true);
+      return;
+    }
+    try {
+      const payload = this.jwt.verify<{ sub: string; role?: string }>(token);
+      client.data.userId = payload.sub;
+      client.data.role = payload.role;
+      // [O6] Har foydalanuvchi o'z shaxsiy xonasiga qo'shiladi — real duelda
+      // raqibga "javob berdi" hodisasini shu xona orqali yetkazamiz.
+      void client.join(`user:${payload.sub}`);
+    } catch {
+      client.emit("auth_error", { message: "Token noto'g'ri yoki eskirgan" });
+      client.disconnect(true);
+    }
+  }
+
+  private userId(client: AuthedSocket): string {
+    const id = client.data.userId;
+    if (!id) {
+      client.disconnect(true);
+      throw new Error("unauthenticated");
+    }
+    return id;
+  }
+
+  private room(sessionId: string): string {
+    return `session:${sessionId}`;
+  }
+
+  // ─────────────── Live events ───────────────
+  @SubscribeMessage("join_session")
+  async onJoin(
+    @ConnectedSocket() client: AuthedSocket,
+    @MessageBody() body: { liveTestId: string },
+  ) {
+    try {
+      const userId = this.userId(client);
+      const res = await this.live.join(userId, body.liveTestId);
+      await client.join(this.room(res.sessionId));
+      client.emit("joined", res);
+      await this.broadcastLeaderboard(res.sessionId);
+      return res;
+    } catch (e) {
+      client.emit("live_error", { message: (e as Error).message });
+    }
+  }
+
+  /**
+   * Client savolni ko'rsata boshlaganda chaqiradi — server shu paytdan
+   * `perQuestionSeconds` deadline'ini hisoblaydi (ixtiyoriy, additive —
+   * chaqirilmasa eski xatti-harakat: deadline yo'q).
+   */
+  @SubscribeMessage("question_view")
+  async onQuestionView(
+    @ConnectedSocket() client: AuthedSocket,
+    @MessageBody() body: { sessionId: string },
+  ) {
+    try {
+      const userId = this.userId(client);
+      await this.live.markQuestionView(userId, body.sessionId);
+    } catch {
+      /* jimgina o'tkazib yuboriladi — deadline ixtiyoriy funksiya */
+    }
+  }
+
+  @SubscribeMessage("answer")
+  async onAnswer(
+    @ConnectedSocket() client: AuthedSocket,
+    @MessageBody() body: { sessionId: string; questionId: string; optionId: string },
+  ) {
+    try {
+      const userId = this.userId(client);
+      // [FIX-6] Takroriy javob (double-tap / race) — qayta ballamaymiz.
+      const key = `${body.sessionId}:${body.questionId}`;
+      const cache = (client.data.liveAnswers ??= new Map<string, AnswerResult>());
+      const prev = cache.get(key);
+      if (prev) {
+        client.emit("answer_result", { ...prev, questionId: body.questionId, duplicate: true });
+        return prev;
+      }
+      const res = await this.live.answer(userId, body.sessionId, body.questionId, body.optionId);
+      cache.set(key, res);
+      client.emit("answer_result", { ...res, questionId: body.questionId }); // is_correct submit'dan keyin
+      await this.broadcastLeaderboard(body.sessionId);
+      return res;
+    } catch (e) {
+      client.emit("live_error", { message: (e as Error).message });
+    }
+  }
+
+  @SubscribeMessage("complete")
+  async onComplete(
+    @ConnectedSocket() client: AuthedSocket,
+    @MessageBody() body: { sessionId: string },
+  ) {
+    try {
+      const userId = this.userId(client);
+      const res = await this.live.complete(userId, body.sessionId);
+      client.emit("completed", res);
+      await this.broadcastLeaderboard(body.sessionId);
+      return res;
+    } catch (e) {
+      client.emit("live_error", { message: (e as Error).message });
+    }
+  }
+
+  @SubscribeMessage("session_end")
+  async onSessionEnd(
+    @ConnectedSocket() client: AuthedSocket,
+    @MessageBody() body: { sessionId: string },
+  ) {
+    try {
+      const userId = this.userId(client);
+      // [Y3] endSession'ning o'zi admin/superadmin rolini talab qiladi.
+      const res = await this.live.endSession(userId, body.sessionId);
+      this.server.to(this.room(body.sessionId)).emit("session_ended", res);
+      return res;
+    } catch (e) {
+      client.emit("live_error", { message: (e as Error).message });
+    }
+  }
+
+  private async broadcastLeaderboard(sessionId: string): Promise<void> {
+    const board = await this.live.leaderboard(sessionId);
+    this.server.to(this.room(sessionId)).emit("leaderboard_update", board);
+  }
+
+  // ─────────────── Duel events ───────────────
+  @SubscribeMessage("duel_answer")
+  async onDuelAnswer(
+    @ConnectedSocket() client: AuthedSocket,
+    @MessageBody() body: { duelId: string; questionId: string; optionId: string },
+  ) {
+    try {
+      const userId = this.userId(client);
+      // [FIX-6] Takroriy duel javobi — idempotent.
+      const key = `${body.duelId}:${body.questionId}`;
+      const cache = (client.data.duelAnswers ??= new Map<string, AnswerResult>());
+      const prev = cache.get(key);
+      if (prev) {
+        client.emit("duel_answer_result", {
+          ...prev,
+          questionId: body.questionId,
+          duplicate: true,
+        });
+        return prev;
+      }
+      const res = await this.duel.answer(userId, body.duelId, body.questionId, body.optionId);
+      cache.set(key, res);
+      client.emit("duel_answer_result", { ...res, questionId: body.questionId });
+      // [O6] Real duel — raqibga "javob berdi" broadcast (KALITSIZ, ball emas:
+      // adolat saqlanadi, faqat "raqib shu savolga javob berdi" holati).
+      if (res.opponentId) {
+        this.server
+          .to(`user:${res.opponentId}`)
+          .emit("duel_opponent_answered", { duelId: body.duelId, questionId: body.questionId });
+      }
+      return res;
+    } catch (e) {
+      client.emit("duel_error", { message: (e as Error).message });
+    }
+  }
+  // [P13] "duel_result" socket handleri OLIB TASHLANDI — client duelni REST
+  // (POST /duels/:id/finish) orqali yakunlaydi, socket variantini hech qachon
+  // chaqirmaydi (o'lik kod + ortiqcha yuza).
+}

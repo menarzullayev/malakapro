@@ -1,14 +1,14 @@
 import { test } from "vitest";
 import assert from "node:assert";
-import { isValidCodeFormat, generateCode, verifyUrl } from "../dist/certificates/code.js";
+import { isValidCodeFormat, generateCode, verifyUrl } from "../dist/certificates/domain/code.js";
 import {
   computeExpiry,
   isSubscriptionActive,
   extendByDays,
   TIER_DAYS,
-} from "../dist/payment/subscription.js";
-import { canAccessTier, tierCatalog, TIER_RANK } from "../dist/payment/tiers.js";
-import { rankUsers, referralReward, profileStats } from "../dist/user/ranking.js";
+} from "../dist/payment/domain/subscription.js";
+import { canAccessTier, tierCatalog, TIER_RANK } from "../dist/payment/domain/tiers.js";
+import { rankUsers, referralReward, profileStats } from "../dist/user/domain/ranking.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 

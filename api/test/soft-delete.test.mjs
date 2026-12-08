@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert";
-import { applySoftDeleteWhere, SOFT_DELETE_MODELS } from "../dist/prisma/soft-delete.js";
+import { applySoftDeleteWhere, SOFT_DELETE_MODELS } from "../dist/shared/domain/soft-delete.js";
 
 // ─────────────── applySoftDeleteWhere ───────────────
 test("applySoftDeleteWhere: bo'sh args → isDeleted:false qo'shiladi", () => {

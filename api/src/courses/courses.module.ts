@@ -1,8 +1,8 @@
 import { Module } from "@nestjs/common";
 import { JwtModule } from "@nestjs/jwt";
-import { CoursesService } from "./courses.service";
-import { CoursesController } from "./courses.controller";
-import { JwtGuard } from "../auth/jwt.guard";
+import { CoursesService } from "./application/courses.service";
+import { CoursesController } from "./presentation/courses.controller";
+import { JwtGuard } from "../shared/presentation/guards/jwt.guard";
 
 @Module({
   imports: [

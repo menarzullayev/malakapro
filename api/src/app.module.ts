@@ -1,8 +1,8 @@
 import { Module } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule, seconds } from "@nestjs/throttler";
-import { PrismaModule } from "./prisma/prisma.module";
-import { RedisModule } from "./redis/redis.module";
+import { PrismaModule } from "./shared/infrastructure/prisma/prisma.module";
+import { RedisModule } from "./shared/infrastructure/redis/redis.module";
 import { AuthModule } from "./auth/auth.module";
 import { TestsModule } from "./tests/tests.module";
 import { SimulatorModule } from "./simulator/simulator.module";
@@ -14,7 +14,7 @@ import { CertificatesModule } from "./certificates/certificates.module";
 import { UserModule } from "./user/user.module";
 import { AdminModule } from "./admin/admin.module";
 import { WebhookModule } from "./webhook/webhook.module";
-import { HealthController } from "./health/health.controller";
+import { HealthController } from "./health/presentation/health.controller";
 
 @Module({
   imports: [

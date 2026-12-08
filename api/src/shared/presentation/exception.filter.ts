@@ -1,0 +1,78 @@
+import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from "@nestjs/common";
+import { logger } from "../infrastructure/logger";
+import { notifyAdmin } from "../infrastructure/notify";
+
+interface MinimalRequest {
+  url?: string;
+  originalUrl?: string;
+  method?: string;
+}
+interface MinimalResponse {
+  status(code: number): { json(body: unknown): void };
+}
+
+/**
+ * Global xato filtri [ADR-0024].
+ * - Barcha xatolarni struktura bilan log qiladi.
+ * - 500 (server) xatolarda admin(lar)ga Telegram alert yuboradi (best-effort, bloklamaydi).
+ * - Javob konverti ResponseInterceptor bilan bir xil: { status_code, data, message }.
+ */
+@Catch()
+export class AllExceptionsFilter implements ExceptionFilter {
+  catch(exception: unknown, host: ArgumentsHost): void {
+    // Faqat HTTP kontekstда ishlaymiz; WS/RPC o'z filtrlari bilan boshqariladi.
+    if (host.getType() !== "http") {
+      logger.error("non_http_exception", {
+        type: host.getType(),
+        message: exception instanceof Error ? exception.message : String(exception),
+      });
+      throw exception;
+    }
+    const ctx = host.switchToHttp();
+    const res = ctx.getResponse<MinimalResponse>();
+    const req = ctx.getRequest<MinimalRequest>();
+
+    const status =
+      exception instanceof HttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
+
+    const message = this.extractMessage(exception);
+    const path = req?.originalUrl ?? req?.url ?? "";
+    const method = req?.method ?? "";
+
+    if (status >= 500) {
+      logger.error("unhandled_exception", {
+        status,
+        method,
+        path,
+        message,
+        stack: exception instanceof Error ? exception.stack : undefined,
+      });
+      // Non-blocking: alert javobni kechiktirmaydi.
+      void notifyAdmin(
+        `🚨 <b>Malaka Pro API 500</b>\n${method} ${path}\n<code>${escapeHtml(message)}</code>`,
+      );
+    } else {
+      logger.warn("http_exception", { status, method, path, message });
+    }
+
+    res.status(status).json({ status_code: status, data: null, message });
+  }
+
+  private extractMessage(exception: unknown): string {
+    if (exception instanceof HttpException) {
+      const r = exception.getResponse();
+      if (typeof r === "string") return r;
+      if (r && typeof r === "object" && "message" in r) {
+        const m = r.message;
+        return Array.isArray(m) ? m.join(", ") : String(m);
+      }
+      return exception.message;
+    }
+    if (exception instanceof Error) return exception.message;
+    return "Internal server error";
+  }
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
