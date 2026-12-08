@@ -53,7 +53,11 @@ test("E2E: login → tests → attempt → answer → finish → cert + refresh 
       },
     });
     const chosen = dbTests.find(
-      (x) => x.questions.length > 0 && x.questions.every((q) => q.options.some((o) => o.isCorrect)),
+      (x) =>
+        // CBT kinds hide correctness until finish (tests.service CBT_KINDS): not the happy path.
+        !["attestatsiya", "max20"].includes(x.kind) &&
+        x.questions.length > 0 &&
+        x.questions.every((q) => q.options.some((o) => o.isCorrect)),
     );
     assert.ok(chosen, "to'g'ri variantli test topilmadi");
     const correctByQ = new Map(
