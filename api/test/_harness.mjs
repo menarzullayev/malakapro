@@ -76,6 +76,8 @@ export async function startApi({ portBase = 8000, tag = "e2e" } = {}) {
       ...process.env,
       PORT: String(port),
       DATABASE_URL: `file:./${dbFile}`,
+      // the seed wrote its material files here (global-setup.mjs), not to api/storage
+      STORAGE_ROOT: join(apiDir, "prisma", "e2e-storage"),
       BOT_TOKEN,
       JWT_SECRET: "e2e-jwt-secret",
       JWT_ACCESS_TTL: "3600",
