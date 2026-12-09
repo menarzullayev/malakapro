@@ -16,6 +16,7 @@ import { PrismaService } from "./shared/infrastructure/prisma/prisma.service";
 import { startOpsServer } from "./shared/infrastructure/ops/ops-server";
 import { startHealthchecks } from "./shared/infrastructure/healthchecks/healthchecks";
 import { isApiReady } from "./shared/infrastructure/readiness";
+import { probeGetMe } from "./shared/infrastructure/telegram-health";
 import { initSentry } from "./shared/infrastructure/sentry/sentry";
 import { localeFromAcceptLanguage, withLocale } from "./shared/infrastructure/i18n/request-locale";
 
@@ -78,6 +79,7 @@ async function bootstrap() {
   startHealthchecks({
     key: process.env.HC_PING_KEY,
     slug: "malakapro-api",
+    probe: () => probeGetMe(process.env.BOT_TOKEN),
     ready: () => isApiReady(prismaHc),
   });
 }
