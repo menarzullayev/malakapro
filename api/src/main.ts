@@ -14,6 +14,7 @@ import { AllExceptionsFilter } from "./shared/presentation/exception.filter";
 import { logger } from "./shared/infrastructure/logger";
 import { PrismaService } from "./shared/infrastructure/prisma/prisma.service";
 import { startOpsServer } from "./shared/infrastructure/ops/ops-server";
+import { startHealthchecks } from "./shared/infrastructure/healthchecks/healthchecks";
 import { initSentry } from "./shared/infrastructure/sentry/sentry";
 import { localeFromAcceptLanguage, withLocale } from "./shared/infrastructure/i18n/request-locale";
 
@@ -74,5 +75,15 @@ async function bootstrap() {
     });
     logger.info("ops_started", { port: Number(opsPort) });
   }
+  // Healthchecks.io heartbeat (0008.11c): silent unless HC_PING_KEY is set.
+  const prismaHc = app.get(PrismaService);
+  startHealthchecks({
+    key: process.env.HC_PING_KEY,
+    slug: "malakapro-api",
+    ready: async () => {
+      await prismaHc.$queryRaw`SELECT 1`;
+      return true;
+    },
+  });
 }
 void bootstrap();
