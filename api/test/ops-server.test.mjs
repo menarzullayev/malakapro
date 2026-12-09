@@ -4,7 +4,7 @@
  */
 import { test } from "vitest";
 import assert from "node:assert";
-import { startOpsServer } from "../dist/shared/infrastructure/ops/ops-server.js";
+import { startOpsServer } from "../src/shared/infrastructure/ops/ops-server.ts";
 
 async function start(ready) {
   const server = await startOpsServer({ port: 0, ready, version: "test" });

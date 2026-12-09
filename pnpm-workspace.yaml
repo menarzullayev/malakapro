@@ -12,3 +12,11 @@ overrides:
   engine.io: ">=6.6.12 <7"
   socket.io-parser: ">=4.2.7 <5"
   ws: ">=8.23.0 <9"
+  # Audit (pnpm audit --prod, high) for the @sentry/node 11 tree: its @sentry/bundler-plugins -> webpack
+  # chain is a hard (non-optional) dependency, so the vulnerable transitive packages are raised here,
+  # each within its major. Remove an entry when the upstream dependency releases the fixed version.
+  fast-uri: ">=3.1.9 <4"
+  browserslist: ">=4.28.7 <5"
+  minimatch: ">=11.0.10 <12"
+  terser: ">=5.51.3 <6"
+  baseline-browser-mapping: ">=2.11.0 <3"

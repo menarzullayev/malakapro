@@ -4,7 +4,7 @@
  */
 import { test } from "vitest";
 import assert from "node:assert";
-import { initSentry, redact, scrubEvent } from "../dist/shared/infrastructure/sentry/sentry.js";
+import { initSentry, redact, scrubEvent } from "../src/shared/infrastructure/sentry/sentry.ts";
 
 test("redact removes bot tokens, initData fields and JWTs, keeps normal text", () => {
   const text = "token 123456:ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdef1234 hash=deadbeef user ok";
