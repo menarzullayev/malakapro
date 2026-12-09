@@ -406,7 +406,7 @@ CREATE TABLE `simulators` (
     `stats` VARCHAR(4000) NOT NULL DEFAULT '[]',
     `ranks` VARCHAR(4000) NOT NULL DEFAULT '[]',
     `mode` VARCHAR(191) NOT NULL DEFAULT 'sim',
-    `archetypes` VARCHAR(4000) NOT NULL DEFAULT '[]',
+    `archetypes` VARCHAR(6000) NOT NULL DEFAULT '[]',
     `is_active` BOOLEAN NOT NULL DEFAULT true,
     `is_deleted` BOOLEAN NOT NULL DEFAULT false,
     `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),

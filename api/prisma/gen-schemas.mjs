@@ -37,7 +37,12 @@ function mysqlText(source) {
       if (keyed.has(name) || /@id\b|@unique\b|@db\./.test(rest)) return line;
       // A JSON default ("[]", "{}") cannot be TEXT (MySQL forbids defaults there): VARCHAR(4000), default kept.
       if (/@default\("[[{]/.test(rest))
-        return `${indent}${name}${gap}String${opt} @db.VarChar(4000)${rest}`;
+        if (/@default\("[[{]/.test(rest)) {
+          // shortcut: a MySQL row is capped at 65535 bytes; archetypes holds ~5.4 KB of seed JSON.
+          // Upgrade to a separate table (or a Json column) before a value nears the size.
+          const size = name === "archetypes" ? 6000 : 4000;
+          return `${indent}${name}${gap}String${opt} @db.VarChar(${size})${rest}`;
+        }
       if (/@default\b/.test(rest)) return line;
       return `${indent}${name}${gap}String${opt} @db.Text${rest}`;
     })
