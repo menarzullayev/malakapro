@@ -8,10 +8,10 @@ import { fileURLToPath } from "node:url";
 import assert from "node:assert";
 import { test } from "vitest";
 
-const dir = join(dirname(fileURLToPath(import.meta.url)), "..", "locales");
+const dir = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "i18n", "locales");
 const keys = (lang) =>
   new Set(
-    readFileSync(join(dir, `${lang}.ftl`), "utf8")
+    readFileSync(join(dir, lang, "bot.ftl"), "utf8")
       .split("\n")
       .map((line) => /^([a-z][a-z0-9-]*) =/.exec(line)?.[1])
       .filter(Boolean),

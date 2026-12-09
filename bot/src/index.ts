@@ -6,6 +6,9 @@ import { closeSync, openSync, utimesSync } from "fs";
 import { Bot, Context, InlineKeyboard } from "grammy";
 import { I18n, I18nFlavor } from "@grammyjs/i18n";
 
+/** The bot context with the Fluent `ctx.t` (tg-template-ts: presentation/bot/context.ts). */
+type BotContext = Context & I18nFlavor;
+
 /**
  * Heartbeat — jarayon PID-namespace tufayli jaildan `ps` bilan ko'rinmaydi.
  * Shu fayl mtime'i "bot tirik" signalidir (watchdog shuni o'qiydi).
@@ -45,11 +48,15 @@ const ADMIN_IDS = new Set(
     .filter(Boolean),
 );
 
-const bot = new Bot<Context & I18nFlavor>(token);
+const bot = new Bot<BotContext>(token);
 
-// Fluent messages (0007.16): uz by default; Telegram's language_code picks ru or en.
-const i18n = new I18n({ defaultLocale: "uz" });
-i18n.loadLocalesDirSync(resolve(__dirname, "../locales"));
+// Fluent messages (0007.16, as in the tg-template-ts bot): uz by default; Telegram's language_code picks ru or en.
+// useIsolating off: no bidi marks around variables inside Telegram HTML messages.
+const i18n = new I18n<BotContext>({
+  defaultLocale: "uz",
+  directory: resolve(__dirname, "../src/i18n/locales"),
+  fluentBundleOptions: { useIsolating: false },
+});
 bot.use(i18n.middleware());
 
 /**
