@@ -1,5 +1,5 @@
 import { logger } from "./logger";
-import { markTelegramOk } from "./telegram-health";
+import { markTelegramOk, telegramApiBase } from "./telegram-health";
 
 /**
  * Telegram admin alert [ADR-0024].
@@ -18,7 +18,7 @@ export async function notifyAdmin(text: string): Promise<void> {
   await Promise.all(
     ids.map(async (chatId) => {
       try {
-        const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        const res = await fetch(`${telegramApiBase()}/bot${token}/sendMessage`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ chat_id: chatId, text: body, parse_mode: "HTML" }),

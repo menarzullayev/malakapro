@@ -13,10 +13,7 @@ import { ReengageService } from "./user/application/reengage.service";
 import { AllExceptionsFilter } from "./shared/presentation/exception.filter";
 import { logger } from "./shared/infrastructure/logger";
 import { PrismaService } from "./shared/infrastructure/prisma/prisma.service";
-import { startOpsServer } from "./shared/infrastructure/ops/ops-server";
-import { startHealthchecks } from "./shared/infrastructure/healthchecks/healthchecks";
-import { isApiReady } from "./shared/infrastructure/readiness";
-import { startTelegramProbe } from "./shared/infrastructure/telegram-health";
+import { startOperations } from "./shared/infrastructure/operations";
 import { initSentry } from "./shared/infrastructure/sentry/sentry";
 import { localeFromAcceptLanguage, withLocale } from "./shared/infrastructure/i18n/request-locale";
 
@@ -62,29 +59,7 @@ async function bootstrap() {
   // [№14] Re-engagement soatlik tsikli (REENGAGE_ENABLED=1 bo'lganda)
   app.get(ReengageService).start();
   logger.info("api_started", { port });
-  // Telegram getMe probe (0008.22): runs with BOT_TOKEN alone, independent of HC_PING_KEY.
-  const botToken = process.env.BOT_TOKEN;
-  const telegramOn = Boolean(botToken);
-  if (botToken) startTelegramProbe(botToken);
-  else logger.warn("bot_token_missing: Telegram is left out of readiness");
-  // Ops server (0008.22): /health, /ready, /metrics on 127.0.0.1. Only when OPS_PORT is set:
-  // the e2e suite starts many servers on one host, so there is no default port.
-  const opsPort = process.env.OPS_PORT;
-  if (opsPort) {
-    const prisma = app.get(PrismaService);
-    await startOpsServer({
-      port: Number(opsPort),
-      version: process.env.APP_VERSION ?? "dev",
-      ready: () => isApiReady(prisma, telegramOn),
-    });
-    logger.info("ops_started", { port: Number(opsPort) });
-  }
-  // Healthchecks.io heartbeat (0008.11c): silent unless HC_PING_KEY is set.
-  const prismaHc = app.get(PrismaService);
-  startHealthchecks({
-    key: process.env.HC_PING_KEY,
-    slug: "malakapro-api",
-    ready: () => isApiReady(prismaHc, telegramOn),
-  });
+  // Telegram probe, ops server (OPS_PORT) and Healthchecks (HC_PING_KEY) in one place: operations.ts.
+  await startOperations({ env: process.env, db: app.get(PrismaService) });
 }
 void bootstrap();

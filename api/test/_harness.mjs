@@ -87,6 +87,8 @@ export async function startApi({ portBase = 8000, tag = "e2e" } = {}) {
       // the seed wrote its material files here (global-setup.mjs), not to api/storage
       STORAGE_ROOT: join(apiDir, "prisma", "e2e-storage"),
       BOT_TOKEN,
+      // a closed local port (discard): the getMe probe fails fast and never reaches the internet
+      TELEGRAM_API_BASE: "http://127.0.0.1:9",
       JWT_SECRET: "e2e-jwt-secret",
       JWT_ACCESS_TTL: "3600",
       JWT_REFRESH_TTL: "2592000",
