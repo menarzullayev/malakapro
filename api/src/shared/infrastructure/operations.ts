@@ -29,7 +29,7 @@ export async function startOperations({
   fetchFn,
   startOps = startOpsServer,
 }: OperationsDeps): Promise<Operations> {
-  const stops: Array<() => void> = [];
+  const stops: (() => void)[] = [];
   const token = env.BOT_TOKEN;
   const telegramOn = Boolean(token);
   if (token) stops.push(startTelegramProbe(token, { fetchFn }));
