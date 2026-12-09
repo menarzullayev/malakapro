@@ -34,7 +34,11 @@ function mysqlText(source) {
       const m = /^(\s*)(\w+)(\s+)String(\??)(\s.*)?$/.exec(line);
       if (!m) return line;
       const [, indent, name, gap, opt, rest = ""] = m;
-      if (/@id\b|@unique\b|@default\b|@db\./.test(rest) || keyed.has(name)) return line;
+      if (keyed.has(name) || /@id\b|@unique\b|@db\./.test(rest)) return line;
+      // A JSON default ("[]", "{}") cannot be TEXT (MySQL forbids defaults there): VARCHAR(4000), default kept.
+      if (/@default\("[[{]/.test(rest))
+        return `${indent}${name}${gap}String${opt} @db.VarChar(4000)${rest}`;
+      if (/@default\b/.test(rest)) return line;
       return `${indent}${name}${gap}String${opt} @db.Text${rest}`;
     })
     .join("\n");

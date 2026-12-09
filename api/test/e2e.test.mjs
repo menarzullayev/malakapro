@@ -56,6 +56,7 @@ test("E2E: login → tests → attempt → answer → finish → cert + refresh 
       (x) =>
         // CBT kinds hide correctness until finish (tests.service CBT_KINDS): not the happy path.
         !["attestatsiya", "max20"].includes(x.kind) &&
+        x.tier === "free" && // PostgreSQL returns rows in another order: the premium test 403s there
         x.questions.length > 0 &&
         x.questions.every((q) => q.options.some((o) => o.isCorrect)),
     );

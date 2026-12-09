@@ -473,10 +473,10 @@ model Simulator {
   isDemo       Boolean                @default(false) @map("is_demo")
   passPercent  Int                    @default(60) @map("pass_percent")
   color        String? @db.Text
-  stats        String                 @default("[]") // JSON: [{key,label,color,initial}] (psycho: TRAIT ta'riflari)
-  ranks        String                 @default("[]") // JSON: [{min,name,emoji,desc}]
+  stats        String @db.VarChar(4000)                 @default("[]") // JSON: [{key,label,color,initial}] (psycho: TRAIT ta'riflari)
+  ranks        String @db.VarChar(4000)                 @default("[]") // JSON: [{min,name,emoji,desc}]
   mode         String                 @default("sim") // sim | psycho — [psycho] arxetip profil (ballsiz, statdan istisno)
-  archetypes   String                 @default("[]") // JSON: [{key,name,emoji,desc,strengths,growth}] — psycho natija (key ↔ dominant trait)
+  archetypes   String @db.VarChar(4000)                 @default("[]") // JSON: [{key,name,emoji,desc,strengths,growth}] — psycho natija (key ↔ dominant trait)
   isActive     Boolean                @default(true) @map("is_active")
   isDeleted    Boolean                @default(false) @map("is_deleted")
   createdAt    DateTime               @default(now()) @map("created_at")
@@ -532,7 +532,7 @@ model Choice {
   id           String              @id @default(uuid())
   situationId  String              @map("situation_id")
   order        Int                 @default(0)
-  statEffects  String              @default("{}") @map("stat_effects") // JSON: {statKey: delta} — SERVER-ONLY
+  statEffects  String @db.VarChar(4000)              @default("{}") @map("stat_effects") // JSON: {statKey: delta} — SERVER-ONLY
   isDeleted    Boolean             @default(false) @map("is_deleted")
   situation    Situation           @relation(fields: [situationId], references: [id], onDelete: Cascade)
   translations ChoiceTranslation[]
@@ -555,8 +555,8 @@ model SimulatorAttempt {
   id          String    @id @default(uuid())
   userId      String    @map("user_id")
   simulatorId String    @map("simulator_id")
-  stats       String    @default("{}") // JSON: {statKey: currentValue}
-  answeredSituations String @default("[]") @map("answered_situations") // [P6] idempotentlik: javob berilgan situationId'lar
+  stats       String @db.VarChar(4000)    @default("{}") // JSON: {statKey: currentValue}
+  answeredSituations String @db.VarChar(4000) @default("[]") @map("answered_situations") // [P6] idempotentlik: javob berilgan situationId'lar
   score       Int       @default(0)
   rank        String?
   status      String    @default("in_progress") // in_progress | completed
@@ -653,7 +653,7 @@ model LessonAttempt {
 model LiveTest {
   id                 String                @id @default(uuid())
   scheduledTime      DateTime?             @map("scheduled_time")
-  questionIds        String                @default("[]") @map("question_ids") // JSON: M1 Question id massivi
+  questionIds        String @db.VarChar(4000)                @default("[]") @map("question_ids") // JSON: M1 Question id massivi
   timeLimitMinutes   Int                   @default(0) @map("time_limit_minutes")
   perQuestionSeconds Int?                  @map("per_question_seconds") // server-side savol deadline (ixtiyoriy)
   basePoints         Int                   @default(100) @map("base_points")
@@ -730,7 +730,7 @@ model Duel {
   id          String    @id @default(uuid())
   user1Id     String    @map("user1_id")
   user2Id     String?   @map("user2_id") // null = bot
-  questionIds String    @default("[]") @map("question_ids") // JSON: M1 Question id massivi
+  questionIds String @db.VarChar(4000)    @default("[]") @map("question_ids") // JSON: M1 Question id massivi
   status      String    @default("active") // active | finished
   score1      Int       @default(0)
   score2      Int       @default(0)

@@ -27,6 +27,7 @@ test("MySQL: long text is TEXT; keys, uniques, defaults and relation columns sta
   assert.match(mysql, /\btelegramId\s+String\s+@unique/); // unique: not TEXT
   assert.doesNotMatch(mysql, /\blanguage\s+String\s+@db\.Text/); // has a @default
   assert.doesNotMatch(mysql, /\bid\s+String\s+@db\.Text/); // primary key
+  assert.match(mysql, /\bstats\s+String\s+@db\.VarChar\(4000\)\s+@default\("\[\]"\)/); // JSON default
 });
 
 test("PostgreSQL: only the datasource provider changes", () => {
