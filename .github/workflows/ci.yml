@@ -14,7 +14,7 @@ jobs:
     with:
       # Existing repository: the strict checks are switched on by the PRs that
       # make the code pass them (0008.7); until then these are off.
-      fluent-check: false
+      fluent-check: true
       required-files: true
       # 0008.16: changed lines need 80% coverage (the PR3 slices were the ramp-up, all now merged).
       diff-cover-min: 80
