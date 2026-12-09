@@ -16,8 +16,8 @@ jobs:
       # make the code pass them (0008.7); until then these are off.
       fluent-check: false
       required-files: false
-      # 0008.16: legacy code without tests in the touched lines.
-      diff-cover-min: 0
+      # 0008.16: changed lines need 80% coverage (the PR3 slices were the ramp-up, all now merged).
+      diff-cover-min: 80
 
   # db-matrix (0007 PR2c, 0008.43): the same build and test suite on SQLite, PostgreSQL 18 and MySQL 8.4.
   # ci-node.yml has no db-matrix input yet, so the matrix lives here. Steps mirror
