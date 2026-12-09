@@ -18,3 +18,63 @@ jobs:
       required-files: false
       # 0008.16: legacy code without tests in the touched lines.
       diff-cover-min: 0
+
+  # db-matrix (0007 PR2c, 0008.43): the same build and test suite on SQLite, PostgreSQL 18 and MySQL 8.4.
+  # ci-node.yml has no db-matrix input yet, so the matrix lives here. Steps mirror
+  # E:/scratch/ci/malakapro-pr2b-logs/db-matrix-node.sh (the local run on own containers, 0008.103).
+  db-matrix:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [sqlite, postgresql, mysql]
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env: { POSTGRES_USER: ci, POSTGRES_PASSWORD: ci, POSTGRES_DB: ci }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci" --health-interval 5s --health-timeout 3s --health-retries 20
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: ci
+          MYSQL_USER: ci
+          MYSQL_PASSWORD: ci
+          MYSQL_ROOT_PASSWORD: ci
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uci -pci" --health-interval 5s --health-timeout 3s --health-retries 30
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Database URL
+        id: url
+        run: |
+          case "${{ matrix.db }}" in
+            postgresql) echo "url=postgresql://ci:ci@127.0.0.1:5432/ci" >> "$GITHUB_OUTPUT" ;;
+            mysql) echo "url=mysql://ci:ci@127.0.0.1:3306/ci" >> "$GITHUB_OUTPUT" ;;
+            sqlite) echo "url=file:./ci.db" >> "$GITHUB_OUTPUT" ;;
+          esac
+      - name: Install
+        run: |
+          npm i -g pnpm@12.23.0
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm rebuild prisma @prisma/engines better-sqlite3
+      - name: Build (Prisma client for this provider, Nest)
+        env:
+          DATABASE_URL: ${{ steps.url.outputs.url }}
+        run: pnpm run build
+      - name: Reset and migrate the test database
+        if: matrix.db != 'sqlite'
+        env:
+          DATABASE_URL: ${{ steps.url.outputs.url }}
+        run: cd api && npx prisma migrate reset --force
+      - name: Test
+        env:
+          DATABASE_URL: ${{ steps.url.outputs.url }}
+        run: pnpm exec vitest run

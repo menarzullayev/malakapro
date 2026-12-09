@@ -1,0 +1,940 @@
+// Malaka Pro — Prisma sxema. Dev: SQLite; production maqsad: PostgreSQL.
+// UUID PK [ADR-0013], tarjima jadvallari [ADR-0012], soft-delete kontent [ADR-0014].
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// ─────────────── Identity ───────────────
+model User {
+  id         String    @id @default(uuid())
+  telegramId String    @unique @map("telegram_id")
+  fullName   String @db.Text    @map("full_name")
+  username   String? @db.Text
+  phone      String? @db.Text
+  language   String    @default("uz")
+  isPremium  Boolean   @default(false) @map("is_premium")
+  role       String    @default("user") // user | admin | superadmin
+  isBlocked  Boolean   @default(false) @map("is_blocked") // admin bloklashi — login rad etiladi
+  examDate   DateTime? @map("exam_date") // foydalanuvchi O'ZI kiritgan attestatsiya sanasi (countdown uchun)
+  notifyOptOut  Boolean   @default(false) @map("notify_opt_out") // [№14] re-engagement xabarlaridan voz kechish
+  lastReengageAt DateTime? @map("last_reengage_at") // [№14] kuniga max 1 xabar nazorati
+  bonusFreezes  Int       @default(0) @map("bonus_freezes") // [№23] 7-kunlik quest seriyasi mukofoti
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+  attempts          Attempt[]
+  simulatorAttempts SimulatorAttempt[]
+  lessonAttempts    LessonAttempt[]
+  liveParticipants  LiveParticipant[]
+  duelsAsUser1      Duel[]             @relation("DuelUser1")
+  duelsAsUser2      Duel[]             @relation("DuelUser2")
+  subscriptions     Subscription[]
+  paymentRequests   PaymentRequest[]
+  certificates      Certificate[]
+  referralsMade     Referral[]         @relation("Referrer")
+  referredBy        Referral?          @relation("Referred")
+  refreshTokens     RefreshToken[]
+  reviewItems       ReviewItem[]
+  questClaims       DailyQuestClaim[]
+  freezeUses        StreakFreezeUse[]
+  ownedGroups       Group[]            @relation("GroupOwner")
+  groupMemberships  GroupMember[]
+  weeklyWins        WeeklyWinner[]
+
+  @@map("users")
+}
+
+// ─────────────── Haftalik mukofot (top-3 pul) ───────────────
+// Sozlamalar singleton (admin panelдан tahrirlanadi) — pul summasi + ball formulasi og'irliklari.
+model PrizeSettings {
+  id            String   @id @default("singleton")
+  enabled       Boolean  @default(false) // pul mukofoti yoqilganmi
+  prize1        Int      @default(100000)
+  prize2        Int      @default(50000)
+  prize3        Int      @default(25000)
+  refWeight     Int      @default(50) @map("ref_weight") // faol referal uchun ball
+  testWeight    Int      @default(5) @map("test_weight") // o'tgan real test uchun ball
+  refCapWeekly  Int      @default(20) @map("ref_cap_weekly") // haftalik referal cap
+  testCapWeekly Int      @default(50) @map("test_cap_weekly") // haftalik test-ball cap (grinding cheklovi)
+  activeTests   Int      @default(2) @map("active_tests") // do'st "faol" = >= N real test yechgan
+  passPercent   Int      @default(60) @map("pass_percent") // "o'tgan test" bo'sag'asi
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@map("prize_settings")
+}
+
+// Haftalik g'olib SNAPSHOT (yakshanba tunda muzlatiladi; admin qo'lda payout qiladi).
+model WeeklyWinner {
+  id          String    @id @default(uuid())
+  weekStart   DateTime  @map("week_start") // UTC+5 Dush 00:00 ning real UTC instanti
+  rank        Int
+  userId      String    @map("user_id")
+  score       Int
+  refCount    Int       @map("ref_count")
+  testPoints  Int       @map("test_points")
+  prizeAmount Int       @map("prize_amount")
+  status      String    @default("pending") // pending | paid | rejected
+  note        String? @db.Text
+  paidAt      DateTime? @map("paid_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  user        User      @relation(fields: [userId], references: [id])
+
+  @@unique([weekStart, rank])
+  @@map("weekly_winners")
+}
+
+// ─────────────── Refresh token rotatsiyasi [MP-088, ADR-0030] ───────────────
+// Har refresh JWT bir `jti` (bu jadval qatori id'si) bilan bog'lanadi. `POST
+// /auth/refresh` YANGI token beradi va eskisini `revokedAt` bilan bekor qiladi.
+// Bekor qilingan/allaqachon ishlatilgan tokenni qayta ishlatish rad etiladi
+// (reuse detection) — o'g'irlangan tokenni cheklaydi.
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  revokedAt DateTime? @map("revoked_at")
+  expiresAt DateTime  @map("expires_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model Language {
+  code      String  @id
+  name      String @db.Text
+  isActive  Boolean @default(true) @map("is_active")
+  isDefault Boolean @default(false) @map("is_default")
+
+  @@map("languages")
+}
+
+// ─────────────── Taksonomiya ───────────────
+model Module {
+  id           String              @id @default(uuid())
+  category     String @db.Text              // kindergarten | school
+  order        Int                 @default(0)
+  color        String? @db.Text
+  tier         String              @default("free")
+  isPremium    Boolean             @default(false) @map("is_premium")
+  isActive     Boolean             @default(true) @map("is_active")
+  isDeleted    Boolean             @default(false) @map("is_deleted")
+  createdAt    DateTime            @default(now()) @map("created_at")
+  updatedAt    DateTime            @updatedAt @map("updated_at")
+  deletedAt    DateTime?           @map("deleted_at")
+  translations ModuleTranslation[]
+  topics       Topic[]
+  tests        Test[]
+  courses      Course[]
+
+  @@map("modules")
+}
+
+model ModuleTranslation {
+  id          String  @id @default(uuid())
+  moduleId    String  @map("module_id")
+  lang        String
+  name        String @db.Text
+  description String? @db.Text
+  module      Module  @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@unique([moduleId, lang])
+  @@map("module_translations")
+}
+
+model Topic {
+  id           String             @id @default(uuid())
+  moduleId     String             @map("module_id")
+  order        Int                @default(0)
+  isActive     Boolean            @default(true) @map("is_active")
+  isDeleted    Boolean            @default(false) @map("is_deleted")
+  createdAt    DateTime           @default(now()) @map("created_at")
+  updatedAt    DateTime           @updatedAt @map("updated_at")
+  module       Module             @relation(fields: [moduleId], references: [id])
+  translations TopicTranslation[]
+  questions    Question[]
+
+  @@map("topics")
+}
+
+model TopicTranslation {
+  id      String @id @default(uuid())
+  topicId String @map("topic_id")
+  lang    String
+  name    String @db.Text
+  topic   Topic  @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@unique([topicId, lang])
+  @@map("topic_translations")
+}
+
+// ─────────────── Testlar ───────────────
+model Test {
+  id           String            @id @default(uuid())
+  moduleId     String?           @map("module_id")
+  timeLimit    Int               @default(0) @map("time_limit")
+  tier         String            @default("free")
+  isDemo       Boolean           @default(false) @map("is_demo")
+  kind         String            @default("test") // test | attestatsiya | sinov | max20
+  passScore    Int               @default(60) @map("pass_score") // [T16] o'tish chegarasi (%)
+  isActive     Boolean           @default(true) @map("is_active")
+  isDeleted    Boolean           @default(false) @map("is_deleted")
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+  deletedAt    DateTime?         @map("deleted_at")
+  module       Module?           @relation(fields: [moduleId], references: [id])
+  translations TestTranslation[]
+  questions    Question[]
+  attempts     Attempt[]
+  collectionItems TestCollectionItem[]
+
+  @@map("tests")
+}
+
+// ─────────────── Test to'plamlari (Collections) ───────────────
+model TestCollection {
+  id           String                       @id @default(uuid())
+  order        Int                          @default(0)
+  isActive     Boolean                      @default(true) @map("is_active")
+  isDeleted    Boolean                      @default(false) @map("is_deleted")
+  createdAt    DateTime                     @default(now()) @map("created_at")
+  updatedAt    DateTime                     @updatedAt @map("updated_at")
+  deletedAt    DateTime?                    @map("deleted_at")
+  translations TestCollectionTranslation[]
+  items        TestCollectionItem[]
+
+  @@map("test_collections")
+}
+
+model TestCollectionTranslation {
+  id           String         @id @default(uuid())
+  collectionId String         @map("collection_id")
+  lang         String
+  title        String @db.Text
+  description  String? @db.Text
+  collection   TestCollection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+
+  @@unique([collectionId, lang])
+  @@map("test_collection_translations")
+}
+
+model TestCollectionItem {
+  id           String         @id @default(uuid())
+  collectionId String         @map("collection_id")
+  testId       String         @map("test_id")
+  order        Int            @default(0)
+  collection   TestCollection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  test         Test           @relation(fields: [testId], references: [id], onDelete: Cascade)
+
+  @@unique([collectionId, testId])
+  @@map("test_collection_items")
+}
+
+model TestTranslation {
+  id          String  @id @default(uuid())
+  testId      String  @map("test_id")
+  lang        String
+  title       String @db.Text
+  description String? @db.Text
+  test        Test    @relation(fields: [testId], references: [id], onDelete: Cascade)
+
+  @@unique([testId, lang])
+  @@map("test_translations")
+}
+
+model Question {
+  id           String                @id @default(uuid())
+  testId       String                @map("test_id")
+  topicId      String?               @map("topic_id")
+  type         String                @default("single_choice")
+  points       Int                   @default(1)
+  order        Int                   @default(0)
+  isActive     Boolean               @default(true) @map("is_active")
+  isDeleted    Boolean               @default(false) @map("is_deleted")
+  createdAt    DateTime              @default(now()) @map("created_at")
+  updatedAt    DateTime              @updatedAt @map("updated_at")
+  test         Test                  @relation(fields: [testId], references: [id], onDelete: Cascade)
+  topic        Topic?                @relation(fields: [topicId], references: [id])
+  translations QuestionTranslation[]
+  options      Option[]
+  reviewItems  ReviewItem[]
+
+  @@map("questions")
+}
+
+model QuestionTranslation {
+  id          String   @id @default(uuid())
+  questionId  String   @map("question_id")
+  lang        String
+  content     String @db.Text
+  explanation String? @db.Text // [T10] javob izohi — mashq rejimida darhol, review'da doim
+  question    Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, lang])
+  @@map("question_translations")
+}
+
+model Option {
+  id           String              @id @default(uuid())
+  questionId   String              @map("question_id")
+  isCorrect    Boolean             @default(false) @map("is_correct") // SERVER-ONLY [ADR: adolat]
+  order        Int                 @default(0)
+  isDeleted    Boolean             @default(false) @map("is_deleted")
+  question     Question            @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  translations OptionTranslation[]
+
+  @@map("options")
+}
+
+model OptionTranslation {
+  id       String @id @default(uuid())
+  optionId String @map("option_id")
+  lang     String
+  text     String @db.Text
+  option   Option @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  @@unique([optionId, lang])
+  @@map("option_translations")
+}
+
+// ─────────────── Urinish & Baholash ───────────────
+model Attempt {
+  id         String      @id @default(uuid())
+  userId     String      @map("user_id")
+  testId     String?     @map("test_id")
+  kind       String      @default("test") // test|attestatsiya|sinov|max20 | practice|mistakes|review (statistikaga kirmaydi)
+  meta       String? @db.Text     // [T12] testId=null urinishlarda savol ID'lari JSON: {"questionIds":[...]}
+  startedAt  DateTime    @default(now()) @map("started_at")
+  finishedAt DateTime?   @map("finished_at")
+  score      Int         @default(0)
+  percentage Int         @default(0)
+  status     String      @default("in_progress") // in_progress | completed
+  user       User        @relation(fields: [userId], references: [id])
+  test       Test?       @relation(fields: [testId], references: [id])
+  answers    AnswerLog[]
+
+  @@map("attempts")
+}
+
+// [№21] E'lonlar — admin CRUD, Home banneri (faol + sana oynasida)
+model Announcement {
+  id           String                    @id @default(uuid())
+  isActive     Boolean                   @default(true) @map("is_active")
+  order        Int                       @default(0)
+  startsAt     DateTime?                 @map("starts_at")
+  endsAt       DateTime?                 @map("ends_at")
+  isDeleted    Boolean                   @default(false) @map("is_deleted")
+  createdAt    DateTime                  @default(now()) @map("created_at")
+  updatedAt    DateTime                  @updatedAt @map("updated_at")
+  translations AnnouncementTranslation[]
+
+  @@map("announcements")
+}
+
+model AnnouncementTranslation {
+  id             String       @id @default(uuid())
+  announcementId String       @map("announcement_id")
+  lang           String
+  title          String @db.Text
+  body           String? @db.Text
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+
+  @@unique([announcementId, lang])
+  @@map("announcement_translations")
+}
+
+// [№15] Kunlik questlar bajarilgan kunlar (claim) — 7-kunlik seriya [№23] shu yerdan
+model DailyQuestClaim {
+  id     String @id @default(uuid())
+  userId String @map("user_id")
+  day    String // YYYY-MM-DD (UTC)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, day])
+  @@map("daily_quest_claims")
+}
+
+// [№20] Streak freeze ishlatilgan kunlar — kalendarda OCHIQ belgilanadi (halollik)
+model StreakFreezeUse {
+  id     String @id @default(uuid())
+  userId String @map("user_id")
+  day    String // YYYY-MM-DD (UTC) — muzlatilgan kun
+  source String @default("weekly") // weekly | bonus
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, day])
+  @@map("streak_freeze_uses")
+}
+
+// [№22] Jamoa/maktab guruhi — kod bilan qo'shilish, jamoa reytingi
+model Group {
+  id        String        @id @default(uuid())
+  name      String @db.Text
+  code      String        @unique // qo'shilish kodi (6 belgi)
+  ownerId   String        @map("owner_id")
+  createdAt DateTime      @default(now()) @map("created_at")
+  owner     User          @relation("GroupOwner", fields: [ownerId], references: [id])
+  members   GroupMember[]
+
+  @@map("groups")
+}
+
+model GroupMember {
+  id       String   @id @default(uuid())
+  groupId  String   @map("group_id")
+  userId   String   @map("user_id")
+  joinedAt DateTime @default(now()) @map("joined_at")
+  group    Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@map("group_members")
+}
+
+// [T11/T14] Spaced-repetition takrorlash navbati — xato javob berilgan savollar.
+// Zinapoya: stage → dueAt (+1/3/7/16 kun). Chiqish: TURLI kunlarda 2 marta to'g'ri.
+// lapses>=3 → suspended (leech) — mexanik takror to'xtatiladi, mavzuni o'qish tavsiya etiladi.
+model ReviewItem {
+  id            String    @id @default(uuid())
+  userId        String    @map("user_id")
+  questionId    String    @map("question_id")
+  stage         Int       @default(0)
+  dueAt         DateTime  @default(now()) @map("due_at")
+  lapses        Int       @default(0)
+  correctDays   Int       @default(0) @map("correct_days")
+  lastCorrectAt DateTime? @map("last_correct_at")
+  suspended     Boolean   @default(false)
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question      Question  @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, questionId])
+  @@index([userId, suspended, dueAt])
+  @@map("review_items")
+}
+
+model AnswerLog {
+  id         String   @id @default(uuid())
+  attemptId  String   @map("attempt_id")
+  questionId String   @map("question_id")
+  optionId   String?  @map("option_id")
+  isCorrect  Boolean  @default(false) @map("is_correct")
+  answeredAt DateTime @default(now()) @map("answered_at")
+  attempt    Attempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  // [K1] Bir urinishda bir savolga BITTA javob qatori. Bu qulf bo'lmasa,
+  // baholanadigan (reveal) testda foydalanuvchi API'ga qayta-submit qilib
+  // kafolatlangan 100% oladi (server har javobda isCorrect'ni oshkor qiladi).
+  // CBT'da javobni o'zgartirish shu qatorni UPDATE qilish orqali bo'ladi.
+  @@unique([attemptId, questionId])
+  @@map("answer_logs")
+}
+
+// ─────────────── Simulyator (M2) ───────────────
+// Rolli o'yin: stat asosidagi baholash (to'g'ri/xato EMAS) [docs/05-domain-model].
+model SimulatorModule {
+  id           String                       @id @default(uuid())
+  category     String @db.Text                       // kindergarten | school
+  order        Int                          @default(0)
+  tier         String                       @default("free")
+  isPremium    Boolean                      @default(false) @map("is_premium")
+  isActive     Boolean                      @default(true) @map("is_active")
+  isDeleted    Boolean                      @default(false) @map("is_deleted")
+  createdAt    DateTime                     @default(now()) @map("created_at")
+  updatedAt    DateTime                     @updatedAt @map("updated_at")
+  deletedAt    DateTime?                    @map("deleted_at")
+  translations SimulatorModuleTranslation[]
+  simulators   Simulator[]
+
+  @@map("simulator_modules")
+}
+
+model SimulatorModuleTranslation {
+  id          String          @id @default(uuid())
+  moduleId    String          @map("module_id")
+  lang        String
+  name        String @db.Text
+  description String? @db.Text
+  module      SimulatorModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@unique([moduleId, lang])
+  @@map("simulator_module_translations")
+}
+
+model Simulator {
+  id           String                 @id @default(uuid())
+  moduleId     String?                @map("module_id")
+  order        Int                    @default(0)
+  tier         String                 @default("free")
+  isDemo       Boolean                @default(false) @map("is_demo")
+  passPercent  Int                    @default(60) @map("pass_percent")
+  color        String? @db.Text
+  stats        String @db.VarChar(4000)                 @default("[]") // JSON: [{key,label,color,initial}] (psycho: TRAIT ta'riflari)
+  ranks        String @db.VarChar(4000)                 @default("[]") // JSON: [{min,name,emoji,desc}]
+  mode         String                 @default("sim") // sim | psycho — [psycho] arxetip profil (ballsiz, statdan istisno)
+  archetypes   String @db.VarChar(6000)                 @default("[]") // JSON: [{key,name,emoji,desc,strengths,growth}] — psycho natija (key ↔ dominant trait)
+  isActive     Boolean                @default(true) @map("is_active")
+  isDeleted    Boolean                @default(false) @map("is_deleted")
+  createdAt    DateTime               @default(now()) @map("created_at")
+  updatedAt    DateTime               @updatedAt @map("updated_at")
+  deletedAt    DateTime?              @map("deleted_at")
+  module       SimulatorModule?       @relation(fields: [moduleId], references: [id])
+  translations SimulatorTranslation[]
+  situations   Situation[]
+  attempts     SimulatorAttempt[]
+
+  @@map("simulators")
+}
+
+model SimulatorTranslation {
+  id          String    @id @default(uuid())
+  simulatorId String    @map("simulator_id")
+  lang        String
+  name        String @db.Text
+  introText   String? @db.Text   @map("intro_text")
+  description String? @db.Text
+  simulator   Simulator @relation(fields: [simulatorId], references: [id], onDelete: Cascade)
+
+  @@unique([simulatorId, lang])
+  @@map("simulator_translations")
+}
+
+model Situation {
+  id           String                 @id @default(uuid())
+  simulatorId  String                 @map("simulator_id")
+  order        Int                    @default(0)
+  isDeleted    Boolean                @default(false) @map("is_deleted")
+  createdAt    DateTime               @default(now()) @map("created_at")
+  updatedAt    DateTime               @updatedAt @map("updated_at")
+  simulator    Simulator              @relation(fields: [simulatorId], references: [id], onDelete: Cascade)
+  translations SituationTranslation[]
+  choices      Choice[]
+
+  @@map("situations")
+}
+
+model SituationTranslation {
+  id          String    @id @default(uuid())
+  situationId String    @map("situation_id")
+  lang        String
+  content     String @db.Text
+  situation   Situation @relation(fields: [situationId], references: [id], onDelete: Cascade)
+
+  @@unique([situationId, lang])
+  @@map("situation_translations")
+}
+
+model Choice {
+  id           String              @id @default(uuid())
+  situationId  String              @map("situation_id")
+  order        Int                 @default(0)
+  statEffects  String @db.VarChar(4000)              @default("{}") @map("stat_effects") // JSON: {statKey: delta} — SERVER-ONLY
+  isDeleted    Boolean             @default(false) @map("is_deleted")
+  situation    Situation           @relation(fields: [situationId], references: [id], onDelete: Cascade)
+  translations ChoiceTranslation[]
+
+  @@map("choices")
+}
+
+model ChoiceTranslation {
+  id       String @id @default(uuid())
+  choiceId String @map("choice_id")
+  lang     String
+  text     String @db.Text
+  choice   Choice @relation(fields: [choiceId], references: [id], onDelete: Cascade)
+
+  @@unique([choiceId, lang])
+  @@map("choice_translations")
+}
+
+model SimulatorAttempt {
+  id          String    @id @default(uuid())
+  userId      String    @map("user_id")
+  simulatorId String    @map("simulator_id")
+  stats       String @db.VarChar(4000)    @default("{}") // JSON: {statKey: currentValue}
+  answeredSituations String @db.VarChar(4000) @default("[]") @map("answered_situations") // [P6] idempotentlik: javob berilgan situationId'lar
+  score       Int       @default(0)
+  rank        String?
+  status      String    @default("in_progress") // in_progress | completed
+  startedAt   DateTime  @default(now()) @map("started_at")
+  finishedAt  DateTime? @map("finished_at")
+  user        User      @relation(fields: [userId], references: [id])
+  simulator   Simulator @relation(fields: [simulatorId], references: [id])
+
+  @@map("simulator_attempts")
+}
+
+// ─────────────── Kurs / Dars (M3) ───────────────
+// Kurslar darslarni o'z ichiga oladi; foydalanuvchi darslar bo'ylab progress qiladi [docs/05-domain-model].
+model Course {
+  id           String              @id @default(uuid())
+  moduleId     String?             @map("module_id")
+  category     String @db.Text              // kindergarten | school
+  order        Int                 @default(0)
+  tier         String              @default("free")
+  isPremium    Boolean             @default(false) @map("is_premium")
+  isDemo       Boolean             @default(false) @map("is_demo")
+  isActive     Boolean             @default(true) @map("is_active")
+  isDeleted    Boolean             @default(false) @map("is_deleted")
+  createdAt    DateTime            @default(now()) @map("created_at")
+  updatedAt    DateTime            @updatedAt @map("updated_at")
+  deletedAt    DateTime?           @map("deleted_at")
+  module       Module?             @relation(fields: [moduleId], references: [id])
+  translations CourseTranslation[]
+  lessons      Lesson[]
+
+  @@map("courses")
+}
+
+model CourseTranslation {
+  id          String  @id @default(uuid())
+  courseId    String  @map("course_id")
+  lang        String
+  title       String @db.Text
+  description String? @db.Text
+  course      Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, lang])
+  @@map("course_translations")
+}
+
+model Lesson {
+  id           String              @id @default(uuid())
+  courseId     String              @map("course_id")
+  order        Int                 @default(0)
+  tier         String              @default("free")
+  isActive     Boolean             @default(true) @map("is_active")
+  isDeleted    Boolean             @default(false) @map("is_deleted")
+  createdAt    DateTime            @default(now()) @map("created_at")
+  updatedAt    DateTime            @updatedAt @map("updated_at")
+  deletedAt    DateTime?           @map("deleted_at")
+  course       Course              @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  translations LessonTranslation[]
+  attempts     LessonAttempt[]
+
+  @@map("lessons")
+}
+
+model LessonTranslation {
+  id        String  @id @default(uuid())
+  lessonId  String  @map("lesson_id")
+  lang      String
+  title     String @db.Text
+  body      String @db.Text // dars mazmuni (markdown/matn) — stepsJson bo'lmasa shundan learn qadam quriladi
+  stepsJson String? @db.Text @map("steps_json") // JSON: interaktiv qadamlar (learn/choice/match/order) — ixtiyoriy
+  lesson    Lesson  @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([lessonId, lang])
+  @@map("lesson_translations")
+}
+
+model LessonAttempt {
+  id              String    @id @default(uuid())
+  userId          String    @map("user_id")
+  lessonId        String    @map("lesson_id")
+  status          String    @default("in_progress") // in_progress | completed
+  progressPercent Int       @default(0) @map("progress_percent")
+  startedAt       DateTime  @default(now()) @map("started_at")
+  finishedAt      DateTime? @map("finished_at")
+  user            User      @relation(fields: [userId], references: [id])
+  lesson          Lesson    @relation(fields: [lessonId], references: [id])
+
+  @@unique([userId, lessonId])
+  @@map("lesson_attempts")
+}
+
+// ─────────────── Live + Duel (M4) ───────────────
+// Jonli test (real-time Socket.IO) va duel (1v1, bot fallback) [docs/05-domain-model].
+// Savollar M1 Question'lardan JSON id massivi orqali qayta ishlatiladi.
+model LiveTest {
+  id                 String                @id @default(uuid())
+  scheduledTime      DateTime?             @map("scheduled_time")
+  questionIds        String @db.VarChar(4000)                @default("[]") @map("question_ids") // JSON: M1 Question id massivi
+  timeLimitMinutes   Int                   @default(0) @map("time_limit_minutes")
+  perQuestionSeconds Int?                  @map("per_question_seconds") // server-side savol deadline (ixtiyoriy)
+  basePoints         Int                   @default(100) @map("base_points")
+  tier             String                @default("free")
+  isPremium        Boolean               @default(false) @map("is_premium")
+  isActive         Boolean               @default(true) @map("is_active")
+  isDeleted        Boolean               @default(false) @map("is_deleted")
+  createdAt        DateTime              @default(now()) @map("created_at")
+  updatedAt        DateTime              @updatedAt @map("updated_at")
+  deletedAt        DateTime?             @map("deleted_at")
+  translations     LiveTestTranslation[]
+  sessions         LiveSession[]
+
+  @@map("live_tests")
+}
+
+model LiveTestTranslation {
+  id          String   @id @default(uuid())
+  liveTestId  String   @map("live_test_id")
+  lang        String
+  name        String @db.Text
+  description String? @db.Text
+  liveTest    LiveTest @relation(fields: [liveTestId], references: [id], onDelete: Cascade)
+
+  @@unique([liveTestId, lang])
+  @@map("live_test_translations")
+}
+
+model LiveSession {
+  id           String            @id @default(uuid())
+  liveTestId   String            @map("live_test_id")
+  date         DateTime          @default(now())
+  status       String            @default("scheduled") // scheduled | active | finished
+  createdAt    DateTime          @default(now()) @map("created_at")
+  finishedAt   DateTime?         @map("finished_at")
+  liveTest     LiveTest          @relation(fields: [liveTestId], references: [id], onDelete: Cascade)
+  participants LiveParticipant[]
+  answers      LiveAnswer[]
+
+  @@map("live_sessions")
+}
+
+// [O7] Live javob idempotentligi DATA qatlamida (Duel bilan bir sinf, alohida kod yo'li).
+model LiveAnswer {
+  id         String      @id @default(uuid())
+  sessionId  String      @map("session_id")
+  userId     String      @map("user_id")
+  questionId String      @map("question_id")
+  optionId   String      @map("option_id")
+  isCorrect  Boolean     @map("is_correct")
+  createdAt  DateTime    @default(now()) @map("created_at")
+  session    LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, userId, questionId])
+  @@map("live_answers")
+}
+
+model LiveParticipant {
+  id                String      @id @default(uuid())
+  sessionId         String      @map("session_id")
+  userId            String      @map("user_id")
+  score             Int         @default(0)
+  isCompleted       Boolean     @default(false) @map("is_completed")
+  questionStartedAt DateTime?   @map("question_started_at") // server-side per-savol deadline uchun
+  joinedAt          DateTime    @default(now()) @map("joined_at")
+  session     LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id])
+
+  @@unique([sessionId, userId])
+  @@map("live_participants")
+}
+
+model Duel {
+  id          String    @id @default(uuid())
+  user1Id     String    @map("user1_id")
+  user2Id     String?   @map("user2_id") // null = bot
+  questionIds String @db.VarChar(4000)    @default("[]") @map("question_ids") // JSON: M1 Question id massivi
+  status      String    @default("active") // active | finished
+  score1      Int       @default(0)
+  score2      Int       @default(0)
+  startedAt   DateTime  @default(now()) @map("started_at")
+  finishedAt  DateTime? @map("finished_at")
+  user1       User      @relation("DuelUser1", fields: [user1Id], references: [id])
+  user2       User?     @relation("DuelUser2", fields: [user2Id], references: [id])
+  answers     DuelAnswer[]
+
+  @@map("duels")
+}
+
+// [Y1] Duel javob idempotentligi DATA qatlamida: bitta (duel,user,savol) — bitta javob.
+// FIX-6 (per-socket Map) reconnect/2-tab orqali chetlab o'tilardi; endi DB kafolatlaydi.
+model DuelAnswer {
+  id         String   @id @default(uuid())
+  duelId     String   @map("duel_id")
+  userId     String   @map("user_id")
+  questionId String   @map("question_id")
+  optionId   String   @map("option_id")
+  isCorrect  Boolean  @map("is_correct")
+  createdAt  DateTime @default(now()) @map("created_at")
+  duel       Duel     @relation(fields: [duelId], references: [id], onDelete: Cascade)
+
+  @@unique([duelId, userId, questionId])
+  @@map("duel_answers")
+}
+
+// Real 1v1 matchmaking navbati — real o'yinchi topilsa Duel yaratiladi (user2Id=real),
+// topilmasa (timeout) frontend halol botga o'tadi. Bitta user faqat bitta navbatda.
+model DuelQueue {
+  id            String    @id @default(uuid())
+  userId        String    @unique @map("user_id")
+  lang          String    @default("uz")
+  matchedDuelId String? @db.Text   @map("matched_duel_id")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  @@map("duel_queue")
+}
+
+// ─────────────── Materiallar (M5) ───────────────
+// Modul → Mavzu → Fayl (pdf/audio/video). Fayllar StorageProvider orqali saqlanadi;
+// yuklab olish signed URL (tier/demo gate serverда) [docs/05-domain-model, ADR-0027].
+model MaterialModule {
+  id           String                       @id @default(uuid())
+  category     String @db.Text                       // kindergarten | school
+  order        Int                          @default(0)
+  tier         String                       @default("free")
+  isPremium    Boolean                      @default(false) @map("is_premium")
+  isDemo       Boolean                      @default(false) @map("is_demo")
+  isActive     Boolean                      @default(true) @map("is_active")
+  isDeleted    Boolean                      @default(false) @map("is_deleted")
+  createdAt    DateTime                     @default(now()) @map("created_at")
+  updatedAt    DateTime                     @updatedAt @map("updated_at")
+  deletedAt    DateTime?                    @map("deleted_at")
+  translations MaterialModuleTranslation[]
+  topics       MaterialTopic[]
+
+  @@map("material_modules")
+}
+
+model MaterialModuleTranslation {
+  id          String         @id @default(uuid())
+  moduleId    String         @map("module_id")
+  lang        String
+  name        String @db.Text
+  description String? @db.Text
+  module      MaterialModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@unique([moduleId, lang])
+  @@map("material_module_translations")
+}
+
+model MaterialTopic {
+  id           String                     @id @default(uuid())
+  moduleId     String                     @map("module_id")
+  order        Int                        @default(0)
+  isActive     Boolean                    @default(true) @map("is_active")
+  isDeleted    Boolean                    @default(false) @map("is_deleted")
+  createdAt    DateTime                   @default(now()) @map("created_at")
+  updatedAt    DateTime                   @updatedAt @map("updated_at")
+  deletedAt    DateTime?                  @map("deleted_at")
+  module       MaterialModule             @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  translations MaterialTopicTranslation[]
+  files        MaterialFile[]
+
+  @@map("material_topics")
+}
+
+model MaterialTopicTranslation {
+  id      String        @id @default(uuid())
+  topicId String        @map("topic_id")
+  lang    String
+  name    String @db.Text
+  topic   MaterialTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@unique([topicId, lang])
+  @@map("material_topic_translations")
+}
+
+model MaterialFile {
+  id             String                    @id @default(uuid())
+  topicId        String                    @map("topic_id")
+  type           String @db.Text                    // pdf | audio | video | image
+  storageKey     String @db.Text                    @map("storage_key") // http yetkazish uchun (deliverVia=http)
+  telegramFileId String? @db.Text                   @map("telegram_file_id") // [gibrid] katta video — Telegram file_id (deliverVia=telegram)
+  deliverVia     String                    @default("http") @map("deliver_via") // http (o'z serverimiz stream) | telegram (bot sendVideo)
+  gate           String                    @default("tier") // tier (premium/free) | channel (kanal a'zosi YOKI premium)
+  sizeBytes      Int                       @default(0) @map("size_bytes")
+  mimeType       String? @db.Text                   @map("mime_type")
+  order          Int                       @default(0)
+  isDeleted    Boolean                   @default(false) @map("is_deleted")
+  createdAt    DateTime                  @default(now()) @map("created_at")
+  updatedAt    DateTime                  @updatedAt @map("updated_at")
+  deletedAt    DateTime?                 @map("deleted_at")
+  topic        MaterialTopic             @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  translations MaterialFileTranslation[]
+
+  @@map("material_files")
+}
+
+model MaterialFileTranslation {
+  id     String       @id @default(uuid())
+  fileId String       @map("file_id")
+  lang   String
+  name   String @db.Text
+  file   MaterialFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@unique([fileId, lang])
+  @@map("material_file_translations")
+}
+
+// ─────────────── Premium / To'lov / Sertifikat / Referral (M6) ───────────────
+// P2P qo'lda to'lov [ADR-0020]: karta+summa → chek yuklash → admin tasdiq → obuna.
+// Tarif: free | standart | pro [ADR-0007/0010]. Sertifikat: server PDF + QR verify [ADR-0011].
+
+model Subscription {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  tier      String    @default("standart") // standart | pro
+  startedAt DateTime  @default(now()) @map("started_at")
+  expiresAt DateTime? @map("expires_at")
+  status    String    @default("active") // active | expired | cancelled
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  user      User      @relation(fields: [userId], references: [id])
+
+  @@map("subscriptions")
+}
+
+model PaymentRequest {
+  id               String    @id @default(uuid())
+  userId           String    @map("user_id")
+  tier             String @db.Text    // standart | pro
+  amount           Int       @default(0) // so'm
+  method           String    @default("p2p") // p2p (kelajakda: payme | click)
+  receiptStorageKey String? @db.Text  @map("receipt_storage_key")
+  status           String    @default("pending") // pending | approved | rejected
+  note             String? @db.Text   // admin izohi (rad sababi va h.k.)
+  reviewedBy       String? @db.Text   @map("reviewed_by")
+  reviewedAt       DateTime? @map("reviewed_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  user             User      @relation(fields: [userId], references: [id])
+
+  @@map("payment_requests")
+}
+
+// Bitta qatorli sozlama (admin tahrirlaydi) — karta raqami, summa va h.k.
+model PaymentSettings {
+  id            String   @id @default("singleton")
+  cardNumber    String   @default("") @map("card_number")
+  cardHolder    String   @default("") @map("card_holder")
+  instructions  String   @default("") // ko'rsatma matni
+  priceStandart Int      @default(0) @map("price_standart") // so'm
+  pricePro      Int      @default(0) @map("price_pro")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@map("payment_settings")
+}
+
+model Certificate {
+  id         String   @id @default(uuid())
+  userId     String   @map("user_id")
+  attemptId  String?  @map("attempt_id")
+  code       String   @unique // public verify kod (masalan MP-XXXXXXXX)
+  title      String @db.Text
+  storageKey String? @db.Text  @map("storage_key") // PDF (StorageProvider)
+  issuedAt   DateTime @default(now()) @map("issued_at")
+  isDeleted  Boolean  @default(false) @map("is_deleted")
+  createdAt  DateTime @default(now()) @map("created_at")
+  user       User     @relation(fields: [userId], references: [id])
+
+  @@map("certificates")
+}
+
+model Referral {
+  referrerId String   @map("referrer_id")
+  referredId String   @unique @map("referred_id") // har user faqat bir marta taklif qilinadi
+  reward     Int      @default(0) // referrerga beriladigan premium-kun
+  createdAt  DateTime @default(now()) @map("created_at")
+  referrer   User     @relation("Referrer", fields: [referrerId], references: [id])
+  referred   User     @relation("Referred", fields: [referredId], references: [id])
+
+  @@id([referrerId, referredId])
+  @@map("referrals")
+}
