@@ -13,6 +13,7 @@ import { copyFileSync, existsSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { createRequire } from "node:module";
+import { providerOf } from "../prisma/client-options.cjs";
 
 const require = createRequire(import.meta.url);
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -55,7 +56,9 @@ async function waitReady(port, timeoutMs = 25000) {
 
 /** Seed DB va dist mavjudmi (yo'q bo'lsa test skip qilinadi). */
 export function prerequisitesMissing() {
-  if (!existsSync(SEED_DB)) return "seed DB yo'q (prisma/e2e-seed.db, globalSetup)";
+  if (!process.env.DATABASE_URL && !existsSync(SEED_DB)) {
+    return "seed DB yo'q (prisma/e2e-seed.db, globalSetup)";
+  }
   if (!existsSync(join(apiDir, "dist", "main.js"))) return "dist/main.js yo'q — avval `nest build`";
   return null;
 }
@@ -66,16 +69,21 @@ export function prerequisitesMissing() {
  */
 export async function startApi({ portBase = 8000, tag = "e2e" } = {}) {
   const port = portBase + (process.pid % 900);
+  // SQLite: a per-process copy of the seed. PostgreSQL / MySQL: the one reset test database (global-setup).
+  const served = process.env.DATABASE_URL
+    ? providerOf(process.env.DATABASE_URL).provider
+    : "sqlite";
   const dbFile = `${tag}-${process.pid}.db`;
   const tmpDb = join(apiDir, "prisma", dbFile);
-  copyFileSync(SEED_DB, tmpDb);
+  if (served === "sqlite") copyFileSync(SEED_DB, tmpDb);
+  const dbUrl = served === "sqlite" ? `file:./${dbFile}` : process.env.DATABASE_URL;
 
   const proc = spawn(process.execPath, [join(apiDir, "dist", "main.js")], {
     cwd: apiDir,
     env: {
       ...process.env,
       PORT: String(port),
-      DATABASE_URL: `file:./${dbFile}`,
+      DATABASE_URL: dbUrl,
       // the seed wrote its material files here (global-setup.mjs), not to api/storage
       STORAGE_ROOT: join(apiDir, "prisma", "e2e-storage"),
       BOT_TOKEN,
@@ -96,6 +104,7 @@ export async function startApi({ portBase = 8000, tag = "e2e" } = {}) {
   const stop = async () => {
     proc.kill("SIGKILL");
     await sleep(200);
+    if (served !== "sqlite") return;
     for (const f of [tmpDb, `${tmpDb}-journal`, `${tmpDb}-wal`, `${tmpDb}-shm`]) {
       try {
         if (existsSync(f)) rmSync(f);
@@ -113,7 +122,7 @@ export async function startApi({ portBase = 8000, tag = "e2e" } = {}) {
 
   const { PrismaClient } = require("@prisma/client");
   const { prismaOptions } = require("../prisma/client-options.cjs");
-  const prisma = new PrismaClient(prismaOptions(`file:${tmpDb}`));
+  const prisma = new PrismaClient(prismaOptions(dbUrl));
 
   return {
     BASE: `http://127.0.0.1:${port}/api/v1`,
