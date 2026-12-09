@@ -14,8 +14,10 @@ import { AllExceptionsFilter } from "./shared/presentation/exception.filter";
 import { logger } from "./shared/infrastructure/logger";
 import { PrismaService } from "./shared/infrastructure/prisma/prisma.service";
 import { startOpsServer } from "./shared/infrastructure/ops/ops-server";
+import { initSentry } from "./shared/infrastructure/sentry/sentry";
 
 async function bootstrap() {
+  initSentry(); // no-op unless SENTRY_DSN is set
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   // Xavfsizlik header'lari [ADR-0030]. Mini App resurslari uchun cross-origin
   // resource policy'ni yumshatamiz (Telegram WebView pdf/audio/video stream).
