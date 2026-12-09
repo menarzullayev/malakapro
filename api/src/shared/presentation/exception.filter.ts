@@ -1,4 +1,5 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from "@nestjs/common";
+import * as Sentry from "@sentry/node";
 import { logger } from "../infrastructure/logger";
 import { notifyAdmin } from "../infrastructure/notify";
 
@@ -47,6 +48,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         message,
         stack: exception instanceof Error ? exception.stack : undefined,
       });
+      Sentry.captureException(exception); // no-op unless initSentry() ran (SENTRY_DSN set)
       // Non-blocking: alert javobni kechiktirmaydi.
       void notifyAdmin(
         `🚨 <b>Malaka Pro API 500</b>\n${method} ${path}\n<code>${escapeHtml(message)}</code>`,
