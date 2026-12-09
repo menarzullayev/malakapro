@@ -15,6 +15,7 @@ import { logger } from "./shared/infrastructure/logger";
 import { PrismaService } from "./shared/infrastructure/prisma/prisma.service";
 import { startOpsServer } from "./shared/infrastructure/ops/ops-server";
 import { startHealthchecks } from "./shared/infrastructure/healthchecks/healthchecks";
+import { isApiReady } from "./shared/infrastructure/readiness";
 import { initSentry } from "./shared/infrastructure/sentry/sentry";
 import { localeFromAcceptLanguage, withLocale } from "./shared/infrastructure/i18n/request-locale";
 
@@ -68,10 +69,7 @@ async function bootstrap() {
     await startOpsServer({
       port: Number(opsPort),
       version: process.env.APP_VERSION ?? "dev",
-      ready: async () => {
-        await prisma.$queryRaw`SELECT 1`;
-        return true;
-      },
+      ready: () => isApiReady(prisma),
     });
     logger.info("ops_started", { port: Number(opsPort) });
   }
@@ -80,10 +78,7 @@ async function bootstrap() {
   startHealthchecks({
     key: process.env.HC_PING_KEY,
     slug: "malakapro-api",
-    ready: async () => {
-      await prismaHc.$queryRaw`SELECT 1`;
-      return true;
-    },
+    ready: () => isApiReady(prismaHc),
   });
 }
 void bootstrap();

@@ -1,4 +1,5 @@
 import { logger } from "./logger";
+import { markTelegramOk } from "./telegram-health";
 
 /**
  * Telegram admin alert [ADR-0024].
@@ -24,6 +25,8 @@ export async function notifyAdmin(text: string): Promise<void> {
         });
         if (!res.ok) {
           logger.warn("notifyAdmin: telegram javob xatosi", { chatId, status: res.status });
+        } else {
+          markTelegramOk();
         }
       } catch (e) {
         logger.warn("notifyAdmin: yuborilmadi", { chatId, err: (e as Error).message });

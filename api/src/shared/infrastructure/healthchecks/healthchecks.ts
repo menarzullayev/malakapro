@@ -1,21 +1,25 @@
-// Healthchecks.io heartbeat (0008.11b, 0008.11c): one project ping key (HC_PING_KEY, from sops) and one
-// slug per process. A background ping every 60 s while ready() is true; /fail when it is not; /start at
-// startup. Off, with no network calls, when the key is unset.
+// Healthchecks.io heartbeat (0008.11b, 0008.11c). One key in HC_PING_KEY, URL
+// https://hc-ping.com/<key>/<repo>-<process>?create=1. /start at startup; every 60 s a success ping while
+// ready, /fail when not. Sends nothing without a key. A ping never throws into the process: 5 s timeout,
+// errors are dropped without the URL (it contains the key).
+
+const PING_TIMEOUT_MS = 5_000;
 
 export interface HeartbeatOptions {
   key: string | undefined;
   slug: string;
   ready: () => Promise<boolean>;
   intervalMs?: number;
-  fetchFn?: (url: string) => Promise<unknown>;
+  fetchFn?: (url: string, init: { signal: AbortSignal }) => Promise<unknown>;
 }
 
-/** Starts the heartbeat; returns a stop function, or undefined when it is off. */
+/** Starts the heartbeat; returns a stop function (timer closed), or undefined when off. */
 export function startHealthchecks(opts: HeartbeatOptions): (() => void) | undefined {
   if (!opts.key) return undefined;
   const base = `https://hc-ping.com/${opts.key}/${opts.slug}`;
-  const fetchFn = opts.fetchFn ?? ((url: string) => fetch(url));
-  const send = (path: string): Promise<unknown> => fetchFn(`${base}${path}`).catch(() => undefined);
+  const fetchFn = opts.fetchFn ?? ((url, init) => fetch(url, init));
+  const send = (path: string): Promise<unknown> =>
+    fetchFn(`${base}${path}`, { signal: AbortSignal.timeout(PING_TIMEOUT_MS) }).catch(() => undefined);
   void send("/start?create=1");
   const timer = setInterval(() => {
     void opts
