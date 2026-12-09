@@ -62,6 +62,9 @@ test("token without key: no hc-ping.com request, readiness follows the probe", a
 });
 
 test("token set, getMe fails: not ready", async () => {
+  // the saved getMe time is process-wide: move the clock past the 5 min window so an earlier success is stale
+  vi.useFakeTimers();
+  vi.setSystemTime(Date.now() + 10 * MIN);
   const rec = recorder(false);
   const ops = await startOperations({ env: { BOT_TOKEN: "TOK" }, db: okDb, fetchFn: rec.fetchFn });
   assert.equal(await ops.ready(), false);
