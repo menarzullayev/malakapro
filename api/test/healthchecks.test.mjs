@@ -128,3 +128,42 @@ test("a failing ping never throws; stop() halts further pings", async () => {
   assert.ok(seen >= 2, "pings were attempted despite errors");
   assert.equal(n, seen, "no pings after stop()");
 });
+
+test("ping error logs only slug, signal and error type; no key, no log line", async () => {
+  vi.useFakeTimers();
+  const lines = [];
+  const spy = vi.spyOn(console, "warn").mockImplementation((line) => lines.push(String(line)));
+  const stop = startHealthchecks({
+    key: "SECRETKEY",
+    slug: "malakapro-api",
+    ready: async () => true,
+    intervalMs: MIN,
+    fetchFn: async (u) => {
+      throw new TypeError(`fetch failed for ${u}`);
+    },
+  });
+  await vi.advanceTimersByTimeAsync(MIN);
+  stop();
+  spy.mockRestore();
+  assert.ok(lines.length >= 1);
+  const rec = JSON.parse(lines[0]);
+  assert.equal(rec.msg, "healthchecks_ping_failed");
+  assert.equal(rec.slug, "malakapro-api");
+  assert.equal(rec.signal, "start");
+  assert.equal(rec.err, "TypeError");
+  assert.ok(!lines.join("").includes("SECRETKEY"), "key never logged");
+  assert.ok(!lines.join("").includes("hc-ping"), "URL never logged");
+
+  const quiet = [];
+  const spy2 = vi.spyOn(console, "warn").mockImplementation((line) => quiet.push(String(line)));
+  const stop2 = startHealthchecks({
+    key: undefined,
+    slug: "malakapro-api",
+    ready: async () => true,
+    intervalMs: MIN,
+  });
+  await vi.advanceTimersByTimeAsync(MIN);
+  if (stop2) stop2();
+  spy2.mockRestore();
+  assert.equal(quiet.length, 0, "no key: nothing logged");
+});

@@ -3,6 +3,8 @@
 // 60 s a plain ping when ready, /fail when not. A ping never throws into the process: 5 s timeout, errors
 // dropped (the URL holds the key, so it is never logged). The Telegram probe is separate (telegram-health.ts).
 
+import { logger } from "../logger";
+
 const PING_TIMEOUT_MS = 5_000;
 
 export interface HeartbeatOptions {
@@ -19,15 +21,22 @@ export function startHealthchecks(opts: HeartbeatOptions): (() => void) | undefi
   if (!opts.key) return undefined;
   const base = `https://hc-ping.com/${opts.key}/${opts.slug}`;
   const fetchFn = opts.fetchFn ?? ((url, init) => fetch(url, init));
-  const send = (path: string): Promise<unknown> =>
+  // A failed ping logs only the slug, the signal and the error type: the URL and the key never reach a log.
+  const send = (signal: "start" | "ok" | "fail", path: string): Promise<unknown> =>
     fetchFn(`${base}${path}`, { signal: AbortSignal.timeout(PING_TIMEOUT_MS) }).catch(
-      () => undefined,
+      (e: unknown) => {
+        logger.warn("healthchecks_ping_failed", {
+          slug: opts.slug,
+          signal,
+          err: e instanceof Error ? e.name : "unknown",
+        });
+      },
     );
   const tick = async (): Promise<void> => {
     const ready = await opts.ready().catch(() => false);
-    await send(ready ? "?create=1" : "/fail?create=1");
+    await (ready ? send("ok", "?create=1") : send("fail", "/fail?create=1"));
   };
-  void send("/start?create=1");
+  void send("start", "/start?create=1");
   const timer = setInterval(() => void tick(), opts.intervalMs ?? 60_000);
   timer.unref();
   return () => clearInterval(timer);
