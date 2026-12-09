@@ -1,5 +1,6 @@
-// Last successful Telegram call, kept in memory (0008.22). The heartbeat tick makes one getMe per minute and
-// saves its success time; /ready and the ping read that saved time and never call Telegram themselves.
+// Last successful Telegram call, kept in memory (0008.22). The probe runs with BOT_TOKEN alone, independent of
+// HC_PING_KEY: one getMe at startup and then every 60 s, saving the success time. /ready and the ping only read
+// the saved time and never call Telegram themselves.
 const FRESH_MS = 5 * 60_000;
 const GETME_TIMEOUT_MS = 5_000;
 let lastOkAt = 0;
@@ -16,10 +17,9 @@ type GetFn = (url: string, init: { signal: AbortSignal }) => Promise<{ ok: boole
 
 /** One getMe; on success saves the time. Never throws; the token is not logged (it is in the URL). */
 export async function probeGetMe(
-  token: string | undefined,
+  token: string,
   fetchFn: GetFn = (u, i) => fetch(u, i),
 ): Promise<boolean> {
-  if (!token) return false;
   try {
     const res = await fetchFn(`https://api.telegram.org/bot${token}/getMe`, {
       signal: AbortSignal.timeout(GETME_TIMEOUT_MS),
@@ -30,4 +30,16 @@ export async function probeGetMe(
   } catch {
     return false;
   }
+}
+
+/** Starts the probe at once, then every 60 s; returns a stop function. */
+export function startTelegramProbe(
+  token: string,
+  opts: { intervalMs?: number; fetchFn?: GetFn } = {},
+): () => void {
+  const run = (): void => void probeGetMe(token, opts.fetchFn);
+  run();
+  const timer = setInterval(run, opts.intervalMs ?? 60_000);
+  timer.unref();
+  return () => clearInterval(timer);
 }
