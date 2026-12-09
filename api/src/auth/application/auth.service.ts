@@ -4,6 +4,7 @@ import { createHmac } from "crypto";
 import type { AuthResponse, Lang, Role, UserDto } from "@malakapro/shared";
 import { PrismaService } from "../../shared/infrastructure/prisma/prisma.service";
 import { evaluateRefresh, refreshExpiry } from "../domain/refresh-rotation";
+import { msg } from "../../shared/infrastructure/i18n/request-locale";
 
 @Injectable()
 export class AuthService {
@@ -15,10 +16,10 @@ export class AuthService {
   /** Telegram WebApp initData ni HMAC bilan tekshirish */
   private verifyInitData(initData: string): Record<string, string> & { id: number } {
     const token = process.env.BOT_TOKEN;
-    if (!token) throw new UnauthorizedException("BOT_TOKEN sozlanmagan");
+    if (!token) throw new UnauthorizedException(msg("err-015"));
     const params = new URLSearchParams(initData);
     const hash = params.get("hash");
-    if (!hash) throw new UnauthorizedException("initData: hash yo'q");
+    if (!hash) throw new UnauthorizedException(msg("err-016"));
     params.delete("hash");
     const dataCheckString = [...params.entries()]
       .map(([k, v]) => `${k}=${v}`)
@@ -26,13 +27,13 @@ export class AuthService {
       .join("\n");
     const secret = createHmac("sha256", "WebAppData").update(token).digest();
     const computed = createHmac("sha256", secret).update(dataCheckString).digest("hex");
-    if (computed !== hash) throw new UnauthorizedException("initData: imzo noto'g'ri");
+    if (computed !== hash) throw new UnauthorizedException(msg("err-017"));
     const authDate = Number(params.get("auth_date") ?? 0);
     if (!authDate || Math.floor(Date.now() / 1000) - authDate > 86400) {
-      throw new UnauthorizedException("initData: eskirgan");
+      throw new UnauthorizedException(msg("err-018"));
     }
     const userJson = params.get("user");
-    if (!userJson) throw new UnauthorizedException("initData: user yo'q");
+    if (!userJson) throw new UnauthorizedException(msg("err-019"));
     // userJson is covered by the HMAC check above (Telegram-signed), so this cast is the trust boundary.
     return JSON.parse(userJson) as Record<string, string> & { id: number };
   }
@@ -64,7 +65,7 @@ export class AuthService {
         ...(isSuper ? { role: "superadmin" } : {}),
       },
     });
-    if (user.isBlocked) throw new UnauthorizedException("Hisob bloklangan");
+    if (user.isBlocked) throw new UnauthorizedException(msg("err-020"));
     return this.issue(user);
   }
 
@@ -79,24 +80,24 @@ export class AuthService {
     try {
       decoded = this.jwt.verify(refreshToken);
     } catch {
-      throw new UnauthorizedException("refresh: noto'g'ri");
+      throw new UnauthorizedException(msg("err-021"));
     }
-    if (decoded.typ !== "refresh") throw new UnauthorizedException("refresh: tur noto'g'ri");
-    if (!decoded.jti) throw new UnauthorizedException("refresh: jti yo'q");
+    if (decoded.typ !== "refresh") throw new UnauthorizedException(msg("err-022"));
+    if (!decoded.jti) throw new UnauthorizedException(msg("err-023"));
 
     const stored = await this.prisma.refreshToken.findUnique({ where: { id: decoded.jti } });
     const decision = evaluateRefresh(
       stored ? { revokedAt: stored.revokedAt, expiresAt: stored.expiresAt } : null,
     );
     if (!decision.ok) {
-      throw new UnauthorizedException(`refresh: rad etildi (${decision.reason})`);
+      throw new UnauthorizedException(msg("err-024", { reason: decision.reason }));
     }
 
     const user = await this.prisma.user.findUnique({ where: { id: decoded.sub } });
-    if (!user) throw new UnauthorizedException("refresh: user topilmadi");
-    if (user.isBlocked) throw new UnauthorizedException("Hisob bloklangan");
+    if (!user) throw new UnauthorizedException(msg("err-025"));
+    if (user.isBlocked) throw new UnauthorizedException(msg("err-020"));
 
-    if (!stored) throw new UnauthorizedException("refresh: rad etildi");
+    if (!stored) throw new UnauthorizedException(msg("err-026"));
     // Eski tokenni bekor qilamiz (rotatsiya) — endi qayta ishlatilmaydi.
     await this.prisma.refreshToken.update({
       where: { id: stored.id },

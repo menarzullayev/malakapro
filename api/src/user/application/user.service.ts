@@ -4,6 +4,7 @@ import { PRACTICE_KINDS } from "../../shared/domain/kinds";
 import { RedisService } from "../../shared/infrastructure/redis/redis.service";
 import { extendByDays } from "../../payment/domain/subscription";
 import { profileStats, rankUsers, referralReward } from "../domain/ranking";
+import { msg } from "../../shared/infrastructure/i18n/request-locale";
 
 /** Referral deep-link start-param prefiksi (bot `/start ref_<userId>`). */
 const REF_PREFIX = "ref_";
@@ -46,7 +47,7 @@ export class UserService {
       where: { id: userId },
       select: { telegramId: true },
     });
-    if (!user) throw new NotFoundException("Foydalanuvchi topilmadi");
+    if (!user) throw new NotFoundException(msg("err-010"));
     const img = await this.fetchTelegramAvatar(user.telegramId);
     if (!img) {
       await this.redis.set(cacheKey, "0", AVATAR_NEG_TTL);
@@ -112,7 +113,7 @@ export class UserService {
   /** Foydalanuvchining referral ma'lumoti — link + soni + mukofot. */
   async referral(userId: string) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new NotFoundException("Foydalanuvchi topilmadi");
+    if (!user) throw new NotFoundException(msg("err-010"));
     const count = await this.prisma.referral.count({
       where: { referrerId: userId },
     });
@@ -132,14 +133,14 @@ export class UserService {
    */
   async claim(referredId: string, startParam: string) {
     const referrerId = this.parseRef(startParam);
-    if (!referrerId) throw new BadRequestException("Referral kodi yaroqsiz");
+    if (!referrerId) throw new BadRequestException(msg("err-089"));
     if (referrerId === referredId) {
-      throw new BadRequestException("O'zini taklif qilib bo'lmaydi");
+      throw new BadRequestException(msg("err-090"));
     }
     const referrer = await this.prisma.user.findUnique({
       where: { id: referrerId },
     });
-    if (!referrer) throw new NotFoundException("Taklif qiluvchi topilmadi");
+    if (!referrer) throw new NotFoundException(msg("err-091"));
 
     // [fraud] Faqat YANGI user (24 soat ichida ro'yxatdan o'tgan) referal bo'la oladi —
     // aks holda eski userlarni ref-havola bilan "ferma" qilib bo'lardi (pul mukofoti bilan KRITIK).
@@ -469,7 +470,7 @@ export class UserService {
     let parsed: Date | null = null;
     if (date !== null) {
       parsed = new Date(date);
-      if (Number.isNaN(parsed.getTime())) throw new BadRequestException("Sana formati noto'g'ri");
+      if (Number.isNaN(parsed.getTime())) throw new BadRequestException(msg("err-092"));
     }
     const u = await this.prisma.user.update({
       where: { id: userId },

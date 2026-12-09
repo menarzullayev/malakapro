@@ -2,6 +2,7 @@ import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from
 import { JwtService } from "@nestjs/jwt";
 import type { AuthedRequest, AuthUser } from "../http";
 import { verifyToken } from "../../domain/storage/signing";
+import { msg } from "../../infrastructure/i18n/request-locale";
 
 /**
  * Fayl yuklab olish route'i uchun guard [K1 fix].
@@ -33,7 +34,7 @@ export class FileAccessGuard implements CanActivate {
         req.user = this.jwt.verify<AuthUser>(auth.slice(7));
         return true;
       } catch {
-        throw new UnauthorizedException("Token noto'g'ri yoki eskirgan");
+        throw new UnauthorizedException(msg("err-052"));
       }
     }
 
@@ -46,6 +47,6 @@ export class FileAccessGuard implements CanActivate {
       return true;
     }
 
-    throw new UnauthorizedException("Token yo'q yoki yaroqsiz");
+    throw new UnauthorizedException(msg("err-062"));
   }
 }

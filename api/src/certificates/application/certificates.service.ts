@@ -12,6 +12,7 @@ import { PrismaService } from "../../shared/infrastructure/prisma/prisma.service
 import { isPracticeKind } from "../../shared/domain/kinds";
 import { STORAGE_PROVIDER, StorageProvider } from "../../shared/domain/storage/storage.provider";
 import { generateCode, isValidCodeFormat, verifyUrl } from "../domain/code";
+import { msg } from "../../shared/infrastructure/i18n/request-locale";
 
 interface IssueDto {
   attemptId?: string;
@@ -37,7 +38,7 @@ export class CertificatesService {
       });
       if (!existing) return code;
     }
-    throw new BadRequestException("Kod yaratib bo'lmadi (urinishlar tugadi)");
+    throw new BadRequestException(msg("err-027"));
   }
 
   /**
@@ -46,7 +47,7 @@ export class CertificatesService {
    */
   async issue(userId: string, dto: IssueDto) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new NotFoundException("Foydalanuvchi topilmadi");
+    if (!user) throw new NotFoundException(msg("err-010"));
 
     let title = dto.title ?? "Malaka Pro sertifikati";
     let score: number | null = null;
@@ -57,14 +58,14 @@ export class CertificatesService {
       });
       if (!attempt || attempt.userId !== userId) throw new ForbiddenException();
       if (attempt.status !== "completed") {
-        throw new BadRequestException("Urinish yakunlanmagan");
+        throw new BadRequestException(msg("err-028"));
       }
       // [TF-4] Mashq (practice/mistakes/review) urinishi sertifikatga asos bo'lolmaydi
       if (isPracticeKind(attempt.kind)) {
-        throw new BadRequestException("Sertifikat faqat haqiqiy test urinishi uchun beriladi");
+        throw new BadRequestException(msg("err-029"));
       }
       if (attempt.percentage < PASS_PERCENT) {
-        throw new BadRequestException(`Sertifikat uchun kamida ${PASS_PERCENT}% talab qilinadi`);
+        throw new BadRequestException(msg("err-030", { passPercent: PASS_PERCENT }));
       }
       score = attempt.percentage;
       // Bitta urinishga bitta sertifikat.
@@ -143,7 +144,7 @@ export class CertificatesService {
       where: { id, isDeleted: false },
     });
     if (!cert || cert.userId !== userId) throw new ForbiddenException();
-    if (!cert.storageKey) throw new NotFoundException("PDF topilmadi");
+    if (!cert.storageKey) throw new NotFoundException(msg("err-031"));
     const stream = await this.storage.getStream(cert.storageKey);
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `inline; filename="${cert.code}.pdf"`);

@@ -18,6 +18,7 @@ import {
   type StatEffects,
   type StatMap,
 } from "../domain/scoring";
+import { msg } from "../../shared/infrastructure/i18n/request-locale";
 
 function tr<T extends { lang: string }>(arr: T[], lang: string): T | undefined {
   return arr.find((x) => x.lang === lang) ?? arr.find((x) => x.lang === "uz") ?? arr[0];
@@ -99,7 +100,7 @@ export class SimulatorService {
         },
       },
     });
-    if (!sim) throw new NotFoundException("Simulyator topilmadi");
+    if (!sim) throw new NotFoundException(msg("err-005"));
     return {
       id: sim.id,
       mode: sim.mode,
@@ -163,7 +164,7 @@ export class SimulatorService {
     const sim = await this.prisma.simulator.findFirst({
       where: { id: simulatorId, isDeleted: false },
     });
-    if (!sim) throw new NotFoundException("Simulyator topilmadi");
+    if (!sim) throw new NotFoundException(msg("err-005"));
     // [FIX-1] Paywall — server fail-closed
     if (sim.tier !== "free" && !sim.isDemo) {
       const u = await this.prisma.user.findUnique({
@@ -171,7 +172,7 @@ export class SimulatorService {
         select: { isPremium: true, role: true },
       });
       const allowed = u?.role === "admin" || u?.role === "superadmin" || u?.isPremium === true;
-      if (!allowed) throw new ForbiddenException("Bu simulyator premium — tarifni yangilang");
+      if (!allowed) throw new ForbiddenException(msg("err-065"));
     }
     const statDefs = parseJson<StatDef[]>(sim.stats, []);
     const initial = initStats(statDefs);
@@ -208,15 +209,15 @@ export class SimulatorService {
   ) {
     const attempt = await this.prisma.simulatorAttempt.findUnique({ where: { id: attemptId } });
     if (!attempt || attempt.userId !== userId) throw new ForbiddenException();
-    if (attempt.status !== "in_progress") throw new BadRequestException("Urinish tugagan");
+    if (attempt.status !== "in_progress") throw new BadRequestException(msg("err-066"));
 
     const choice = await this.prisma.choice.findFirst({
       where: { id: choiceId, situationId, isDeleted: false },
       include: { situation: true },
     });
-    if (!choice) throw new BadRequestException("Tanlov topilmadi");
+    if (!choice) throw new BadRequestException(msg("err-067"));
     if (choice.situation.simulatorId !== attempt.simulatorId) {
-      throw new BadRequestException("Tanlov bu simulyatorga tegishli emas");
+      throw new BadRequestException(msg("err-068"));
     }
 
     // [P6] Idempotentlik: bir vaziyatni faqat BIR marta baholaymiz. Qayta submit

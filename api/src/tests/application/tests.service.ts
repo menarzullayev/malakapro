@@ -9,6 +9,7 @@ import { RedisService } from "../../shared/infrastructure/redis/redis.service";
 import { computeScore } from "../domain/scoring";
 import { isPracticeKind, PRACTICE_KINDS } from "../../shared/domain/kinds";
 import { logger } from "../../shared/infrastructure/logger";
+import { msg } from "../../shared/infrastructure/i18n/request-locale";
 
 /**
  * [psycho] Birinchi test yakunlangач botda ko'rsatiladigan taklif matni (til bo'yicha).
@@ -127,7 +128,7 @@ export class TestsService {
         },
       },
     });
-    if (!c) throw new NotFoundException("To'plam topilmadi");
+    if (!c) throw new NotFoundException(msg("err-004"));
     return {
       id: c.id,
       title: tr(c.translations, lang)?.title ?? "",
@@ -178,7 +179,7 @@ export class TestsService {
       where: { id, isDeleted: false },
       select: { tier: true, isDemo: true, isActive: true },
     });
-    if (!test) throw new NotFoundException("Test topilmadi");
+    if (!test) throw new NotFoundException(msg("err-001"));
     const gated = test.tier !== "free" && !test.isDemo;
     if (!test.isActive || gated) {
       const u = await this.prisma.user.findUnique({
@@ -186,9 +187,9 @@ export class TestsService {
         select: { isPremium: true, role: true },
       });
       const isAdmin = u?.role === "admin" || u?.role === "superadmin";
-      if (!test.isActive && !isAdmin) throw new NotFoundException("Test topilmadi");
+      if (!test.isActive && !isAdmin) throw new NotFoundException(msg("err-001"));
       if (gated && !isAdmin && u?.isPremium !== true) {
-        throw new ForbiddenException("Bu test premium — tarifni yangilang");
+        throw new ForbiddenException(msg("err-072"));
       }
     }
     return this.loadTestDetail(id, lang);
@@ -214,7 +215,7 @@ export class TestsService {
         },
       },
     });
-    if (!test) throw new NotFoundException("Test topilmadi");
+    if (!test) throw new NotFoundException(msg("err-001"));
     return {
       id: test.id,
       title: tr(test.translations, lang)?.title ?? "",
@@ -242,7 +243,7 @@ export class TestsService {
       select: { isPremium: true, role: true },
     });
     const allowed = u?.role === "admin" || u?.role === "superadmin" || u?.isPremium === true;
-    if (!allowed) throw new ForbiddenException("Bu test premium — tarifni yangilang");
+    if (!allowed) throw new ForbiddenException(msg("err-072"));
   }
 
   async startAttempt(userId: string, testId: string, lang: string, mode?: string) {
@@ -250,7 +251,7 @@ export class TestsService {
     const test = await this.prisma.test.findFirst({
       where: { id: testId, isDeleted: false, isActive: true },
     });
-    if (!test) throw new NotFoundException("Test topilmadi");
+    if (!test) throw new NotFoundException(msg("err-001"));
     // [T10] Mashq rejimi — statistikaga kirmaydi, izohlar darhol ochiladi
     const kind = mode === "practice" ? "practice" : test.kind;
     // [O3] Paywall resume'dan OLDIN tekshiriladi — obunasi tugagan foydalanuvchi
@@ -410,7 +411,7 @@ export class TestsService {
         },
       },
     });
-    if (!attempt) throw new NotFoundException("Urinish topilmadi");
+    if (!attempt) throw new NotFoundException(msg("err-073"));
     // [T12] testId=null (mistakes/review) — savol to'plami meta'dan
     const validIds = attempt.testId
       ? new Set((attempt.test?.questions ?? []).map((q) => q.id))
@@ -555,7 +556,7 @@ export class TestsService {
       include: { test: { select: { timeLimit: true } } },
     });
     if (!attempt || attempt.userId !== userId) throw new ForbiddenException();
-    if (attempt.status !== "in_progress") throw new BadRequestException("Urinish tugagan");
+    if (attempt.status !== "in_progress") throw new BadRequestException(msg("err-066"));
     // [T1] Deadline serverda: muddat (+grace) o'tgan bo'lsa javob QABUL QILINMAYDI,
     // urinish lazy yakunlanadi — client {expired} bilan natijaga o'tadi.
     // [T10] Mashq rejimlarida deadline yo'q.
@@ -568,7 +569,7 @@ export class TestsService {
     }
     // [T12] testId=null (mistakes/review) — savol sessiya to'plamiga kirishi shart
     if (!attempt.testId && !metaQuestionIds(attempt.meta).includes(questionId)) {
-      throw new BadRequestException("Savol bu mashq sessiyasiga tegishli emas");
+      throw new BadRequestException(msg("err-074"));
     }
     // [T6] Variant o'sha savolga, savol esa o'sha testga tegishli bo'lishi shart
     const option = await this.prisma.option.findFirst({
@@ -582,7 +583,7 @@ export class TestsService {
         },
       },
     });
-    if (!option) throw new BadRequestException("Variant topilmadi");
+    if (!option) throw new BadRequestException(msg("err-003"));
 
     // [K1] JAVOB QULFI — server-adolatning yetishmayotgan qismi. Reveal rejimlarida
     // answer() isCorrect'ni oshkor qiladi, ya'ni orakl bo'lib xizmat qiladi. Qulfsiz
@@ -603,7 +604,7 @@ export class TestsService {
               explanation: await this.explanationOf(attempt.kind, questionId, lang),
             };
       }
-      if (!cbt) throw new BadRequestException("Bu savolga allaqachon javob berilgan");
+      if (!cbt) throw new BadRequestException(msg("err-075"));
       await this.prisma.answerLog.update({
         where: { id: prev.id },
         data: { optionId, isCorrect: option.isCorrect, answeredAt: new Date() },
@@ -749,7 +750,7 @@ export class TestsService {
     });
     if (!attempt || attempt.userId !== userId) throw new ForbiddenException();
     if (attempt.status !== "completed") {
-      throw new BadRequestException("Urinish hali yakunlanmagan");
+      throw new BadRequestException(msg("err-076"));
     }
     // [T12] testId=null (mistakes/review) — savollar meta to'plamidan yuklanadi
     let questionEntities = attempt.test?.questions ?? [];
@@ -854,8 +855,8 @@ export class TestsService {
       },
     });
     if (!attempt || attempt.userId !== userId) throw new ForbiddenException();
-    if (attempt.status !== "completed") throw new BadRequestException("Urinish yakunlanmagan");
-    if (isPracticeKind(attempt.kind)) throw new BadRequestException("Mashq natijasi ulashilmaydi");
+    if (attempt.status !== "completed") throw new BadRequestException(msg("err-028"));
+    if (isPracticeKind(attempt.kind)) throw new BadRequestException(msg("err-077"));
     const { result } = await this.computeFinish(attemptId);
     const title = tr(attempt.test?.translations ?? [], lang)?.title ?? "Test";
     const botUser = process.env.BOT_USERNAME || "MalakaProBot";
@@ -865,7 +866,7 @@ export class TestsService {
       `Natija: <b>${result.score}/${result.total}</b> (${result.percentage}%)${passedMark}\n\n` +
       `🎓 Attestatsiyaga tayyorgarlik: https://t.me/${botUser}`;
     const token = process.env.BOT_TOKEN;
-    if (!token) throw new BadRequestException("Ulashish sozlanmagan");
+    if (!token) throw new BadRequestException(msg("err-078"));
     const resp = await fetch(`https://api.telegram.org/bot${token}/savePreparedInlineMessage`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -888,7 +889,7 @@ export class TestsService {
       description?: string;
     };
     if (!json.ok || !json.result) {
-      throw new BadRequestException("Ulashish kartasini tayyorlab bo'lmadi");
+      throw new BadRequestException(msg("err-079"));
     }
     return { preparedMessageId: json.result.id };
   }

@@ -1,6 +1,7 @@
 import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../../shared/infrastructure/prisma/prisma.service";
 import { computeProgress } from "../domain/progress";
+import { msg } from "../../shared/infrastructure/i18n/request-locale";
 
 function tr<T extends { lang: string }>(arr: T[], lang: string): T | undefined {
   return arr.find((x) => x.lang === lang) ?? arr.find((x) => x.lang === "uz") ?? arr[0];
@@ -37,7 +38,7 @@ export class CoursesService {
       select: { isPremium: true, role: true },
     });
     const allowed = u?.role === "admin" || u?.role === "superadmin" || u?.isPremium === true;
-    if (!allowed) throw new ForbiddenException("Bu dars premium — tarifni yangilang");
+    if (!allowed) throw new ForbiddenException(msg("err-032"));
   }
 
   /** Kurslar ro'yxati — i18n, tier/demo, darslar soni + foydalanuvchi tugatgan darslar soni. */
@@ -87,7 +88,7 @@ export class CoursesService {
         },
       },
     });
-    if (!course) throw new NotFoundException("Kurs topilmadi");
+    if (!course) throw new NotFoundException(msg("err-008"));
 
     const completedIds = await this.completedLessonIdsForCourse(userId, course.id);
 
@@ -116,7 +117,7 @@ export class CoursesService {
       where: { id, isDeleted: false },
       include: { translations: true },
     });
-    if (!lesson) throw new NotFoundException("Dars topilmadi");
+    if (!lesson) throw new NotFoundException(msg("err-009"));
     // [B1/Y1] Paywall — kurs YOKI dars premium bo'lsa fail-closed.
     await this.assertLessonAccess(userId, lesson);
     const attempt = await this.prisma.lessonAttempt.findUnique({
@@ -150,7 +151,7 @@ export class CoursesService {
     const lesson = await this.prisma.lesson.findFirst({
       where: { id: lessonId, isDeleted: false },
     });
-    if (!lesson) throw new NotFoundException("Dars topilmadi");
+    if (!lesson) throw new NotFoundException(msg("err-009"));
     // [B1/Y1] start ham gate qilinadi — aks holda paywall'ni chetlab progress ochilardi.
     await this.assertLessonAccess(userId, lesson);
     const attempt = await this.prisma.lessonAttempt.upsert({

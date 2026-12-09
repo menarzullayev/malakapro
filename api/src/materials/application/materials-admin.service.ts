@@ -3,6 +3,7 @@ import { randomUUID } from "crypto";
 import { PrismaService } from "../../shared/infrastructure/prisma/prisma.service";
 import { STORAGE_PROVIDER, StorageProvider } from "../../shared/domain/storage/storage.provider";
 import { LocalStorageProvider } from "../../shared/infrastructure/storage/local-storage.provider";
+import { msg } from "../../shared/infrastructure/i18n/request-locale";
 
 interface TrIn {
   lang: string;
@@ -121,7 +122,7 @@ export class MaterialsAdminService {
 
   async updateModule(id: string, dto: UpdateModuleDto) {
     const module = await this.prisma.materialModule.findUnique({ where: { id } });
-    if (!module) throw new NotFoundException("Material moduli topilmadi");
+    if (!module) throw new NotFoundException(msg("err-043"));
     // [B2/O3] tier berilsa — isDemo/isPremium ni undan qayta hosila qilamiz.
     const flags = dto.tier !== undefined ? deriveFlags(dto.tier) : null;
     const updated = await this.prisma.materialModule.update({
@@ -154,7 +155,7 @@ export class MaterialsAdminService {
 
   async softDeleteModule(id: string) {
     const module = await this.prisma.materialModule.findUnique({ where: { id } });
-    if (!module) throw new NotFoundException("Material moduli topilmadi");
+    if (!module) throw new NotFoundException(msg("err-043"));
     // [B3/O1] Kaskad: modul o'chsa mavzu+fayllar ham soft-delete bo'ladi va
     // fayllarning fizik baytlari storage'dan olib tashlanadi (orfan qolmasin).
     const files = await this.prisma.materialFile.findMany({
@@ -190,7 +191,7 @@ export class MaterialsAdminService {
     const module = await this.prisma.materialModule.findFirst({
       where: { id: moduleId, isDeleted: false },
     });
-    if (!module) throw new NotFoundException("Material moduli topilmadi");
+    if (!module) throw new NotFoundException(msg("err-043"));
     const topic = await this.prisma.materialTopic.create({
       data: {
         moduleId,
@@ -203,7 +204,7 @@ export class MaterialsAdminService {
 
   async softDeleteTopic(id: string) {
     const topic = await this.prisma.materialTopic.findUnique({ where: { id } });
-    if (!topic) throw new NotFoundException("Mavzu topilmadi");
+    if (!topic) throw new NotFoundException(msg("err-014"));
     // [B3/O1] Kaskad: mavzu o'chsa fayllari ham soft-delete + storage tozalash.
     const files = await this.prisma.materialFile.findMany({
       where: { topicId: id, isDeleted: false },
@@ -232,16 +233,16 @@ export class MaterialsAdminService {
     const topic = await this.prisma.materialTopic.findFirst({
       where: { id: topicId, isDeleted: false },
     });
-    if (!topic) throw new NotFoundException("Mavzu topilmadi");
+    if (!topic) throw new NotFoundException(msg("err-014"));
     if (!ALLOWED_TYPES.includes(dto.type)) {
-      throw new BadRequestException("type: pdf | audio | video | image bo'lishi kerak");
+      throw new BadRequestException(msg("err-044"));
     }
-    if (!dto.base64) throw new BadRequestException("base64: fayl mazmuni yo'q");
+    if (!dto.base64) throw new BadRequestException(msg("err-045"));
 
     const buffer = Buffer.from(dto.base64, "base64");
-    if (buffer.length === 0) throw new BadRequestException("Fayl bo'sh");
+    if (buffer.length === 0) throw new BadRequestException(msg("err-046"));
     if (buffer.length > MAX_BYTES) {
-      throw new BadRequestException(`Fayl juda katta (max ${MAX_BYTES} bayt)`);
+      throw new BadRequestException(msg("err-047", { maxBytes: MAX_BYTES }));
     }
 
     const count = await this.prisma.materialFile.count({
@@ -293,11 +294,11 @@ export class MaterialsAdminService {
     const topic = await this.prisma.materialTopic.findFirst({
       where: { id: topicId, isDeleted: false },
     });
-    if (!topic) throw new NotFoundException("Mavzu topilmadi");
+    if (!topic) throw new NotFoundException(msg("err-014"));
     if (!ALLOWED_TYPES.includes(dto.type)) {
-      throw new BadRequestException("type: pdf | audio | video | image bo'lishi kerak");
+      throw new BadRequestException(msg("err-044"));
     }
-    if (!dto.fileId?.trim()) throw new BadRequestException("fileId: Telegram file_id yo'q");
+    if (!dto.fileId?.trim()) throw new BadRequestException(msg("err-048"));
 
     const count = await this.prisma.materialFile.count({ where: { topicId, isDeleted: false } });
     const file = await this.prisma.materialFile.create({
@@ -319,7 +320,7 @@ export class MaterialsAdminService {
 
   async softDeleteFile(id: string) {
     const file = await this.prisma.materialFile.findUnique({ where: { id } });
-    if (!file) throw new NotFoundException("Fayl topilmadi");
+    if (!file) throw new NotFoundException(msg("err-049"));
     await this.prisma.materialFile.update({
       where: { id },
       data: { isDeleted: true, deletedAt: new Date() },

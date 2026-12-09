@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../../shared/infrastructure/prisma/prisma.service";
 import { computeExpiry } from "../domain/subscription";
+import { msg } from "../../shared/infrastructure/i18n/request-locale";
 
 interface ReviewDto {
   status: "approved" | "rejected";
@@ -50,12 +51,12 @@ export class PaymentAdminService {
    */
   async review(id: string, reviewerId: string, dto: ReviewDto) {
     if (dto.status !== "approved" && dto.status !== "rejected") {
-      throw new BadRequestException("status: approved | rejected bo'lishi kerak");
+      throw new BadRequestException(msg("err-055"));
     }
     const request = await this.prisma.paymentRequest.findUnique({ where: { id } });
-    if (!request) throw new NotFoundException("To'lov so'rovi topilmadi");
+    if (!request) throw new NotFoundException(msg("err-056"));
     if (request.status !== "pending") {
-      throw new BadRequestException("So'rov allaqachon ko'rib chiqilgan");
+      throw new BadRequestException(msg("err-057"));
     }
 
     const updated = await this.prisma.paymentRequest.update({
