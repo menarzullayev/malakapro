@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { PrismaService } from "../../shared/infrastructure/prisma/prisma.service";
+import { msg } from "../../shared/infrastructure/i18n/request-locale";
 
 /**
  * [T12/T11/T15] Mashq rejimlari servisi:
@@ -137,7 +138,7 @@ export class PracticeService {
   /** [T12] "Xatolarimdan test" — mistakes-attempt (statistikaga kirmaydi). */
   async startMistakes(userId: string, lang: string) {
     const wrong = await this.wrongQuestionIds(userId);
-    if (!wrong.length) throw new BadRequestException("Xatolar banki bo'sh");
+    if (!wrong.length) throw new BadRequestException(msg("err-069"));
     const premium = await this.isPremium(userId);
     const pool = premium ? wrong : wrong.slice(0, FREE_MISTAKES_LIMIT);
     let questions = await this.loadQuestions(
@@ -155,7 +156,7 @@ export class PracticeService {
       orderBy: { dueAt: "asc" },
       take: SESSION_CAP * 2,
     });
-    if (!due.length) throw new BadRequestException("Takrorlash navbati bo'sh");
+    if (!due.length) throw new BadRequestException(msg("err-070"));
     let questions = await this.loadQuestions(
       due.map((d) => d.questionId),
       lang,
@@ -169,7 +170,7 @@ export class PracticeService {
     kind: "mistakes" | "review",
     questions: { id: string }[],
   ) {
-    if (!questions.length) throw new BadRequestException("Savollar topilmadi");
+    if (!questions.length) throw new BadRequestException(msg("err-071"));
     const attempt = await this.prisma.attempt.create({
       data: {
         userId,

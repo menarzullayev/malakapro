@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { PrismaService } from "../../shared/infrastructure/prisma/prisma.service";
 import { PRACTICE_KINDS } from "../../shared/domain/kinds";
+import { msg } from "../../shared/infrastructure/i18n/request-locale";
 
 /**
  * [№15/№20/№23] Kunlik questlar, streak-freeze va faollik kalendari.
@@ -93,8 +94,8 @@ export class EngagementService {
    */
   async claimQuests(userId: string) {
     const state = await this.quests(userId);
-    if (state.claimed) throw new BadRequestException("Bugun allaqachon olingan");
-    if (!state.allDone) throw new BadRequestException("Barcha vazifalar bajarilmagan");
+    if (state.claimed) throw new BadRequestException(msg("err-080"));
+    if (!state.allDone) throw new BadRequestException(msg("err-081"));
     await this.prisma.dailyQuestClaim.create({ data: { userId, day: utcDay(new Date()) } });
     const streak = await this.questStreak(userId);
     let bonusFreeze = false;
@@ -166,18 +167,17 @@ export class EngagementService {
     const day = utcDay(yesterday);
 
     const acts = await this.activityDays(userId, 3);
-    if (acts.has(day))
-      throw new BadRequestException("Kecha faoliyat bo'lgan — muzlatish shart emas");
+    if (acts.has(day)) throw new BadRequestException(msg("err-082"));
     const exists = await this.prisma.streakFreezeUse.findUnique({
       where: { userId_day: { userId, day } },
     });
-    if (exists) throw new BadRequestException("Bu kun allaqachon muzlatilgan");
+    if (exists) throw new BadRequestException(msg("err-083"));
 
     const st = await this.freezeStatus(userId);
     let source: "weekly" | "bonus";
     if (st.weeklyLeft > 0) source = "weekly";
     else if (st.bonus > 0) source = "bonus";
-    else throw new BadRequestException("Muzlatish imkoniyati tugagan");
+    else throw new BadRequestException(msg("err-084"));
 
     await this.prisma.$transaction(async (tx) => {
       await tx.streakFreezeUse.create({ data: { userId, day, source } });

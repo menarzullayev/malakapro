@@ -14,6 +14,7 @@ import { PrismaService } from "../../shared/infrastructure/prisma/prisma.service
 import { STORAGE_PROVIDER, StorageProvider } from "../../shared/domain/storage/storage.provider";
 import { PAYMENT_PROVIDER, PaymentProvider } from "../infrastructure/payment.provider";
 import { tierCatalog } from "../domain/tiers";
+import { msg } from "../../shared/infrastructure/i18n/request-locale";
 
 interface CreateRequestDto {
   tier: string;
@@ -109,7 +110,7 @@ export class PaymentService implements OnModuleInit {
   /** To'lov ko'rsatmalari — karta+summa (PaymentProvider orqali). */
   async instructions(tier: string, lang = "uz") {
     if (!(PAID_TIERS as readonly string[]).includes(tier)) {
-      throw new BadRequestException("tier: standart | pro bo'lishi kerak");
+      throw new BadRequestException(msg("err-058"));
     }
     const s = await this.settings();
     const amount = this.priceFor(tier, s);
@@ -133,7 +134,7 @@ export class PaymentService implements OnModuleInit {
   /** To'lov so'rovi yuboradi (chek base64 → StorageProvider). Pending yaratiladi. */
   async createRequest(userId: string, dto: CreateRequestDto) {
     if (!(PAID_TIERS as readonly string[]).includes(dto.tier)) {
-      throw new BadRequestException("tier: standart | pro bo'lishi kerak");
+      throw new BadRequestException(msg("err-058"));
     }
     const s = await this.settings();
     const amount = this.priceFor(dto.tier, s);
@@ -151,9 +152,9 @@ export class PaymentService implements OnModuleInit {
 
     if (dto.base64) {
       const buffer = Buffer.from(dto.base64, "base64");
-      if (buffer.length === 0) throw new BadRequestException("Chek bo'sh");
+      if (buffer.length === 0) throw new BadRequestException(msg("err-059"));
       if (buffer.length > MAX_RECEIPT_BYTES) {
-        throw new BadRequestException(`Chek juda katta (max ${MAX_RECEIPT_BYTES} bayt)`);
+        throw new BadRequestException(msg("err-060", { maxBytes: MAX_RECEIPT_BYTES }));
       }
       const ext = (dto.ext ?? "jpg").replace(/[^a-zA-Z0-9]/g, "").slice(0, 8);
       const key = join("receipts", `${request.id}${ext ? "." + ext : ""}`);
@@ -197,7 +198,7 @@ export class PaymentService implements OnModuleInit {
   /** Foydalanuvchining joriy obunasi (faol bo'lsa). */
   async myStatus(userId: string) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new NotFoundException("Foydalanuvchi topilmadi");
+    if (!user) throw new NotFoundException(msg("err-010"));
     const sub = await this.prisma.subscription.findFirst({
       where: { userId, status: "active", expiresAt: { gt: new Date() } },
       orderBy: { expiresAt: "desc" },
@@ -215,10 +216,10 @@ export class PaymentService implements OnModuleInit {
     const req = await this.prisma.paymentRequest.findUnique({
       where: { id: requestId },
     });
-    if (!req) throw new NotFoundException("To'lov so'rovi topilmadi");
+    if (!req) throw new NotFoundException(msg("err-056"));
     if (req.userId !== userId) throw new ForbiddenException();
     if (!req.receiptStorageKey) {
-      throw new NotFoundException("Chek yuklanmagan");
+      throw new NotFoundException(msg("err-061"));
     }
     return {
       requestId: req.id,

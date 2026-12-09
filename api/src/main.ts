@@ -15,6 +15,7 @@ import { logger } from "./shared/infrastructure/logger";
 import { PrismaService } from "./shared/infrastructure/prisma/prisma.service";
 import { startOpsServer } from "./shared/infrastructure/ops/ops-server";
 import { initSentry } from "./shared/infrastructure/sentry/sentry";
+import { localeFromAcceptLanguage, withLocale } from "./shared/infrastructure/i18n/request-locale";
 
 async function bootstrap() {
   initSentry(); // no-op unless SENTRY_DSN is set
@@ -26,6 +27,19 @@ async function bootstrap() {
       crossOriginResourcePolicy: { policy: "cross-origin" },
       contentSecurityPolicy: false, // webapp alohida origin; CSP Cloudflare/webapp tarafida.
     }),
+  );
+  // Request locale for the API messages (0007.16): Accept-Language, else uz.
+  app.use(
+    (
+      req: { headers: Record<string, string | string[] | undefined> },
+      _res: unknown,
+      next: () => void,
+    ) => {
+      const header = req.headers["accept-language"];
+      withLocale(localeFromAcceptLanguage(Array.isArray(header) ? header[0] : header), () =>
+        next(),
+      );
+    },
   );
   // Material yuklash (base64 JSON body) uchun limitni oshiramiz [M5].
   const bodyLimit = process.env.BODY_LIMIT ?? "16mb";

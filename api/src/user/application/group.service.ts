@@ -7,6 +7,7 @@ import {
 import { randomBytes } from "crypto";
 import { PrismaService } from "../../shared/infrastructure/prisma/prisma.service";
 import { PRACTICE_KINDS } from "../../shared/domain/kinds";
+import { msg } from "../../shared/infrastructure/i18n/request-locale";
 
 /**
  * [№22] Jamoa/maktab musobaqasi + [№25] Liga tizimi.
@@ -39,7 +40,7 @@ export class GroupService {
   /** Jamoa yaratish — foydalanuvchi egasiga aylanadi va avtomatik a'zo bo'ladi. */
   async create(userId: string, name: string) {
     const clean = (name ?? "").trim();
-    if (clean.length < 2) throw new BadRequestException("Jamoa nomi juda qisqa");
+    if (clean.length < 2) throw new BadRequestException(msg("err-085"));
     let code = this.genCode();
     for (let i = 0; i < 5; i++) {
       const dup = await this.prisma.group.findUnique({ where: { code } });
@@ -58,8 +59,8 @@ export class GroupService {
       where: { code: (code ?? "").trim().toUpperCase() },
       include: { _count: { select: { members: true } } },
     });
-    if (!g) throw new NotFoundException("Jamoa topilmadi");
-    if (g._count.members >= MEMBER_LIMIT) throw new BadRequestException("Jamoa to'lgan");
+    if (!g) throw new NotFoundException(msg("err-086"));
+    if (g._count.members >= MEMBER_LIMIT) throw new BadRequestException(msg("err-087"));
     const exists = await this.prisma.groupMember.findUnique({
       where: { groupId_userId: { groupId: g.id, userId } },
     });
@@ -70,8 +71,8 @@ export class GroupService {
 
   async leave(userId: string, groupId: string) {
     const g = await this.prisma.group.findUnique({ where: { id: groupId } });
-    if (!g) throw new NotFoundException("Jamoa topilmadi");
-    if (g.ownerId === userId) throw new ForbiddenException("Ega jamoani tark eta olmaydi");
+    if (!g) throw new NotFoundException(msg("err-086"));
+    if (g.ownerId === userId) throw new ForbiddenException(msg("err-088"));
     await this.prisma.groupMember.deleteMany({ where: { groupId, userId } });
     return { left: true };
   }

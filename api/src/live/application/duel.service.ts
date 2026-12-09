@@ -7,6 +7,7 @@ import {
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../shared/infrastructure/prisma/prisma.service";
 import { botScore, duelWinner, pointsForAnswer } from "../domain/scoring";
+import { msg } from "../../shared/infrastructure/i18n/request-locale";
 
 /** Prisma unique-constraint (P2002) xatosimi — idempotentlik uchun. */
 function isUniqueViolation(e: unknown): boolean {
@@ -46,7 +47,7 @@ export class DuelService {
   async start(userId: string, opts: { liveTestId?: string; lang?: string } = {}) {
     const questionIds = await this.pickQuestionIds(opts.liveTestId);
     if (questionIds.length === 0) {
-      throw new BadRequestException("Duel uchun savol yo'q");
+      throw new BadRequestException(msg("err-033"));
     }
 
     const duel = await this.prisma.duel.create({
@@ -103,7 +104,7 @@ export class DuelService {
 
     if (other) {
       const questionIds = await this.pickQuestionIds();
-      if (questionIds.length === 0) throw new BadRequestException("Duel uchun savol yo'q");
+      if (questionIds.length === 0) throw new BadRequestException(msg("err-033"));
       // [O2] Atomik juftlash: duel yaratamiz va other'ni band qilamiz; agar
       // updateMany count===0 bo'lsa — boshqa jarayon uni allaqachon band qilgan
       // (race) → tranzaksiyani bekor qilamiz va o'zimizni navbatga qo'shamiz.
@@ -163,7 +164,7 @@ export class DuelService {
       where: { id: duelId },
       include: { user1: true, user2: true },
     });
-    if (!duel) throw new NotFoundException("Duel topilmadi");
+    if (!duel) throw new NotFoundException(msg("err-034"));
     const questionIds = parseIds(duel.questionIds);
     const questions = await this.loadQuestions(questionIds, lang);
     const isUser1 = duel.user1Id === forUserId;
@@ -183,20 +184,20 @@ export class DuelService {
   /** Duel javobini server-side baholaydi va user1 (chaqiruvchi) balini yangilaydi. */
   async answer(userId: string, duelId: string, questionId: string, optionId: string) {
     const duel = await this.prisma.duel.findUnique({ where: { id: duelId } });
-    if (!duel) throw new NotFoundException("Duel topilmadi");
-    if (duel.status === "finished") throw new BadRequestException("Duel tugagan");
+    if (!duel) throw new NotFoundException(msg("err-034"));
+    if (duel.status === "finished") throw new BadRequestException(msg("err-035"));
     const isUser1 = duel.user1Id === userId;
     const isUser2 = duel.user2Id === userId;
     if (!isUser1 && !isUser2) throw new ForbiddenException();
 
     const questionIds = parseIds(duel.questionIds);
     if (!questionIds.includes(questionId)) {
-      throw new BadRequestException("Savol bu duelga tegishli emas");
+      throw new BadRequestException(msg("err-036"));
     }
     const option = await this.prisma.option.findFirst({
       where: { id: optionId, questionId, isDeleted: false },
     });
-    if (!option) throw new BadRequestException("Variant topilmadi");
+    if (!option) throw new BadRequestException(msg("err-003"));
 
     // [P8] O'rganish qatlami: javob berilgandan KEYIN izoh oshkor bo'ladi
     // (server-adolat saqlanadi — submitdan oldin emas). uz fallback.
@@ -252,7 +253,7 @@ export class DuelService {
   /** Duelni tugatadi va natijani (g'olib) qaytaradi. */
   async finish(userId: string, duelId: string) {
     const duel = await this.prisma.duel.findUnique({ where: { id: duelId } });
-    if (!duel) throw new NotFoundException("Duel topilmadi");
+    if (!duel) throw new NotFoundException(msg("err-034"));
     if (duel.user1Id !== userId && duel.user2Id !== userId) throw new ForbiddenException();
     if (duel.status !== "finished") {
       // [P2] Real 1v1'da duel FAQAT ikkala tomon barcha savollarga javob bergач
@@ -334,7 +335,7 @@ export class DuelService {
   /** Duel natijasi (g'olib, ballar). */
   async result(userId: string, duelId: string) {
     const duel = await this.prisma.duel.findUnique({ where: { id: duelId } });
-    if (!duel) throw new NotFoundException("Duel topilmadi");
+    if (!duel) throw new NotFoundException(msg("err-034"));
     if (duel.user1Id !== userId && duel.user2Id !== userId) throw new ForbiddenException();
     return this.buildResult(duel.id);
   }
@@ -344,7 +345,7 @@ export class DuelService {
       where: { id: duelId },
       include: { user1: true, user2: true },
     });
-    if (!duel) throw new NotFoundException("Duel topilmadi");
+    if (!duel) throw new NotFoundException(msg("err-034"));
     const winner = duelWinner(duel.score1, duel.score2);
     return {
       duelId: duel.id,

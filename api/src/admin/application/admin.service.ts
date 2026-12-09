@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaService } from "../../shared/infrastructure/prisma/prisma.service";
+import { msg } from "../../shared/infrastructure/i18n/request-locale";
 
 interface CreateTestDto {
   moduleId?: string | null;
@@ -240,7 +241,7 @@ export class AdminService {
 
   async softDelete(id: string) {
     const test = await this.prisma.test.findUnique({ where: { id } });
-    if (!test) throw new NotFoundException("Test topilmadi");
+    if (!test) throw new NotFoundException(msg("err-001"));
     await this.prisma.test.update({
       where: { id },
       data: { isDeleted: true, deletedAt: new Date() },
@@ -272,7 +273,7 @@ export class AdminService {
         },
       },
     });
-    if (!test) throw new NotFoundException("Test topilmadi");
+    if (!test) throw new NotFoundException(msg("err-001"));
     const pick = <T extends { lang: string }>(arr: T[]): T | undefined =>
       arr.find((x) => x.lang === lang) ?? arr.find((x) => x.lang === "uz") ?? arr[0];
     return {
@@ -304,7 +305,7 @@ export class AdminService {
 
   async updateTest(id: string, dto: UpdateTestDto) {
     const test = await this.prisma.test.findUnique({ where: { id } });
-    if (!test) throw new NotFoundException("Test topilmadi");
+    if (!test) throw new NotFoundException(msg("err-001"));
     const updated = await this.prisma.test.update({
       where: { id },
       data: {
@@ -323,7 +324,7 @@ export class AdminService {
   // ─────────────── Savol / Variant CRUD (mavjud testga) ───────────────
   async addQuestion(testId: string, dto: AddQuestionDto) {
     const test = await this.prisma.test.findUnique({ where: { id: testId } });
-    if (!test) throw new NotFoundException("Test topilmadi");
+    if (!test) throw new NotFoundException(msg("err-001"));
     const question = await this.prisma.question.create({
       data: {
         testId,
@@ -353,7 +354,7 @@ export class AdminService {
 
   async updateQuestion(id: string, dto: UpdateQuestionDto) {
     const q = await this.prisma.question.findUnique({ where: { id } });
-    if (!q) throw new NotFoundException("Savol topilmadi");
+    if (!q) throw new NotFoundException(msg("err-002"));
     await this.prisma.question.update({
       where: { id },
       data: {
@@ -386,14 +387,14 @@ export class AdminService {
 
   async softDeleteQuestion(id: string) {
     const q = await this.prisma.question.findUnique({ where: { id } });
-    if (!q) throw new NotFoundException("Savol topilmadi");
+    if (!q) throw new NotFoundException(msg("err-002"));
     await this.prisma.question.update({ where: { id }, data: { isDeleted: true } });
     return { id, deleted: true };
   }
 
   async addOption(questionId: string, dto: AddOptionDto) {
     const q = await this.prisma.question.findUnique({ where: { id: questionId } });
-    if (!q) throw new NotFoundException("Savol topilmadi");
+    if (!q) throw new NotFoundException(msg("err-002"));
     const option = await this.prisma.option.create({
       data: {
         questionId,
@@ -407,7 +408,7 @@ export class AdminService {
 
   async updateOption(id: string, dto: UpdateOptionDto) {
     const o = await this.prisma.option.findUnique({ where: { id } });
-    if (!o) throw new NotFoundException("Variant topilmadi");
+    if (!o) throw new NotFoundException(msg("err-003"));
     await this.prisma.option.update({
       where: { id },
       data: {
@@ -429,7 +430,7 @@ export class AdminService {
 
   async softDeleteOption(id: string) {
     const o = await this.prisma.option.findUnique({ where: { id } });
-    if (!o) throw new NotFoundException("Variant topilmadi");
+    if (!o) throw new NotFoundException(msg("err-003"));
     await this.prisma.option.update({ where: { id }, data: { isDeleted: true } });
     return { id, deleted: true };
   }
@@ -465,7 +466,7 @@ export class AdminService {
 
   async updateCollection(id: string, dto: UpdateCollectionDto) {
     const c = await this.prisma.testCollection.findUnique({ where: { id } });
-    if (!c) throw new NotFoundException("To'plam topilmadi");
+    if (!c) throw new NotFoundException(msg("err-004"));
     await this.prisma.testCollection.update({
       where: { id },
       data: { order: dto.order ?? undefined, isActive: dto.isActive ?? undefined },
@@ -483,7 +484,7 @@ export class AdminService {
 
   async softDeleteCollection(id: string) {
     const c = await this.prisma.testCollection.findUnique({ where: { id } });
-    if (!c) throw new NotFoundException("To'plam topilmadi");
+    if (!c) throw new NotFoundException(msg("err-004"));
     await this.prisma.testCollection.update({
       where: { id },
       data: { isDeleted: true, deletedAt: new Date() },
@@ -542,7 +543,7 @@ export class AdminService {
 
   async updateSimulator(id: string, dto: UpdateSimulatorDto) {
     const sim = await this.prisma.simulator.findUnique({ where: { id } });
-    if (!sim) throw new NotFoundException("Simulyator topilmadi");
+    if (!sim) throw new NotFoundException(msg("err-005"));
     const updated = await this.prisma.simulator.update({
       where: { id },
       data: {
@@ -562,7 +563,7 @@ export class AdminService {
 
   async softDeleteSimulator(id: string) {
     const sim = await this.prisma.simulator.findUnique({ where: { id } });
-    if (!sim) throw new NotFoundException("Simulyator topilmadi");
+    if (!sim) throw new NotFoundException(msg("err-005"));
     await this.prisma.simulator.update({
       where: { id },
       data: { isDeleted: true, deletedAt: new Date() },
@@ -576,9 +577,9 @@ export class AdminService {
     const sim = await this.prisma.simulator.findFirst({
       where: { id: simulatorId, isDeleted: false },
     });
-    if (!sim) throw new NotFoundException("Simulyator topilmadi");
+    if (!sim) throw new NotFoundException(msg("err-005"));
     if (!dto.choices || dto.choices.length < 2) {
-      throw new BadRequestException("Kamida 2 ta tanlov kerak");
+      throw new BadRequestException(msg("err-006"));
     }
     const count = await this.prisma.situation.count({
       where: { simulatorId, isDeleted: false },
@@ -603,7 +604,7 @@ export class AdminService {
 
   async softDeleteSituation(id: string) {
     const situation = await this.prisma.situation.findUnique({ where: { id } });
-    if (!situation) throw new NotFoundException("Situatsiya topilmadi");
+    if (!situation) throw new NotFoundException(msg("err-007"));
     await this.prisma.situation.update({
       where: { id },
       data: { isDeleted: true },
@@ -631,7 +632,7 @@ export class AdminService {
         },
       },
     });
-    if (!sim) throw new NotFoundException("Simulyator topilmadi");
+    if (!sim) throw new NotFoundException(msg("err-005"));
     const pick = <T extends { lang: string }>(arr: T[]): T | undefined =>
       arr.find((x) => x.lang === lang) ?? arr.find((x) => x.lang === "uz") ?? arr[0];
     return {
@@ -692,7 +693,7 @@ export class AdminService {
 
   async updateCourse(id: string, dto: UpdateCourseDto) {
     const course = await this.prisma.course.findUnique({ where: { id } });
-    if (!course) throw new NotFoundException("Kurs topilmadi");
+    if (!course) throw new NotFoundException(msg("err-008"));
     const updated = await this.prisma.course.update({
       where: { id },
       data: {
@@ -710,7 +711,7 @@ export class AdminService {
 
   async softDeleteCourse(id: string) {
     const course = await this.prisma.course.findUnique({ where: { id } });
-    if (!course) throw new NotFoundException("Kurs topilmadi");
+    if (!course) throw new NotFoundException(msg("err-008"));
     await this.prisma.course.update({
       where: { id },
       data: { isDeleted: true, deletedAt: new Date() },
@@ -723,7 +724,7 @@ export class AdminService {
    * (interaktiv qadamlar: learn/choice/match/order, frontend Step shape'iga mos JSON string). */
   async addLesson(courseId: string, dto: AddLessonDto) {
     const course = await this.prisma.course.findUnique({ where: { id: courseId } });
-    if (!course) throw new NotFoundException("Kurs topilmadi");
+    if (!course) throw new NotFoundException(msg("err-008"));
     const lesson = await this.prisma.lesson.create({
       data: {
         courseId,
@@ -737,7 +738,7 @@ export class AdminService {
 
   async updateLesson(id: string, dto: UpdateLessonDto) {
     const lesson = await this.prisma.lesson.findUnique({ where: { id } });
-    if (!lesson) throw new NotFoundException("Dars topilmadi");
+    if (!lesson) throw new NotFoundException(msg("err-009"));
     await this.prisma.lesson.update({
       where: { id },
       data: {
@@ -766,7 +767,7 @@ export class AdminService {
 
   async softDeleteLesson(id: string) {
     const lesson = await this.prisma.lesson.findUnique({ where: { id } });
-    if (!lesson) throw new NotFoundException("Dars topilmadi");
+    if (!lesson) throw new NotFoundException(msg("err-009"));
     await this.prisma.lesson.update({
       where: { id },
       data: { isDeleted: true, deletedAt: new Date() },
@@ -819,9 +820,9 @@ export class AdminService {
    */
   async updateUser(id: string, dto: UpdateUserDto, allowRoleChange: boolean) {
     const user = await this.prisma.user.findUnique({ where: { id } });
-    if (!user) throw new NotFoundException("Foydalanuvchi topilmadi");
+    if (!user) throw new NotFoundException(msg("err-010"));
     if (dto.role && !allowRoleChange) {
-      throw new ForbiddenException("Faqat superadmin rolni o'zgartira oladi");
+      throw new ForbiddenException(msg("err-011"));
     }
     const updated = await this.prisma.user.update({
       where: { id },
@@ -889,7 +890,7 @@ export class AdminService {
     },
   ) {
     const a = await this.prisma.announcement.findFirst({ where: { id, isDeleted: false } });
-    if (!a) throw new NotFoundException("E'lon topilmadi");
+    if (!a) throw new NotFoundException(msg("err-012"));
     await this.prisma.announcement.update({
       where: { id },
       data: {
@@ -912,7 +913,7 @@ export class AdminService {
 
   async deleteAnnouncement(id: string) {
     const a = await this.prisma.announcement.findFirst({ where: { id, isDeleted: false } });
-    if (!a) throw new NotFoundException("E'lon topilmadi");
+    if (!a) throw new NotFoundException(msg("err-012"));
     await this.prisma.announcement.update({
       where: { id },
       data: { isDeleted: true, isActive: false },
@@ -959,7 +960,7 @@ export class AdminService {
     translations: { lang: string; name: string }[];
   }) {
     const m = await this.prisma.module.findFirst({ where: { id: dto.moduleId, isDeleted: false } });
-    if (!m) throw new NotFoundException("Modul topilmadi");
+    if (!m) throw new NotFoundException(msg("err-013"));
     const t = await this.prisma.topic.create({
       data: {
         moduleId: dto.moduleId,
@@ -975,7 +976,7 @@ export class AdminService {
     dto: { order?: number; isActive?: boolean; translations?: { lang: string; name: string }[] },
   ) {
     const t = await this.prisma.topic.findFirst({ where: { id, isDeleted: false } });
-    if (!t) throw new NotFoundException("Mavzu topilmadi");
+    if (!t) throw new NotFoundException(msg("err-014"));
     await this.prisma.topic.update({
       where: { id },
       data: { order: dto.order ?? undefined, isActive: dto.isActive ?? undefined },
@@ -993,7 +994,7 @@ export class AdminService {
   /** Soft-delete: savollardagi topicId uziladi (fabrikatsiya emas — halol bo'sh). */
   async deleteTopic(id: string) {
     const t = await this.prisma.topic.findFirst({ where: { id, isDeleted: false } });
-    if (!t) throw new NotFoundException("Mavzu topilmadi");
+    if (!t) throw new NotFoundException(msg("err-014"));
     await this.prisma.$transaction([
       this.prisma.question.updateMany({ where: { topicId: id }, data: { topicId: null } }),
       this.prisma.topic.update({ where: { id }, data: { isDeleted: true, isActive: false } }),

@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../../shared/infrastructure/prisma/prisma.service";
+import { msg } from "../../shared/infrastructure/i18n/request-locale";
 
 interface CreateLiveTestDto {
   scheduledTime?: string;
@@ -72,7 +73,7 @@ export class LiveAdminService {
 
   async updateLiveTest(id: string, dto: UpdateLiveTestDto) {
     const lt = await this.prisma.liveTest.findUnique({ where: { id } });
-    if (!lt) throw new NotFoundException("Jonli test topilmadi");
+    if (!lt) throw new NotFoundException(msg("err-037"));
     const updated = await this.prisma.liveTest.update({
       where: { id },
       data: {
@@ -97,7 +98,7 @@ export class LiveAdminService {
 
   async softDeleteLiveTest(id: string) {
     const lt = await this.prisma.liveTest.findUnique({ where: { id } });
-    if (!lt) throw new NotFoundException("Jonli test topilmadi");
+    if (!lt) throw new NotFoundException(msg("err-037"));
     await this.prisma.liveTest.update({
       where: { id },
       data: { isDeleted: true, deletedAt: new Date() },

@@ -7,6 +7,7 @@ import {
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../shared/infrastructure/prisma/prisma.service";
 import { pointsForAnswer, rankLeaderboard } from "../domain/scoring";
+import { msg } from "../../shared/infrastructure/i18n/request-locale";
 
 function isUniqueViolation(e: unknown): boolean {
   return e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
@@ -80,7 +81,7 @@ export class LiveService {
       where: { id, isDeleted: false },
       include: { translations: true },
     });
-    if (!test) throw new NotFoundException("Jonli test topilmadi");
+    if (!test) throw new NotFoundException(msg("err-037"));
     const questionIds = parseIds(test.questionIds);
     const questions = await this.loadQuestions(questionIds, lang);
     const info = await this.sessionInfo(test.id);
@@ -136,7 +137,7 @@ export class LiveService {
     const test = await this.prisma.liveTest.findFirst({
       where: { id: liveTestId, isDeleted: false, isActive: true },
     });
-    if (!test) throw new NotFoundException("Jonli test topilmadi");
+    if (!test) throw new NotFoundException(msg("err-037"));
 
     // Ochiq (scheduled|active) sessiyani top yoki yarat.
     let session = await this.prisma.liveSession.findFirst({
@@ -195,22 +196,22 @@ export class LiveService {
       where: { id: sessionId },
       include: { liveTest: true },
     });
-    if (!session) throw new NotFoundException("Sessiya topilmadi");
-    if (session.status === "finished") throw new BadRequestException("Sessiya tugagan");
+    if (!session) throw new NotFoundException(msg("err-038"));
+    if (session.status === "finished") throw new BadRequestException(msg("err-039"));
 
     const participant = await this.prisma.liveParticipant.findUnique({
       where: { sessionId_userId: { sessionId, userId } },
     });
-    if (!participant) throw new ForbiddenException("Sessiyaga qo'shilmagansiz");
+    if (!participant) throw new ForbiddenException(msg("err-040"));
 
     const questionIds = parseIds(session.liveTest.questionIds);
     if (!questionIds.includes(questionId)) {
-      throw new BadRequestException("Savol bu jonli testga tegishli emas");
+      throw new BadRequestException(msg("err-041"));
     }
     const option = await this.prisma.option.findFirst({
       where: { id: optionId, questionId, isDeleted: false },
     });
-    if (!option) throw new BadRequestException("Variant topilmadi");
+    if (!option) throw new BadRequestException(msg("err-003"));
 
     const perQ = session.liveTest.perQuestionSeconds;
     const timedOut =
@@ -257,7 +258,7 @@ export class LiveService {
     const participant = await this.prisma.liveParticipant.findUnique({
       where: { sessionId_userId: { sessionId, userId } },
     });
-    if (!participant) throw new ForbiddenException("Sessiyaga qo'shilmagansiz");
+    if (!participant) throw new ForbiddenException(msg("err-040"));
     const updated = await this.prisma.liveParticipant.update({
       where: { id: participant.id },
       data: { isCompleted: true },
@@ -268,7 +269,7 @@ export class LiveService {
   /** Sessiya leaderboard'i (ball bo'yicha saralangan, rank bilan). */
   async leaderboard(sessionId: string) {
     const session = await this.prisma.liveSession.findUnique({ where: { id: sessionId } });
-    if (!session) throw new NotFoundException("Sessiya topilmadi");
+    if (!session) throw new NotFoundException(msg("err-038"));
     const rows = await this.prisma.liveParticipant.findMany({
       where: { sessionId },
       include: { user: true },
@@ -305,10 +306,10 @@ export class LiveService {
       select: { role: true },
     });
     if (user?.role !== "admin" && user?.role !== "superadmin") {
-      throw new ForbiddenException("Sessiyani faqat administrator tugatishi mumkin");
+      throw new ForbiddenException(msg("err-042"));
     }
     const session = await this.prisma.liveSession.findUnique({ where: { id: sessionId } });
-    if (!session) throw new NotFoundException("Sessiya topilmadi");
+    if (!session) throw new NotFoundException(msg("err-038"));
     await this.prisma.liveSession.update({
       where: { id: sessionId },
       data: { status: "finished", finishedAt: new Date() },

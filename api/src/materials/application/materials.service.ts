@@ -5,6 +5,7 @@ import { STORAGE_PROVIDER, StorageProvider } from "../../shared/domain/storage/s
 import { verifyToken } from "../../shared/domain/storage/signing";
 import { canAccessMaterial } from "../domain/access";
 import { TelegramGateService } from "../infrastructure/telegram-gate.service";
+import { msg } from "../../shared/infrastructure/i18n/request-locale";
 
 /** Express Response'ning bizga kerak bo'lgan minimal qismi (express type'siz). */
 export interface HttpResponseLike extends Writable {
@@ -87,7 +88,7 @@ export class MaterialsService {
         },
       },
     });
-    if (!module) throw new NotFoundException("Material moduli topilmadi");
+    if (!module) throw new NotFoundException(msg("err-043"));
     return {
       id: module.id,
       name: tr(module.translations, lang)?.name ?? "",
@@ -128,7 +129,7 @@ export class MaterialsService {
         },
       },
     });
-    if (!topic) throw new NotFoundException("Mavzu topilmadi");
+    if (!topic) throw new NotFoundException(msg("err-014"));
     const hasAccess = canAccessMaterial(topic.module, user);
     const isAdmin = user.role === "admin" || user.role === "superadmin";
     // [gibrid] Kanal a'zoligini faqat KERAK bo'lsa bir marta hisoblaymiz (channel-gated fayl
@@ -178,7 +179,7 @@ export class MaterialsService {
   async deliverToTelegram(userId: string, fileId: string): Promise<{ delivered: boolean }> {
     const { file, name } = await this.loadFileForUser(userId, fileId);
     if (file.deliverVia !== "telegram" || !file.telegramFileId) {
-      throw new NotFoundException("Bu fayl Telegram orqali yetkazilmaydi");
+      throw new NotFoundException(msg("err-050"));
     }
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -210,7 +211,7 @@ export class MaterialsService {
   async getDownloadUrl(userId: string, fileId: string) {
     const { file } = await this.loadFileForUser(userId, fileId);
     if (!file.storageKey) {
-      throw new NotFoundException("Fayl hali yuklanmagan");
+      throw new NotFoundException(msg("err-051"));
     }
     return {
       fileId: file.id,
@@ -234,14 +235,14 @@ export class MaterialsService {
   ) {
     const secret = process.env.JWT_SECRET || "dev-insecure-secret-change-me";
     if (!token || !verifyToken(fileId, userId, token, secret)) {
-      throw new ForbiddenException("Token noto'g'ri yoki eskirgan");
+      throw new ForbiddenException(msg("err-052"));
     }
     const { file, name } = await this.loadFileForUser(userId, fileId);
     // [A4/O13] Fayl diskda mavjudligini header YUBORISHDAN OLDIN tekshiramiz:
     // yo'q bo'lsa toza 404 (500-alert spam'i emas). Real hajm HTTP uchun ham kerak.
     const realSize = file.storageKey ? await this.storage.size(file.storageKey) : null;
     if (realSize === null) {
-      throw new NotFoundException("Fayl mavjud emas");
+      throw new NotFoundException(msg("err-053"));
     }
     const mime =
       file.mimeType ??
@@ -339,7 +340,7 @@ export class MaterialsService {
         topic: { include: { module: true } },
       },
     });
-    if (!file) throw new NotFoundException("Fayl topilmadi");
+    if (!file) throw new NotFoundException(msg("err-049"));
     // [gibrid] Kirish gate'i FAYL darajasida:
     //  - gate="channel" (video): admin YOKI premium YOKI kanal a'zosi — modul bepul bo'lsa
     //    ham video MAXSUS gated (bepul tier avtomatik ochmaydi).
@@ -350,7 +351,7 @@ export class MaterialsService {
         ? isAdmin || user.isPremium || (await this.telegramGate.isChannelMember(user.telegramId))
         : canAccessMaterial(file.topic.module, user);
     if (!allowed) {
-      throw new ForbiddenException("Ushbu materialga kirish yopiq (premium yoki kanal a'zoligi)");
+      throw new ForbiddenException(msg("err-054"));
     }
     const name =
       file.translations.find((x) => x.lang === "uz")?.name ?? file.translations[0]?.name ?? file.id;
