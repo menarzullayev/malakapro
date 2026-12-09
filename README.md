@@ -1,42 +1,46 @@
 # Malaka Pro — @MalakaProBot
 
-Menejerlik / direktorlik **sertifikat test platformasi** (Telegram Bot + Mini App).
-Ta'lim menejerlari uchun ko'p tilli super-app: testlar, simulyatorlar, darslar, jonli musobaqalar, sertifikat.
+Sertifikat test platformasi (Telegram bot + Mini App) for school and kindergarten managers: tests, simulators,
+lessons, live duels, certificates. Languages: uz (default), ru, en.
 
-## Stack (Node/TS unified)
-| Qatlam | Texnologiya |
-|---|---|
-| Bot | **grammY** (TypeScript) — polling/webhook dual-mode |
-| Backend | **NestJS** + **Socket.IO gateway** — Mini App API, REST, real-time (live) |
-| Auth | Telegram **initData → HMAC → JWT** (access + refresh) |
-| DB | **PostgreSQL** + Prisma/TypeORM (i18n tarjima jadvallari) |
-| Cache/Realtime | **Redis** |
-| Mini App | **React 18 + Vite** (TMA) — yangi UI/UX |
-| Umumiy | **packages/shared** — bot+api+webapp umumiy TS tiplar |
-| Deploy | HestiaCP jail + supervisord + cloudflared |
-
-## Tuzilma (monorepo)
+## Structure
 ```
-malakapro/
-├── bot/              grammY (TS) bot
-├── api/              NestJS + Socket.IO
-├── webapp/           React + Vite Mini App
-├── packages/shared/  umumiy TS tiplar
-├── db/               PostgreSQL sxema + migratsiya
-├── content/          BIZNING original kontent
-├── docs/             10-bosqichli hujjatlar (zero→production)
-├── infra/            deploy config
-└── scripts/          yordamchi skriptlar
+bot/              grammY bot (TypeScript); messages from Fluent locales (bot/src/i18n/locales/<lang>/bot.ftl)
+api/              NestJS API (TypeScript); L3 layout per feature: presentation / application / domain / infrastructure
+api/locales/      API messages (Fluent, err-NNN keys in uz, ru, en)
+api/prisma/       Prisma schema (SQLite source; PostgreSQL and MySQL schemas generated) and migrations per provider
+webapp/           React + Vite Mini App (its own i18n)
+packages/shared/  types and constants shared by bot, api and webapp
+docs/             planning docs and ADRs (docs/README.md)
 ```
 
-## Prinsiplar
-- **O'z kontentimiz** — uchinchi tomon savol-banki ko'chirilmaydi.
-- **Adolat:** `is_correct` submit'gача client'ga **hech qachon** yuborilmaydi (server-side scoring).
-- **i18n-first:** uz default + ru/en → 100+ til (global).
-- **Production-first** — MVP-minimalizm yo'q, barcha modullar.
+## Run locally
+```bash
+pnpm install
+pnpm --filter @malakapro/api prisma:generate   # Prisma client for the DATABASE_URL provider
+pnpm test                                      # unit and e2e (SQLite by default)
+pnpm lint && pnpm typecheck && pnpm format:check
+```
 
-## Hujjatlar
-To'liq rejalashtirish: [`docs/`](docs/README.md) — 01-vision … 10-operations + ADR jurnali.
+## Database
+`DATABASE_URL` selects the database (0008.43): `file:` for SQLite, `postgresql://` for PostgreSQL 18,
+`mysql://` for MySQL 8.4 (MariaDB adapter). The schema and migrations follow the URL. After changing
+`api/prisma/schema.prisma`, run `node api/prisma/gen-schemas.mjs` (the derived schemas are checked in CI).
 
-## Holat
-🟢 Rejalashtirish (docs) davom etmoqda. Keyin: DB sxema + auth skeleti + bot/webapp.
+## Configuration
+Variable names are in `.env.example`; values are never committed. Secrets are stored as sops-encrypted
+`*.enc.env` files (see `docs/ops/secrets.md`). Optional:
+- `OPS_PORT`: `/health`, `/ready`, `/metrics` on 127.0.0.1 (off when unset).
+- `SENTRY_DSN`: error reporting with scrubbed events (off when unset).
+
+## Documentation
+Planning and architecture: [`docs/`](docs/README.md). Working rules for agents and contributors: [`AGENTS.md`](AGENTS.md).
+Security reports: [`SECURITY.md`](SECURITY.md).
+
+## Principles
+- Our own content only: no third-party question bank is copied.
+- Fairness: `is_correct` is never sent to the client before the answer is final (server-side scoring).
+- i18n-first: uz default, ru and en through Fluent.
+
+## Status
+Rollout to the 0007 engineering standard: tooling, layers, database matrix, observability, i18n and docs.
