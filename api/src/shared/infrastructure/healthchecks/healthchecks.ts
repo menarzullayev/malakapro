@@ -19,7 +19,9 @@ export function startHealthchecks(opts: HeartbeatOptions): (() => void) | undefi
   const base = `https://hc-ping.com/${opts.key}/${opts.slug}`;
   const fetchFn = opts.fetchFn ?? ((url, init) => fetch(url, init));
   const send = (path: string): Promise<unknown> =>
-    fetchFn(`${base}${path}`, { signal: AbortSignal.timeout(PING_TIMEOUT_MS) }).catch(() => undefined);
+    fetchFn(`${base}${path}`, { signal: AbortSignal.timeout(PING_TIMEOUT_MS) }).catch(
+      () => undefined,
+    );
   void send("/start?create=1");
   const timer = setInterval(() => {
     void opts
