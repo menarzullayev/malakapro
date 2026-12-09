@@ -12,6 +12,8 @@ import { ResponseInterceptor } from "./shared/presentation/response.interceptor"
 import { ReengageService } from "./user/application/reengage.service";
 import { AllExceptionsFilter } from "./shared/presentation/exception.filter";
 import { logger } from "./shared/infrastructure/logger";
+import { PrismaService } from "./shared/infrastructure/prisma/prisma.service";
+import { startOpsServer } from "./shared/infrastructure/ops/ops-server";
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -41,5 +43,20 @@ async function bootstrap() {
   // [№14] Re-engagement soatlik tsikli (REENGAGE_ENABLED=1 bo'lganda)
   app.get(ReengageService).start();
   logger.info("api_started", { port });
+  // Ops server (0008.22): /health, /ready, /metrics on 127.0.0.1. Only when OPS_PORT is set:
+  // the e2e suite starts many servers on one host, so there is no default port.
+  const opsPort = process.env.OPS_PORT;
+  if (opsPort) {
+    const prisma = app.get(PrismaService);
+    await startOpsServer({
+      port: Number(opsPort),
+      version: process.env.APP_VERSION ?? "dev",
+      ready: async () => {
+        await prisma.$queryRaw`SELECT 1`;
+        return true;
+      },
+    });
+    logger.info("ops_started", { port: Number(opsPort) });
+  }
 }
 void bootstrap();
