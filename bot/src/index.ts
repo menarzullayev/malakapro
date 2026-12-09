@@ -3,7 +3,8 @@ import { resolve } from "path";
 config({ path: resolve(__dirname, "../../.env") });
 
 import { closeSync, openSync, utimesSync } from "fs";
-import { Bot, InlineKeyboard } from "grammy";
+import { Bot, Context, InlineKeyboard } from "grammy";
+import { I18n, I18nFlavor } from "@grammyjs/i18n";
 
 /**
  * Heartbeat — jarayon PID-namespace tufayli jaildan `ps` bilan ko'rinmaydi.
@@ -44,7 +45,12 @@ const ADMIN_IDS = new Set(
     .filter(Boolean),
 );
 
-const bot = new Bot(token);
+const bot = new Bot<Context & I18nFlavor>(token);
+
+// Fluent messages (0007.16): uz by default; Telegram's language_code picks ru or en.
+const i18n = new I18n({ defaultLocale: "uz" });
+i18n.loadLocalesDirSync(resolve(__dirname, "../locales"));
+bot.use(i18n.middleware());
 
 /**
  * [№14] Deep-link payloadlari: `/start <target>` (re-engagement xabarlaridagi
@@ -54,10 +60,10 @@ const bot = new Bot(token);
  * Target Mini App'ga URL query (`?p=`) orqali uzatiladi.
  */
 const START_TARGETS: Record<string, string> = {
-  tests: "📝 Testlarga o'tish",
-  live: "⚡️ Jonli testga o'tish",
-  review: "🔁 Takrorlashni boshlash",
-  psycho: "🧭 Profil o'yinini ochish",
+  tests: "target-tests",
+  live: "target-live",
+  review: "target-review",
+  psycho: "target-psycho",
 };
 
 /** `?p=<target>` ni xavfsiz qo'shadi (yo'l/slash normallashtiriladi). */
@@ -87,24 +93,16 @@ bot.command("start", async (ctx) => {
   const payload = (ctx.match ?? "").trim();
   // [referral] `ref_<id>` — do'st taklif havolasi: Mini App'ga ?ref= bilan uzatamiz.
   if (payload.startsWith("ref_")) {
-    await ctx.reply(
-      "🎁 Do'stingiz sizni <b>Malaka Pro</b>'ga taklif qildi!\n\nBoshlash uchun tugmani bosing 👇",
-      {
-        parse_mode: "HTML",
-        reply_markup: new InlineKeyboard().webApp(
-          "🚀 Malaka Pro'ni ochish",
-          appUrlWithRef(payload),
-        ),
-      },
-    );
+    await ctx.reply(ctx.t("referral-invite"), {
+      parse_mode: "HTML",
+      reply_markup: new InlineKeyboard().webApp(ctx.t("open-app"), appUrlWithRef(payload)),
+    });
     return;
   }
   const target = Object.hasOwn(START_TARGETS, payload) ? payload : "";
   const url = appUrlWith(target);
-  const label = target ? START_TARGETS[target] : "🚀 Malaka Pro'ni ochish";
-  const text = target
-    ? "Davom etamizmi? Quyidagi tugma sizni to'g'ridan-to'g'ri kerakli bo'limga olib boradi 👇"
-    : "Assalomu alaykum! <b>Malaka Pro</b> — ta'lim menejerlari uchun super-app.\n\nMini App'ni ochish uchun tugmani bosing 👇";
+  const label = target ? ctx.t(START_TARGETS[target]) : ctx.t("open-app");
+  const text = target ? ctx.t("start-continue") : ctx.t("start-default");
   await ctx.reply(text, {
     parse_mode: "HTML",
     reply_markup: new InlineKeyboard().webApp(label, url),
@@ -147,11 +145,7 @@ bot.on(
             : "document";
     }
     if (!fileId) return;
-    await ctx.reply(
-      `📎 <b>Telegram file_id</b> (turi: <b>${type}</b>):\n<code>${fileId}</code>\n\n` +
-        `Mini App → Admin → Materiallar → mavzu → "Telegram media qo'shish"ga joylang.`,
-      { parse_mode: "HTML" },
-    );
+    await ctx.reply(ctx.t("admin-file-id", { type, fileId }), { parse_mode: "HTML" });
   },
 );
 

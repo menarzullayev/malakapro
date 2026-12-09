@@ -9,7 +9,11 @@ export default defineConfig({
     fileParallelism: !sharedDb,
     testTimeout: 60_000,
     hookTimeout: 60_000,
-    include: ["api/test/**/*.test.mjs", "packages/shared/test/**/*.test.mjs"],
+    include: [
+      "api/test/**/*.test.mjs",
+      "packages/shared/test/**/*.test.mjs",
+      "bot/test/**/*.test.mjs",
+    ],
     // Seeds prisma/e2e-seed.db for the e2e tests (they skip without it).
     globalSetup: ["./api/test/global-setup.mjs"],
     coverage: {
