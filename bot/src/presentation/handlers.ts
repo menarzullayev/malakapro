@@ -1,0 +1,41 @@
+import { InlineKeyboard, type Bot } from "grammy";
+import { planStartReply } from "../application/start-reply";
+import { planUploadReply } from "../application/upload-reply";
+import type { BotContext } from "./context";
+
+export interface HandlerOptions {
+  webAppUrl: string;
+  /** Telegram ids that get the file_id reply for uploaded media. */
+  adminIds: ReadonlySet<string>;
+}
+
+/** Registers /start, the admin media reply and the error log on the bot. */
+export function registerHandlers(bot: Bot<BotContext>, opts: HandlerOptions): void {
+  bot.command("start", async (ctx) => {
+    const reply = planStartReply((ctx.match ?? "").trim(), opts.webAppUrl);
+    await ctx.reply(ctx.t(reply.text), {
+      parse_mode: "HTML",
+      reply_markup: new InlineKeyboard().webApp(ctx.t(reply.button), reply.url),
+    });
+  });
+
+  /**
+   * [gibrid] Admin media (video/audio/photo/document) yuborsa — Telegram file_id'ni
+   * qaytaradi. Admin uni Mini App admin panelida "Telegram media qo'shish"ga joylaydi
+   * (katta video o'z serverimizda saqlanmaydi). Oddiy foydalanuvchiga file_id BERILMAYDI.
+   */
+  bot.on(
+    ["message:video", "message:audio", "message:voice", "message:photo", "message:document"],
+    async (ctx) => {
+      const upload = planUploadReply(ctx.from?.id, opts.adminIds, ctx.message);
+      if (!upload) return;
+      await ctx.reply(ctx.t("admin-file-id", { type: upload.type, fileId: upload.fileId }), {
+        parse_mode: "HTML",
+      });
+    },
+  );
+
+  bot.catch((err) => {
+    console.error("[malakapro-bot] error", err.error);
+  });
+}

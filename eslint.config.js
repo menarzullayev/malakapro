@@ -87,8 +87,9 @@ export default defineConfig(
     rules: { "@typescript-eslint/no-require-imports": "off" },
   },
   {
-    // 0007 L3 layers and module boundaries (eslint-rules/layers.mjs, tested in api/test/layers-rule.test.mjs).
-    files: ["api/src/**/*.ts"],
+    // 0007 L3 layers and module boundaries (eslint-rules/layers.mjs, tested in api/test/layers-rule.test.mjs
+    // and bot/test/layers-rule.test.mjs).
+    files: ["api/src/**/*.ts", "bot/src/**/*.ts"],
     plugins: { local: { rules: { layers } } },
     rules: { "local/layers": "error" },
   },
