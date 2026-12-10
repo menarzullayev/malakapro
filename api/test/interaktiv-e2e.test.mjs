@@ -122,7 +122,7 @@ test("Interaktiv: duel idempotentlik, opponentId rad, sim finish guard, session 
     if (anySession) {
       // to'g'ridan-to'g'ri REST endpoint yo'q (socket orqali); DB holatini tekshiramiz —
       // oddiy user roli 'user' ekanini tasdiqlaymiz (endSession service uni rad etadi).
-      const me = await prisma.user.findFirst({ where: { telegramId: 999000401 } });
+      const me = await prisma.user.findFirst({ where: { telegramId: "999000401" } });
       assert.notEqual(
         me.role,
         "admin",

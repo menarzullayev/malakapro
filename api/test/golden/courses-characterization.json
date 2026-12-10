@@ -1,0 +1,580 @@
+{
+  "admin.courses.create.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "id": "<uuid>",
+        "lessonsCount": 2
+      },
+      "message": "OK"
+    }
+  },
+  "admin.courses.create.wrongRole": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Ruxsat yo'q (admin talab qilinadi)"
+    }
+  },
+  "admin.courses.create.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "admin.courses.createPremium.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "id": "<uuid>",
+        "lessonsCount": 1
+      },
+      "message": "OK"
+    }
+  },
+  "admin.courses.list": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": [
+        {
+          "id": "<uuid>",
+          "title": "Free course",
+          "category": "characterization",
+          "tier": "free",
+          "isPremium": false,
+          "isDemo": false,
+          "lessonsCount": 2
+        },
+        {
+          "id": "<uuid>",
+          "title": "Premium course",
+          "category": "characterization",
+          "tier": "pro",
+          "isPremium": true,
+          "isDemo": false,
+          "lessonsCount": 1
+        }
+      ],
+      "message": "OK"
+    }
+  },
+  "admin.courses.list.wrongRole": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Ruxsat yo'q (admin talab qilinadi)"
+    }
+  },
+  "admin.courses.patch.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "updated": true
+      },
+      "message": "OK"
+    }
+  },
+  "admin.courses.patch.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Kurs topilmadi"
+    }
+  },
+  "admin.courses.patch.wrongRole": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Ruxsat yo'q (admin talab qilinadi)"
+    }
+  },
+  "admin.lessons.add.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "id": "<uuid>"
+      },
+      "message": "OK"
+    }
+  },
+  "admin.lessons.add.unknownCourse": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Kurs topilmadi"
+    }
+  },
+  "admin.lessons.add.wrongRole": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Ruxsat yo'q (admin talab qilinadi)"
+    }
+  },
+  "admin.lessons.patch.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "updated": true
+      },
+      "message": "OK"
+    }
+  },
+  "admin.lessons.patch.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Dars topilmadi"
+    }
+  },
+  "admin.lessons.delete.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "deleted": true
+      },
+      "message": "OK"
+    }
+  },
+  "admin.lessons.delete.wrongRole": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Ruxsat yo'q (admin talab qilinadi)"
+    }
+  },
+  "courses.list": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": [
+        {
+          "id": "<uuid>",
+          "title": "Free course",
+          "description": "Free description",
+          "category": "characterization",
+          "tier": "free",
+          "isPremium": false,
+          "isDemo": true,
+          "lessonsCount": 2,
+          "completedCount": 0,
+          "percentage": 0
+        },
+        {
+          "id": "<uuid>",
+          "title": "Premium course",
+          "description": "",
+          "category": "characterization",
+          "tier": "pro",
+          "isPremium": true,
+          "isDemo": false,
+          "lessonsCount": 1,
+          "completedCount": 0,
+          "percentage": 0
+        }
+      ],
+      "message": "OK"
+    }
+  },
+  "courses.list.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "courses.get.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "title": "Free course",
+        "description": "Free description",
+        "category": "characterization",
+        "tier": "free",
+        "isPremium": false,
+        "isDemo": true,
+        "lessonsCount": 2,
+        "lessons": [
+          {
+            "id": "<uuid>",
+            "title": "Lesson with steps",
+            "order": 1,
+            "tier": "free",
+            "completed": false
+          },
+          {
+            "id": "<uuid>",
+            "title": "Plain lesson",
+            "order": 2,
+            "tier": "free",
+            "completed": false
+          }
+        ]
+      },
+      "message": "OK"
+    }
+  },
+  "courses.get.ruFallsBackToUz": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "title": "Free course",
+        "description": "Free description",
+        "category": "characterization",
+        "tier": "free",
+        "isPremium": false,
+        "isDemo": true,
+        "lessonsCount": 2,
+        "lessons": [
+          {
+            "id": "<uuid>",
+            "title": "Lesson with steps",
+            "order": 1,
+            "tier": "free",
+            "completed": false
+          },
+          {
+            "id": "<uuid>",
+            "title": "Plain lesson",
+            "order": 2,
+            "tier": "free",
+            "completed": false
+          }
+        ]
+      },
+      "message": "OK"
+    }
+  },
+  "courses.get.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Kurs topilmadi"
+    }
+  },
+  "courses.get.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "courses.progress.beforeComplete": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": [
+        {
+          "courseId": "<uuid>",
+          "total": 1,
+          "completed": 0,
+          "percentage": 0
+        },
+        {
+          "courseId": "<uuid>",
+          "total": 2,
+          "completed": 0,
+          "percentage": 0
+        }
+      ],
+      "message": "OK"
+    }
+  },
+  "courses.progress.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "lessons.get.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "courseId": "<uuid>",
+        "title": "Lesson with steps",
+        "body": "Body text",
+        "steps": [
+          {
+            "type": "text",
+            "text": "Step one"
+          }
+        ],
+        "order": 1,
+        "tier": "free",
+        "status": null,
+        "progressPercent": 0
+      },
+      "message": "OK"
+    }
+  },
+  "lessons.get.plainBody": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "courseId": "<uuid>",
+        "title": "Plain lesson",
+        "body": "Second",
+        "order": 2,
+        "tier": "free",
+        "status": null,
+        "progressPercent": 0
+      },
+      "message": "OK"
+    }
+  },
+  "lessons.get.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Dars topilmadi"
+    }
+  },
+  "lessons.get.paywall": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Bu dars premium — tarifni yangilang"
+    }
+  },
+  "lessons.get.paywall.premiumUser": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "courseId": "<uuid>",
+        "title": "Premium lesson",
+        "body": "Paid",
+        "order": 1,
+        "tier": "free",
+        "status": null,
+        "progressPercent": 0
+      },
+      "message": "OK"
+    }
+  },
+  "lessons.get.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "lessonAttempts.start.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "attemptId": "<uuid>",
+        "lessonId": "<uuid>",
+        "status": "in_progress",
+        "progressPercent": 0,
+        "startedAt": "<date>"
+      },
+      "message": "OK"
+    }
+  },
+  "lessonAttempts.start.again": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "attemptId": "<uuid>",
+        "lessonId": "<uuid>",
+        "status": "in_progress",
+        "progressPercent": 0,
+        "startedAt": "<date>"
+      },
+      "message": "OK"
+    }
+  },
+  "lessonAttempts.start.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Dars topilmadi"
+    }
+  },
+  "lessonAttempts.start.paywall": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Bu dars premium — tarifni yangilang"
+    }
+  },
+  "lessonAttempts.start.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "lessonAttempts.get.afterStart": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "courseId": "<uuid>",
+        "title": "Lesson with steps",
+        "body": "Body text",
+        "steps": [
+          {
+            "type": "text",
+            "text": "Step one"
+          }
+        ],
+        "order": 1,
+        "tier": "free",
+        "status": "in_progress",
+        "progressPercent": 0
+      },
+      "message": "OK"
+    }
+  },
+  "lessonAttempts.complete.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "attemptId": "<uuid>",
+        "lessonId": "<uuid>",
+        "status": "completed",
+        "progressPercent": 100,
+        "finishedAt": "<date>"
+      },
+      "message": "OK"
+    }
+  },
+  "lessonAttempts.complete.again": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "attemptId": "<uuid>",
+        "lessonId": "<uuid>",
+        "status": "completed",
+        "progressPercent": 100,
+        "finishedAt": "<date>"
+      },
+      "message": "OK"
+    }
+  },
+  "lessonAttempts.complete.otherUser": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Forbidden"
+    }
+  },
+  "lessonAttempts.complete.unknown": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Forbidden"
+    }
+  },
+  "lessonAttempts.complete.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "courses.progress.afterComplete": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": [
+        {
+          "courseId": "<uuid>",
+          "total": 1,
+          "completed": 0,
+          "percentage": 0
+        },
+        {
+          "courseId": "<uuid>",
+          "total": 2,
+          "completed": 1,
+          "percentage": 50
+        }
+      ],
+      "message": "OK"
+    }
+  },
+  "courses.get.afterComplete": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "title": "Free course",
+        "description": "Free description",
+        "category": "characterization",
+        "tier": "free",
+        "isPremium": false,
+        "isDemo": true,
+        "lessonsCount": 2,
+        "lessons": [
+          {
+            "id": "<uuid>",
+            "title": "Lesson with steps",
+            "order": 1,
+            "tier": "free",
+            "completed": true
+          },
+          {
+            "id": "<uuid>",
+            "title": "Plain lesson",
+            "order": 2,
+            "tier": "free",
+            "completed": false
+          }
+        ]
+      },
+      "message": "OK"
+    }
+  }
+}

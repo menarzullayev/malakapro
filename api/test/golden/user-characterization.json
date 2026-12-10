@@ -1,0 +1,1449 @@
+{
+  "user.referral": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "code": "ref_<uuid>",
+        "link": "https://t.me/MalakaProBot?start=ref_<uuid>",
+        "count": 0,
+        "rewardDays": 0
+      },
+      "message": "OK"
+    }
+  },
+  "user.stats": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "testsCompleted": 0,
+        "avgPercent": 0,
+        "bestPercent": 0,
+        "simulatorsCompleted": 0,
+        "lessonsCompleted": 0,
+        "certificates": 0,
+        "streak": 0
+      },
+      "message": "OK"
+    }
+  },
+  "user.dailyChallenge": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "completedToday": 0,
+        "target": 1,
+        "done": false
+      },
+      "message": "OK"
+    }
+  },
+  "user.count": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "count": "<number>"
+      },
+      "message": "OK"
+    }
+  },
+  "user.count.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "user.readiness": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "ready": false,
+        "minTests": 3,
+        "testsCompleted": 0
+      },
+      "message": "OK"
+    }
+  },
+  "user.weakTopics": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "ready": false,
+        "minAnswers": 5,
+        "topics": []
+      },
+      "message": "OK"
+    }
+  },
+  "user.weakTopics.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "user.announcements": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": [],
+      "message": "OK"
+    }
+  },
+  "user.announcements.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "user.rank.all": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "rank": "<number>"
+      },
+      "message": "OK"
+    }
+  },
+  "user.rank.week": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "rank": "<number>"
+      },
+      "message": "OK"
+    }
+  },
+  "user.rank.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "user.leaderboard.all": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "period": "all",
+        "leaderboard": []
+      },
+      "message": "OK"
+    }
+  },
+  "user.leaderboard.week": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "period": "week",
+        "leaderboard": []
+      },
+      "message": "OK"
+    }
+  },
+  "user.leaderboard.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "user.referral.claim.unknownCode": {
+    "status": 400,
+    "body": {
+      "status_code": 400,
+      "data": null,
+      "message": "Referral kodi yaroqsiz"
+    }
+  },
+  "user.referral.claim.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "user.notify.get": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "notifyOptOut": false
+      },
+      "message": "OK"
+    }
+  },
+  "user.notify.optOut": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "notifyOptOut": true
+      },
+      "message": "OK"
+    }
+  },
+  "user.notify.get.afterOptOut": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "notifyOptOut": true
+      },
+      "message": "OK"
+    }
+  },
+  "user.notify.optIn": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "notifyOptOut": false
+      },
+      "message": "OK"
+    }
+  },
+  "user.notify.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "user.examDate.get": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "date": null
+      },
+      "message": "OK"
+    }
+  },
+  "user.examDate.set": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "date": "<date>"
+      },
+      "message": "OK"
+    }
+  },
+  "user.examDate.get.afterSet": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "date": "<date>"
+      },
+      "message": "OK"
+    }
+  },
+  "user.examDate.clear": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "date": null
+      },
+      "message": "OK"
+    }
+  },
+  "user.examDate.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "user.groups.me.none": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "group": null
+      },
+      "message": "OK"
+    }
+  },
+  "user.groups.create.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "id": "<uuid>",
+        "name": "Characterization team",
+        "code": "<code>"
+      },
+      "message": "OK"
+    }
+  },
+  "user.groups.join.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "id": "<uuid>",
+        "name": "Characterization team",
+        "code": "<code>",
+        "joined": true
+      },
+      "message": "OK"
+    }
+  },
+  "user.groups.me.member": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "group": {
+          "id": "<uuid>",
+          "name": "Characterization team",
+          "code": null,
+          "isOwner": false,
+          "memberCount": 2,
+          "totalScore": 0,
+          "division": null,
+          "nextDivisionAt": null
+        },
+        "members": [
+          {
+            "userId": "<uuid>",
+            "fullName": "UsrFirst",
+            "score": 0
+          },
+          {
+            "userId": "<uuid>",
+            "fullName": "UsrSecond",
+            "score": 0
+          }
+        ]
+      },
+      "message": "OK"
+    }
+  },
+  "user.groups.create.again": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "id": "<uuid>",
+        "name": "Second team",
+        "code": "<code>"
+      },
+      "message": "OK"
+    }
+  },
+  "user.groups.join.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Jamoa topilmadi"
+    }
+  },
+  "user.groups.leaderboard": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "groups": [
+          {
+            "id": "<uuid>",
+            "name": "Characterization team",
+            "memberCount": 2,
+            "totalScore": 0
+          },
+          {
+            "id": "<uuid>",
+            "name": "Second team",
+            "memberCount": 1,
+            "totalScore": 0
+          }
+        ]
+      },
+      "message": "OK"
+    }
+  },
+  "user.groups.leave.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Jamoa topilmadi"
+    }
+  },
+  "user.groups.leave.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "left": true
+      },
+      "message": "OK"
+    }
+  },
+  "user.groups.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "user.path.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "module": {
+          "id": "<uuid>",
+          "name": "Bog'cha rahbariyati"
+        },
+        "nodes": [
+          {
+            "kind": "material",
+            "id": "<uuid>",
+            "title": "Bog'cha metodik resurslari",
+            "state": "premium",
+            "meta": "1"
+          },
+          {
+            "kind": "test",
+            "id": "<uuid>",
+            "title": "Bog'cha metodisti bilimi",
+            "state": "active"
+          },
+          {
+            "kind": "simulator",
+            "id": "<uuid>",
+            "title": "Direktor kuni",
+            "state": "locked"
+          }
+        ],
+        "progress": 0
+      },
+      "message": "OK"
+    }
+  },
+  "user.path.unknownModule": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "module": null,
+        "nodes": [],
+        "progress": 0
+      },
+      "message": "OK"
+    }
+  },
+  "user.path.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "user.quests": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "quests": [
+          {
+            "key": "finish_test",
+            "target": 1,
+            "progress": 0,
+            "done": false
+          },
+          {
+            "key": "answer_10",
+            "target": 10,
+            "progress": 0,
+            "done": false
+          },
+          {
+            "key": "review_5",
+            "target": 5,
+            "progress": 0,
+            "done": false
+          }
+        ],
+        "allDone": false,
+        "claimed": false,
+        "claimable": false,
+        "streak": 0,
+        "rewardIn": 7,
+        "rewardDays": 7
+      },
+      "message": "OK"
+    }
+  },
+  "user.quests.claim.nothing": {
+    "status": 400,
+    "body": {
+      "status_code": 400,
+      "data": null,
+      "message": "Barcha vazifalar bajarilmagan"
+    }
+  },
+  "user.quests.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "user.freeze.status": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "weeklyLeft": 1,
+        "bonus": 0
+      },
+      "message": "OK"
+    }
+  },
+  "user.freeze.use.none": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "frozen": "2026-12-09",
+        "source": "weekly"
+      },
+      "message": "OK"
+    }
+  },
+  "user.calendar": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "days": [
+          {
+            "day": "2026-09-18",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-09-19",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-09-20",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-09-21",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-09-22",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-09-23",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-09-24",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-09-25",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-09-26",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-09-27",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-09-28",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-09-29",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-09-30",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-01",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-02",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-03",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-04",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-05",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-06",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-07",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-08",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-09",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-10",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-11",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-12",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-13",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-14",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-15",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-16",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-17",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-18",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-19",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-20",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-21",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-22",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-23",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-24",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-25",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-26",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-27",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-28",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-29",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-30",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-31",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-01",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-02",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-03",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-04",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-05",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-06",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-07",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-08",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-09",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-10",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-11",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-12",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-13",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-14",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-15",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-16",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-17",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-18",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-19",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-20",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-21",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-22",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-23",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-24",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-25",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-26",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-27",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-28",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-29",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-30",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-12-01",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-12-02",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-12-03",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-12-04",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-12-05",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-12-06",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-12-07",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-12-08",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-12-09",
+            "count": 0,
+            "frozen": true
+          },
+          {
+            "day": "2026-12-10",
+            "count": 0,
+            "frozen": false
+          }
+        ],
+        "activeDays": 0
+      },
+      "message": "OK"
+    }
+  },
+  "user.calendar.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "user.quests.third": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "quests": [
+          {
+            "key": "finish_test",
+            "target": 1,
+            "progress": 0,
+            "done": false
+          },
+          {
+            "key": "answer_10",
+            "target": 10,
+            "progress": 0,
+            "done": false
+          },
+          {
+            "key": "review_5",
+            "target": 5,
+            "progress": 0,
+            "done": false
+          }
+        ],
+        "allDone": false,
+        "claimed": false,
+        "claimable": false,
+        "streak": 0,
+        "rewardIn": 7,
+        "rewardDays": 7
+      },
+      "message": "OK"
+    }
+  },
+  "user.calendar.third": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "days": [
+          {
+            "day": "2026-09-18",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-09-19",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-09-20",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-09-21",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-09-22",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-09-23",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-09-24",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-09-25",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-09-26",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-09-27",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-09-28",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-09-29",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-09-30",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-01",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-02",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-03",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-04",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-05",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-06",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-07",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-08",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-09",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-10",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-11",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-12",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-13",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-14",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-15",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-16",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-17",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-18",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-19",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-20",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-21",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-22",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-23",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-24",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-25",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-26",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-27",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-28",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-29",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-30",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-10-31",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-01",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-02",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-03",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-04",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-05",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-06",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-07",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-08",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-09",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-10",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-11",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-12",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-13",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-14",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-15",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-16",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-17",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-18",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-19",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-20",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-21",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-22",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-23",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-24",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-25",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-26",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-27",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-28",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-29",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-11-30",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-12-01",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-12-02",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-12-03",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-12-04",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-12-05",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-12-06",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-12-07",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-12-08",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-12-09",
+            "count": 0,
+            "frozen": false
+          },
+          {
+            "day": "2026-12-10",
+            "count": 0,
+            "frozen": false
+          }
+        ],
+        "activeDays": 0
+      },
+      "message": "OK"
+    }
+  }
+}

@@ -1,0 +1,488 @@
+{
+  "admin.tests.create.forLive": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "id": "<uuid>",
+        "questionCount": 2
+      },
+      "message": "OK"
+    }
+  },
+  "admin.tests.activate.forLive": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "updated": true
+      },
+      "message": "OK"
+    }
+  },
+  "admin.live.create.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "id": "<uuid>",
+        "questionCount": 2
+      },
+      "message": "OK"
+    }
+  },
+  "admin.live.create.wrongRole": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Ruxsat yo'q (admin talab qilinadi)"
+    }
+  },
+  "admin.live.create.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "admin.live.list": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": [
+        {
+          "id": "<uuid>",
+          "name": "Characterization live",
+          "scheduledTime": null,
+          "tier": "free",
+          "isPremium": false,
+          "isActive": true,
+          "questionCount": 2,
+          "sessionCount": 0
+        }
+      ],
+      "message": "OK"
+    }
+  },
+  "admin.live.list.wrongRole": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Ruxsat yo'q (admin talab qilinadi)"
+    }
+  },
+  "admin.live.patch.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "updated": true
+      },
+      "message": "OK"
+    }
+  },
+  "admin.live.patch.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Jonli test topilmadi"
+    }
+  },
+  "admin.live.patch.wrongRole": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Ruxsat yo'q (admin talab qilinadi)"
+    }
+  },
+  "live.list": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": [
+        {
+          "id": "<uuid>",
+          "name": "Characterization live",
+          "description": "Live",
+          "scheduledTime": null,
+          "timeLimitMinutes": 10,
+          "basePoints": 150,
+          "tier": "free",
+          "isPremium": false,
+          "questionCount": 2,
+          "perQuestionSeconds": 30,
+          "sessionStatus": null,
+          "participantCount": 0
+        }
+      ],
+      "message": "OK"
+    }
+  },
+  "live.list.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "live.get.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "name": "Characterization live",
+        "description": "Live",
+        "scheduledTime": null,
+        "timeLimitMinutes": 10,
+        "basePoints": 150,
+        "tier": "free",
+        "isPremium": false,
+        "perQuestionSeconds": 30,
+        "sessionStatus": null,
+        "participantCount": 0,
+        "questions": [
+          {
+            "id": "<uuid>",
+            "content": "Live one",
+            "points": 1,
+            "options": [
+              {
+                "id": "<uuid>",
+                "text": "Right",
+                "order": 1
+              },
+              {
+                "id": "<uuid>",
+                "text": "Wrong",
+                "order": 2
+              }
+            ]
+          },
+          {
+            "id": "<uuid>",
+            "content": "Live two",
+            "points": 1,
+            "options": [
+              {
+                "id": "<uuid>",
+                "text": "Right",
+                "order": 1
+              },
+              {
+                "id": "<uuid>",
+                "text": "Wrong",
+                "order": 2
+              }
+            ]
+          }
+        ]
+      },
+      "message": "OK"
+    }
+  },
+  "live.get.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Jonli test topilmadi"
+    }
+  },
+  "live.get.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "live.join.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "sessionId": "<uuid>",
+        "liveTestId": "<uuid>",
+        "status": "active",
+        "participantId": "<uuid>",
+        "score": 0,
+        "isCompleted": false
+      },
+      "message": "OK"
+    }
+  },
+  "live.join.again": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "sessionId": "<uuid>",
+        "liveTestId": "<uuid>",
+        "status": "active",
+        "participantId": "<uuid>",
+        "score": 0,
+        "isCompleted": false
+      },
+      "message": "OK"
+    }
+  },
+  "live.join.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Jonli test topilmadi"
+    }
+  },
+  "live.join.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "live.leaderboard.test": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "sessionId": "<uuid>",
+        "status": "active",
+        "leaderboard": [
+          {
+            "userId": "<uuid>",
+            "fullName": "LivAlice",
+            "score": 0,
+            "isCompleted": false,
+            "rank": 1
+          }
+        ]
+      },
+      "message": "OK"
+    }
+  },
+  "live.leaderboard.test.unknown": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "sessionId": null,
+        "status": null,
+        "leaderboard": []
+      },
+      "message": "OK"
+    }
+  },
+  "live.leaderboard.session": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "sessionId": "<uuid>",
+        "status": "active",
+        "leaderboard": [
+          {
+            "userId": "<uuid>",
+            "fullName": "LivAlice",
+            "score": 0,
+            "isCompleted": false,
+            "rank": 1
+          }
+        ]
+      },
+      "message": "OK"
+    }
+  },
+  "live.leaderboard.session.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Sessiya topilmadi"
+    }
+  },
+  "duels.queue.status.idle": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "matched": false,
+        "queued": false
+      },
+      "message": "OK"
+    }
+  },
+  "duels.queue.join.alice": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "matched": false,
+        "queued": true
+      },
+      "message": "OK"
+    }
+  },
+  "duels.queue.status.waiting": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "matched": false,
+        "queued": true
+      },
+      "message": "OK"
+    }
+  },
+  "duels.queue.leave": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "left": true
+      },
+      "message": "OK"
+    }
+  },
+  "duels.queue.join.again": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "matched": false,
+        "queued": true
+      },
+      "message": "OK"
+    }
+  },
+  "duels.queue.join.bob": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "matched": true,
+        "duel": {
+          "duelId": "<uuid>",
+          "vsBot": false,
+          "opponentId": "<uuid>",
+          "opponentName": "LivAlice",
+          "status": "active",
+          "basePoints": 100,
+          "questions": 5
+        }
+      },
+      "message": "OK"
+    }
+  },
+  "duels.list.alice": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "items": [],
+        "stats": {
+          "total": 0,
+          "wins": 0,
+          "losses": 0,
+          "draws": 0,
+          "winRate": 0
+        }
+      },
+      "message": "OK"
+    }
+  },
+  "duels.list.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "duels.answer.alice": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "isCorrect": true,
+        "score": 100,
+        "opponentId": "<uuid>",
+        "explanation": null
+      },
+      "message": "OK"
+    }
+  },
+  "duels.answer.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Duel topilmadi"
+    }
+  },
+  "duels.answer.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "duels.finish.alice": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "duelId": "<uuid>",
+        "status": "active",
+        "vsBot": false,
+        "score1": 0,
+        "score2": 100,
+        "user1": {
+          "id": "<uuid>",
+          "fullName": "LivBob"
+        },
+        "user2": {
+          "id": "<uuid>",
+          "fullName": "LivAlice"
+        },
+        "winner": "user2"
+      },
+      "message": "OK"
+    }
+  },
+  "duels.result.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Duel topilmadi"
+    }
+  },
+  "duels.result.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "duels.start.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  }
+}
