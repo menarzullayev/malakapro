@@ -1,0 +1,1313 @@
+{
+  "tests.create.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "id": "<uuid>",
+        "questionCount": 2
+      },
+      "message": "OK"
+    }
+  },
+  "tests.create.wrongRole": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Ruxsat yo'q (admin talab qilinadi)"
+    }
+  },
+  "tests.create.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "tests.list": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": [
+        {
+          "id": "<uuid>",
+          "title": "Bog'cha metodisti bilimi",
+          "tier": "free",
+          "isDemo": false,
+          "questionCount": 5
+        },
+        {
+          "id": "<uuid>",
+          "title": "Characterization test",
+          "tier": "free",
+          "isDemo": false,
+          "questionCount": 2
+        },
+        {
+          "id": "<uuid>",
+          "title": "Maktab rahbari attestatsiyasi — asosiy blok",
+          "tier": "free",
+          "isDemo": true,
+          "questionCount": 6
+        },
+        {
+          "id": "<uuid>",
+          "title": "Ta'lim menejerining huquqiy savodxonligi",
+          "tier": "standart",
+          "isDemo": false,
+          "questionCount": 5
+        },
+        {
+          "id": "<uuid>",
+          "title": "Ta'lim sifatini boshqarish (ilg'or)",
+          "tier": "pro",
+          "isDemo": false,
+          "questionCount": 6
+        }
+      ],
+      "message": "OK"
+    }
+  },
+  "tests.list.wrongRole": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Ruxsat yo'q (admin talab qilinadi)"
+    }
+  },
+  "tests.get.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "title": "Characterization test",
+        "timeLimit": 300,
+        "tier": "free",
+        "isDemo": false,
+        "kind": "test",
+        "moduleId": null,
+        "passScore": 60,
+        "isActive": true,
+        "questions": [
+          {
+            "id": "<uuid>",
+            "topicId": null,
+            "content": "First question",
+            "explanation": null,
+            "points": 1,
+            "order": 1,
+            "options": [
+              {
+                "id": "<uuid>",
+                "text": "A",
+                "isCorrect": true,
+                "order": 1
+              },
+              {
+                "id": "<uuid>",
+                "text": "B",
+                "isCorrect": false,
+                "order": 2
+              }
+            ]
+          },
+          {
+            "id": "<uuid>",
+            "topicId": null,
+            "content": "Second question",
+            "explanation": null,
+            "points": 1,
+            "order": 2,
+            "options": [
+              {
+                "id": "<uuid>",
+                "text": "A",
+                "isCorrect": true,
+                "order": 1
+              },
+              {
+                "id": "<uuid>",
+                "text": "B",
+                "isCorrect": false,
+                "order": 2
+              }
+            ]
+          }
+        ]
+      },
+      "message": "OK"
+    }
+  },
+  "tests.get.ruFallsBackToUz": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "title": "Characterization test",
+        "timeLimit": 300,
+        "tier": "free",
+        "isDemo": false,
+        "kind": "test",
+        "moduleId": null,
+        "passScore": 60,
+        "isActive": true,
+        "questions": [
+          {
+            "id": "<uuid>",
+            "topicId": null,
+            "content": "First question",
+            "explanation": null,
+            "points": 1,
+            "order": 1,
+            "options": [
+              {
+                "id": "<uuid>",
+                "text": "A",
+                "isCorrect": true,
+                "order": 1
+              },
+              {
+                "id": "<uuid>",
+                "text": "B",
+                "isCorrect": false,
+                "order": 2
+              }
+            ]
+          },
+          {
+            "id": "<uuid>",
+            "topicId": null,
+            "content": "Second question",
+            "explanation": null,
+            "points": 1,
+            "order": 2,
+            "options": [
+              {
+                "id": "<uuid>",
+                "text": "A",
+                "isCorrect": true,
+                "order": 1
+              },
+              {
+                "id": "<uuid>",
+                "text": "B",
+                "isCorrect": false,
+                "order": 2
+              }
+            ]
+          }
+        ]
+      },
+      "message": "OK"
+    }
+  },
+  "tests.get.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Test topilmadi"
+    }
+  },
+  "tests.patch.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "updated": true
+      },
+      "message": "OK"
+    }
+  },
+  "tests.patch.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Test topilmadi"
+    }
+  },
+  "tests.patch.wrongRole": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Ruxsat yo'q (admin talab qilinadi)"
+    }
+  },
+  "questions.add.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "id": "<uuid>",
+        "optionCount": 2
+      },
+      "message": "OK"
+    }
+  },
+  "questions.add.unknownTest": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Test topilmadi"
+    }
+  },
+  "questions.patch.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "updated": true
+      },
+      "message": "OK"
+    }
+  },
+  "questions.patch.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Savol topilmadi"
+    }
+  },
+  "options.add.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "id": "<uuid>"
+      },
+      "message": "OK"
+    }
+  },
+  "options.add.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Savol topilmadi"
+    }
+  },
+  "options.patch.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "updated": true
+      },
+      "message": "OK"
+    }
+  },
+  "options.patch.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Variant topilmadi"
+    }
+  },
+  "options.delete.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "deleted": true
+      },
+      "message": "OK"
+    }
+  },
+  "options.delete.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Variant topilmadi"
+    }
+  },
+  "questions.delete.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "deleted": true
+      },
+      "message": "OK"
+    }
+  },
+  "questions.delete.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Savol topilmadi"
+    }
+  },
+  "tests.delete.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "deleted": true
+      },
+      "message": "OK"
+    }
+  },
+  "tests.get.afterDelete": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Test topilmadi"
+    }
+  },
+  "tests.delete.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Test topilmadi"
+    }
+  },
+  "tests.delete.wrongRole": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Ruxsat yo'q (admin talab qilinadi)"
+    }
+  },
+  "simulators.create.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "id": "<uuid>",
+        "situationCount": 1
+      },
+      "message": "OK"
+    }
+  },
+  "simulators.list": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": [
+        {
+          "id": "<uuid>",
+          "name": "Direktor kuni",
+          "mode": "sim",
+          "tier": "free",
+          "isDemo": true,
+          "passPercent": 60,
+          "situationCount": 3
+        },
+        {
+          "id": "<uuid>",
+          "name": "Bog'cha mudirasi",
+          "mode": "sim",
+          "tier": "free",
+          "isDemo": false,
+          "passPercent": 60,
+          "situationCount": 4
+        },
+        {
+          "id": "<uuid>",
+          "name": "Qanday ta'lim menejerisiz?",
+          "mode": "psycho",
+          "tier": "free",
+          "isDemo": false,
+          "passPercent": 0,
+          "situationCount": 8
+        },
+        {
+          "id": "<uuid>",
+          "name": "Characterization simulator",
+          "mode": "sim",
+          "tier": "free",
+          "isDemo": false,
+          "passPercent": 65,
+          "situationCount": 1
+        }
+      ],
+      "message": "OK"
+    }
+  },
+  "simulators.patch.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "updated": true
+      },
+      "message": "OK"
+    }
+  },
+  "simulators.patch.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Simulyator topilmadi"
+    }
+  },
+  "simulators.detail.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "situations": [
+          {
+            "id": "<uuid>",
+            "order": 1,
+            "content": "A situation",
+            "choices": [
+              {
+                "id": "<uuid>",
+                "order": 1,
+                "text": "Yes"
+              },
+              {
+                "id": "<uuid>",
+                "order": 2,
+                "text": "No"
+              }
+            ]
+          }
+        ]
+      },
+      "message": "OK"
+    }
+  },
+  "simulators.detail.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Simulyator topilmadi"
+    }
+  },
+  "situations.add.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "id": "<uuid>",
+        "simulatorId": "<uuid>",
+        "choiceCount": 2
+      },
+      "message": "OK"
+    }
+  },
+  "situations.add.tooFewChoices": {
+    "status": 400,
+    "body": {
+      "status_code": 400,
+      "data": null,
+      "message": "Kamida 2 ta tanlov kerak"
+    }
+  },
+  "situations.add.unknownSimulator": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Simulyator topilmadi"
+    }
+  },
+  "simulators.detail.afterAdd": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "situations": [
+          {
+            "id": "<uuid>",
+            "order": 1,
+            "content": "A situation",
+            "choices": [
+              {
+                "id": "<uuid>",
+                "order": 1,
+                "text": "Yes"
+              },
+              {
+                "id": "<uuid>",
+                "order": 2,
+                "text": "No"
+              }
+            ]
+          },
+          {
+            "id": "<uuid>",
+            "order": 2,
+            "content": "Second situation",
+            "choices": [
+              {
+                "id": "<uuid>",
+                "order": 1,
+                "text": "Go"
+              },
+              {
+                "id": "<uuid>",
+                "order": 2,
+                "text": "Stay"
+              }
+            ]
+          }
+        ]
+      },
+      "message": "OK"
+    }
+  },
+  "situations.delete.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "deleted": true
+      },
+      "message": "OK"
+    }
+  },
+  "situations.delete.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Situatsiya topilmadi"
+    }
+  },
+  "simulators.delete.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "deleted": true
+      },
+      "message": "OK"
+    }
+  },
+  "simulators.delete.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Simulyator topilmadi"
+    }
+  },
+  "simulators.list.wrongRole": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Ruxsat yo'q (admin talab qilinadi)"
+    }
+  },
+  "courses.create.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "id": "<uuid>",
+        "lessonsCount": 2
+      },
+      "message": "OK"
+    }
+  },
+  "courses.list": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": [
+        {
+          "id": "<uuid>",
+          "title": "Ta'lim rahbari uchun boshqaruv asoslari",
+          "category": "school",
+          "tier": "free",
+          "isPremium": false,
+          "isDemo": true,
+          "lessonsCount": 3
+        },
+        {
+          "id": "<uuid>",
+          "title": "Bog'cha rahbari uchun pedagogik yetakchilik",
+          "category": "kindergarten",
+          "tier": "free",
+          "isPremium": false,
+          "isDemo": false,
+          "lessonsCount": 3
+        },
+        {
+          "id": "<uuid>",
+          "title": "Characterization course",
+          "category": "methods",
+          "tier": "free",
+          "isPremium": false,
+          "isDemo": true,
+          "lessonsCount": 2
+        }
+      ],
+      "message": "OK"
+    }
+  },
+  "courses.patch.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "updated": true
+      },
+      "message": "OK"
+    }
+  },
+  "courses.patch.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Kurs topilmadi"
+    }
+  },
+  "lessons.add.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "id": "<uuid>"
+      },
+      "message": "OK"
+    }
+  },
+  "lessons.add.unknownCourse": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Kurs topilmadi"
+    }
+  },
+  "lessons.patch.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "updated": true
+      },
+      "message": "OK"
+    }
+  },
+  "lessons.patch.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Dars topilmadi"
+    }
+  },
+  "lessons.delete.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "deleted": true
+      },
+      "message": "OK"
+    }
+  },
+  "lessons.delete.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Dars topilmadi"
+    }
+  },
+  "courses.delete.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "deleted": true
+      },
+      "message": "OK"
+    }
+  },
+  "courses.delete.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Kurs topilmadi"
+    }
+  },
+  "courses.list.wrongRole": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Ruxsat yo'q (admin talab qilinadi)"
+    }
+  },
+  "tests.list.forCollection": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": [
+        {
+          "id": "<uuid>",
+          "title": "Ta'lim sifatini boshqarish (ilg'or)",
+          "tier": "pro",
+          "isDemo": false,
+          "questionCount": 6
+        },
+        {
+          "id": "<uuid>",
+          "title": "Ta'lim menejerining huquqiy savodxonligi",
+          "tier": "standart",
+          "isDemo": false,
+          "questionCount": 5
+        },
+        {
+          "id": "<uuid>",
+          "title": "Bog'cha metodisti bilimi",
+          "tier": "free",
+          "isDemo": false,
+          "questionCount": 5
+        },
+        {
+          "id": "<uuid>",
+          "title": "Maktab rahbari attestatsiyasi — asosiy blok",
+          "tier": "free",
+          "isDemo": true,
+          "questionCount": 6
+        }
+      ],
+      "message": "OK"
+    }
+  },
+  "collections.create.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "id": "<uuid>",
+        "testCount": 2
+      },
+      "message": "OK"
+    }
+  },
+  "collections.create.empty": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "id": "<uuid>",
+        "testCount": 0
+      },
+      "message": "OK"
+    }
+  },
+  "collections.list": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": [
+        {
+          "id": "<uuid>",
+          "title": "Empty collection",
+          "testCount": 0,
+          "isActive": true
+        },
+        {
+          "id": "<uuid>",
+          "title": "Characterization collection",
+          "testCount": 2,
+          "isActive": true
+        }
+      ],
+      "message": "OK"
+    }
+  },
+  "collections.patch.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "updated": true
+      },
+      "message": "OK"
+    }
+  },
+  "collections.patch.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "To'plam topilmadi"
+    }
+  },
+  "collections.delete.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "deleted": true
+      },
+      "message": "OK"
+    }
+  },
+  "collections.delete.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "To'plam topilmadi"
+    }
+  },
+  "collections.list.wrongRole": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Ruxsat yo'q (admin talab qilinadi)"
+    }
+  },
+  "users.list.all": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "rows": [
+          {
+            "id": "<uuid>",
+            "telegramId": "999100001",
+            "fullName": "Admin",
+            "username": null,
+            "role": "admin",
+            "isPremium": false,
+            "isBlocked": false,
+            "createdAt": "<date>"
+          },
+          {
+            "id": "<uuid>",
+            "telegramId": "999100002",
+            "fullName": "Plain",
+            "username": null,
+            "role": "user",
+            "isPremium": false,
+            "isBlocked": false,
+            "createdAt": "<date>"
+          },
+          {
+            "id": "<uuid>",
+            "telegramId": "999100003",
+            "fullName": "Target",
+            "username": null,
+            "role": "user",
+            "isPremium": false,
+            "isBlocked": false,
+            "createdAt": "<date>"
+          }
+        ],
+        "total": 3,
+        "page": 1,
+        "pageSize": 20
+      },
+      "message": "OK"
+    }
+  },
+  "users.list.search": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "rows": [
+          {
+            "id": "<uuid>",
+            "telegramId": "999100003",
+            "fullName": "Target",
+            "username": null,
+            "role": "user",
+            "isPremium": false,
+            "isBlocked": false,
+            "createdAt": "<date>"
+          }
+        ],
+        "total": 1,
+        "page": 1,
+        "pageSize": 20
+      },
+      "message": "OK"
+    }
+  },
+  "users.list.role": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "rows": [
+          {
+            "id": "<uuid>",
+            "telegramId": "999100002",
+            "fullName": "Plain",
+            "username": null,
+            "role": "user",
+            "isPremium": false,
+            "isBlocked": false,
+            "createdAt": "<date>"
+          },
+          {
+            "id": "<uuid>",
+            "telegramId": "999100003",
+            "fullName": "Target",
+            "username": null,
+            "role": "user",
+            "isPremium": false,
+            "isBlocked": false,
+            "createdAt": "<date>"
+          }
+        ],
+        "total": 2,
+        "page": 1,
+        "pageSize": 2
+      },
+      "message": "OK"
+    }
+  },
+  "users.list.emptyPage": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "rows": [],
+        "total": 3,
+        "page": 999,
+        "pageSize": 20
+      },
+      "message": "OK"
+    }
+  },
+  "users.list.wrongRole": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Ruxsat yo'q (admin talab qilinadi)"
+    }
+  },
+  "users.patch.premium": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "role": "user",
+        "isPremium": true,
+        "isBlocked": false
+      },
+      "message": "OK"
+    }
+  },
+  "users.patch.blocked": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "role": "user",
+        "isPremium": true,
+        "isBlocked": true
+      },
+      "message": "OK"
+    }
+  },
+  "users.patch.unblocked": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "role": "user",
+        "isPremium": true,
+        "isBlocked": false
+      },
+      "message": "OK"
+    }
+  },
+  "users.patch.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Foydalanuvchi topilmadi"
+    }
+  },
+  "users.patch.wrongRole": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Ruxsat yo'q (admin talab qilinadi)"
+    }
+  },
+  "announcements.create.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "id": "<uuid>"
+      },
+      "message": "OK"
+    }
+  },
+  "announcements.list": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": [
+        {
+          "id": "<uuid>",
+          "isActive": true,
+          "order": 1,
+          "startsAt": "<date>",
+          "endsAt": null,
+          "title": "Notice",
+          "body": "Text"
+        }
+      ],
+      "message": "OK"
+    }
+  },
+  "announcements.patch.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "updated": true
+      },
+      "message": "OK"
+    }
+  },
+  "announcements.patch.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "E'lon topilmadi"
+    }
+  },
+  "announcements.delete.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "deleted": true
+      },
+      "message": "OK"
+    }
+  },
+  "announcements.delete.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "E'lon topilmadi"
+    }
+  },
+  "announcements.list.wrongRole": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Ruxsat yo'q (admin talab qilinadi)"
+    }
+  },
+  "modules.list": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": [
+        {
+          "id": "<uuid>",
+          "name": "Bog'cha rahbariyati",
+          "category": "kindergarten",
+          "isActive": true,
+          "topicCount": 0,
+          "testCount": 1
+        },
+        {
+          "id": "<uuid>",
+          "name": "Erta rivojlanish pedagogikasi",
+          "category": "kindergarten",
+          "isActive": true,
+          "topicCount": 0,
+          "testCount": 0
+        },
+        {
+          "id": "<uuid>",
+          "name": "Maktab menejmenti",
+          "category": "school",
+          "isActive": true,
+          "topicCount": 0,
+          "testCount": 2
+        },
+        {
+          "id": "<uuid>",
+          "name": "Ta'lim sifati va monitoring",
+          "category": "school",
+          "isActive": true,
+          "topicCount": 0,
+          "testCount": 1
+        }
+      ],
+      "message": "OK"
+    }
+  },
+  "topics.list": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": [],
+      "message": "OK"
+    }
+  },
+  "topics.list.emptyModule": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": [],
+      "message": "OK"
+    }
+  },
+  "modules.list.forTopic": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": [
+        {
+          "id": "<uuid>",
+          "name": "Bog'cha rahbariyati",
+          "category": "kindergarten",
+          "isActive": true,
+          "topicCount": 0,
+          "testCount": 1
+        },
+        {
+          "id": "<uuid>",
+          "name": "Erta rivojlanish pedagogikasi",
+          "category": "kindergarten",
+          "isActive": true,
+          "topicCount": 0,
+          "testCount": 0
+        },
+        {
+          "id": "<uuid>",
+          "name": "Maktab menejmenti",
+          "category": "school",
+          "isActive": true,
+          "topicCount": 0,
+          "testCount": 2
+        },
+        {
+          "id": "<uuid>",
+          "name": "Ta'lim sifati va monitoring",
+          "category": "school",
+          "isActive": true,
+          "topicCount": 0,
+          "testCount": 1
+        }
+      ],
+      "message": "OK"
+    }
+  },
+  "topics.create.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "id": "<uuid>"
+      },
+      "message": "OK"
+    }
+  },
+  "topics.create.unknownModule": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Modul topilmadi"
+    }
+  },
+  "topics.patch.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "updated": true
+      },
+      "message": "OK"
+    }
+  },
+  "topics.patch.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Mavzu topilmadi"
+    }
+  },
+  "topics.delete.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "deleted": true
+      },
+      "message": "OK"
+    }
+  },
+  "topics.delete.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Mavzu topilmadi"
+    }
+  },
+  "topics.list.wrongRole": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Ruxsat yo'q (admin talab qilinadi)"
+    }
+  }
+}
