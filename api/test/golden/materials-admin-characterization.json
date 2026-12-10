@@ -1,0 +1,376 @@
+{
+  "modules.create.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "id": "<uuid>",
+        "topicsCount": 2
+      },
+      "message": "OK"
+    }
+  },
+  "modules.create.demo": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "id": "<uuid>",
+        "topicsCount": 0
+      },
+      "message": "OK"
+    }
+  },
+  "modules.list": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": [
+        {
+          "id": "<uuid>",
+          "name": "Rahbar hujjatlar to'plami",
+          "category": "school",
+          "tier": "free",
+          "isPremium": false,
+          "isDemo": false,
+          "topicsCount": 2
+        },
+        {
+          "id": "<uuid>",
+          "name": "Bog'cha metodik resurslari",
+          "category": "kindergarten",
+          "tier": "standart",
+          "isPremium": true,
+          "isDemo": false,
+          "topicsCount": 1
+        },
+        {
+          "id": "<uuid>",
+          "name": "Char modul",
+          "category": "kindergarten",
+          "tier": "standart",
+          "isPremium": true,
+          "isDemo": false,
+          "topicsCount": 2
+        },
+        {
+          "id": "<uuid>",
+          "name": "Demo modul",
+          "category": "school",
+          "tier": "demo",
+          "isPremium": false,
+          "isDemo": true,
+          "topicsCount": 0
+        }
+      ],
+      "message": "OK"
+    }
+  },
+  "modules.list.wrongRole": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Ruxsat yo'q (admin talab qilinadi)"
+    }
+  },
+  "modules.list.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "modules.patch.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "updated": true
+      },
+      "message": "OK"
+    }
+  },
+  "modules.patch.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Material moduli topilmadi"
+    }
+  },
+  "modules.patch.wrongRole": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Ruxsat yo'q (admin talab qilinadi)"
+    }
+  },
+  "modules.topics.add.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "id": "<uuid>",
+        "moduleId": "<uuid>"
+      },
+      "message": "OK"
+    }
+  },
+  "modules.topics.add.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Material moduli topilmadi"
+    }
+  },
+  "files.upload.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "id": "<uuid>",
+        "topicId": "<uuid>",
+        "type": "pdf",
+        "sizeBytes": 9,
+        "storageKey": "<uuid>/<uuid>.pdf"
+      },
+      "message": "OK"
+    }
+  },
+  "files.upload.badType": {
+    "status": 400,
+    "body": {
+      "status_code": 400,
+      "data": null,
+      "message": "type: pdf | audio | video | image bo'lishi kerak"
+    }
+  },
+  "files.upload.noContent": {
+    "status": 400,
+    "body": {
+      "status_code": 400,
+      "data": null,
+      "message": "base64: fayl mazmuni yo'q"
+    }
+  },
+  "files.upload.emptyBytes": {
+    "status": 400,
+    "body": {
+      "status_code": 400,
+      "data": null,
+      "message": "Fayl bo'sh"
+    }
+  },
+  "files.upload.unknownTopic": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Mavzu topilmadi"
+    }
+  },
+  "files.upload.wrongRole": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Ruxsat yo'q (admin talab qilinadi)"
+    }
+  },
+  "files.register.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "id": "<uuid>",
+        "topicId": "<uuid>",
+        "type": "video",
+        "deliverVia": "telegram",
+        "gate": "tier"
+      },
+      "message": "OK"
+    }
+  },
+  "files.register.defaultGate": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "id": "<uuid>",
+        "topicId": "<uuid>",
+        "type": "audio",
+        "deliverVia": "telegram",
+        "gate": "channel"
+      },
+      "message": "OK"
+    }
+  },
+  "files.register.badType": {
+    "status": 400,
+    "body": {
+      "status_code": 400,
+      "data": null,
+      "message": "type: pdf | audio | video | image bo'lishi kerak"
+    }
+  },
+  "files.register.noFileId": {
+    "status": 400,
+    "body": {
+      "status_code": 400,
+      "data": null,
+      "message": "fileId: Telegram file_id yo'q"
+    }
+  },
+  "files.register.unknownTopic": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Mavzu topilmadi"
+    }
+  },
+  "files.delete.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "deleted": true
+      },
+      "message": "OK"
+    }
+  },
+  "files.delete.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Fayl topilmadi"
+    }
+  },
+  "files.delete.telegram": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "deleted": true
+      },
+      "message": "OK"
+    }
+  },
+  "files.delete.wrongRole": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Ruxsat yo'q (admin talab qilinadi)"
+    }
+  },
+  "topics.add.forDelete": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "id": "<uuid>",
+        "moduleId": "<uuid>"
+      },
+      "message": "OK"
+    }
+  },
+  "topics.delete.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "deleted": true
+      },
+      "message": "OK"
+    }
+  },
+  "topics.delete.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Mavzu topilmadi"
+    }
+  },
+  "topics.delete.wrongRole": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Ruxsat yo'q (admin talab qilinadi)"
+    }
+  },
+  "modules.delete.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "deleted": true
+      },
+      "message": "OK"
+    }
+  },
+  "modules.delete.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Material moduli topilmadi"
+    }
+  },
+  "modules.delete.wrongRole": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Ruxsat yo'q (admin talab qilinadi)"
+    }
+  },
+  "modules.list.afterDelete": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": [
+        {
+          "id": "<uuid>",
+          "name": "Rahbar hujjatlar to'plami",
+          "category": "school",
+          "tier": "free",
+          "isPremium": false,
+          "isDemo": false,
+          "topicsCount": 2
+        },
+        {
+          "id": "<uuid>",
+          "name": "Bog'cha metodik resurslari",
+          "category": "kindergarten",
+          "tier": "standart",
+          "isPremium": true,
+          "isDemo": false,
+          "topicsCount": 1
+        },
+        {
+          "id": "<uuid>",
+          "name": "Yangi nom",
+          "category": "kindergarten",
+          "tier": "pro",
+          "isPremium": true,
+          "isDemo": false,
+          "topicsCount": 3
+        }
+      ],
+      "message": "OK"
+    }
+  }
+}
