@@ -49,3 +49,6 @@ ds-bundle/
 
 # e2e test seed DB (api/test/global-setup.mjs), never commit
 api/prisma/e2e-*
+
+# test coverage output (vitest and the e2e V8 data)
+coverage/

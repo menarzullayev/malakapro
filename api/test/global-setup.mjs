@@ -9,7 +9,10 @@ import { existsSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 import { providerOf } from "../prisma/client-options.cjs";
+import { apiLineCoverage, REPO_ROOT } from "./support/api-coverage.mjs";
+import { E2E_V8_DIR } from "./_harness.mjs";
 
 const require = createRequire(import.meta.url);
 const apiDir = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -17,7 +20,43 @@ const seedDb = join(apiDir, "prisma", "e2e-seed.db");
 const storage = join(apiDir, "prisma", "e2e-storage");
 const prismaCli = join(dirname(require.resolve("prisma/package.json")), "build", "index.js");
 
-export default function setup() {
+export default function setup(project) {
+  // The e2e server's V8 data of earlier runs must not count in this one.
+  rmSync(E2E_V8_DIR, { recursive: true, force: true });
+  seed();
+  return coverageFloor(project);
+}
+
+/**
+ * The api/src line floor (api/test/coverage-floor.json), checked after the run when coverage is on. It reads the
+ * in-process cobertura report and the e2e server data, so CI (which runs `vitest run --coverage.enabled`) fails
+ * when the number falls below the floor.
+ */
+function coverageFloor(project) {
+  return async () => {
+    const coverage = project?.config?.coverage;
+    if (!coverage?.enabled) return;
+    const floor = JSON.parse(
+      readFileSync(join(apiDir, "test", "coverage-floor.json"), "utf8"),
+    ).apiLines;
+    const reportDir = coverage.reportsDirectory ?? join(REPO_ROOT, "coverage");
+    const result = await apiLineCoverage({
+      root: REPO_ROOT,
+      coberturaPath: join(reportDir, "cobertura-coverage.xml"),
+      v8Dir: E2E_V8_DIR,
+    });
+    console.log(
+      `api/src line coverage: ${result.covered}/${result.total} = ${result.pct.toFixed(2)}% (floor ${floor}%, ${result.processes} e2e process files)`,
+    );
+    if (result.pct < floor) {
+      throw new Error(
+        `api/src line coverage ${result.pct.toFixed(2)}% is below the floor ${floor}%`,
+      );
+    }
+  };
+}
+
+function seed() {
   const url = process.env.DATABASE_URL;
   const served = url ? providerOf(url).provider : "sqlite";
   rmSync(storage, { recursive: true, force: true });
