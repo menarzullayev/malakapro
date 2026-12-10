@@ -82,10 +82,17 @@ describe("webhook mode, real process", () => {
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (out += d));
     try {
-      await new Promise((r) => setTimeout(r, 4000));
+      // Wait for the first getMe (a start-up under load can take longer than a fixed sleep), then keep
+      // watching: the process must still be alive a little later, with no exit and no polling.
+      const deadline = Date.now() + 30_000;
+      while (getMeCalls < 1 && child.exitCode === null && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 100));
+      }
       assert.strictEqual(child.exitCode, null, `process ended early:\n${out}`);
-      assert.strictEqual(child.signalCode, null);
       assert.ok(getMeCalls >= 1, "getMe was called");
+      await new Promise((r) => setTimeout(r, 2000));
+      assert.strictEqual(child.exitCode, null, `process ended after start:\n${out}`);
+      assert.strictEqual(child.signalCode, null);
       assert.match(out, /webhook rejimi/);
       assert.doesNotMatch(out, /polling ishga tushdi/);
     } finally {
