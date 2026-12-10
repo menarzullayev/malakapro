@@ -17,7 +17,13 @@ export default defineConfig({
     // Seeds prisma/e2e-seed.db for the e2e tests (they skip without it).
     globalSetup: ["./api/test/global-setup.mjs"],
     coverage: {
-      include: ["api/src/**/*.ts", "packages/shared/src/**/*.ts"],
+      include: ["api/src/**/*.ts", "packages/shared/src/**/*.ts", "bot/src/**/*.ts"],
+      // The bot entry only wires process setup (env, signals, polling start); it is exercised by the real run.
+      exclude: ["bot/src/index.ts"],
+      // Per-glob floors: the bot (0007 PR2, 0008.16) must stay at 80 in CI, not only on changed lines.
+      thresholds: {
+        "bot/src/**/*.ts": { lines: 80, branches: 80, functions: 80, statements: 80 },
+      },
     },
   },
 });

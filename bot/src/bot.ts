@@ -10,6 +10,10 @@ export interface BotOptions {
   adminIds: ReadonlySet<string>;
   /** Directory with uz/, ru/, en/ Fluent locales. */
   localesDir: string;
+  /** Reports a failed update (for example to Sentry). */
+  onError?: (err: unknown) => void;
+  /** Telegram API root; unset = https://api.telegram.org (tests point it at a local stub). */
+  apiRoot?: string;
 }
 
 /**
@@ -17,8 +21,15 @@ export interface BotOptions {
  * contacted only when the caller starts polling.
  */
 export function createBot(opts: BotOptions): Bot<BotContext> {
-  const bot = new Bot<BotContext>(opts.token);
+  const bot = new Bot<BotContext>(
+    opts.token,
+    opts.apiRoot ? { client: { apiRoot: opts.apiRoot } } : undefined,
+  );
   bot.use(createI18n<BotContext>(opts.localesDir).middleware());
-  registerHandlers(bot, { webAppUrl: opts.webAppUrl, adminIds: opts.adminIds });
+  registerHandlers(bot, {
+    webAppUrl: opts.webAppUrl,
+    adminIds: opts.adminIds,
+    onError: opts.onError,
+  });
   return bot;
 }

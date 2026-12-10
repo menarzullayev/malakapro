@@ -33,3 +33,16 @@ export async function startWithRetry(bot: Poller): Promise<void> {
     }
   }
 }
+
+/**
+ * BOT_MODE: "polling" (the default) long-polls Telegram from this process. Any other value is webhook mode:
+ * Telegram delivers updates to the API process, so this process only keeps its readiness (the getMe loop in
+ * operations.ts) and does not poll.
+ */
+export async function runUpdates(bot: Poller, mode: string): Promise<void> {
+  if (mode === "polling") {
+    await startWithRetry(bot);
+    return;
+  }
+  console.log("[malakapro-bot] webhook rejimi — update'lar api orqali qabul qilinadi");
+}
