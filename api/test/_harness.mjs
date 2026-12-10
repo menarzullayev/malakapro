@@ -8,6 +8,7 @@
  * har biri boshqa `portBase` beradi.
  */
 import { spawn } from "node:child_process";
+import { pathToFileURL } from "node:url";
 import { createHmac } from "node:crypto";
 import { copyFileSync, existsSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -21,6 +22,9 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 export const apiDir = join(__dirname, "..");
 export const SEED_DB = join(apiDir, "prisma", "e2e-seed.db");
 export const BOT_TOKEN = "e2e-test-bot-token-1234567890";
+
+/** V8 raw coverage of the e2e server processes (merged with vitest by scripts/api-coverage-merge.mjs). */
+export const E2E_V8_DIR = join(apiDir, "coverage", "v8-e2e");
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const jget = async (r) => ({ ok: r.ok, status: r.status, body: await r.json() });
@@ -78,33 +82,54 @@ export async function startApi({ portBase = 8000, tag = "e2e" } = {}) {
   if (served === "sqlite") copyFileSync(SEED_DB, tmpDb);
   const dbUrl = served === "sqlite" ? `file:./${dbFile}` : process.env.DATABASE_URL;
 
-  const proc = spawn(process.execPath, [join(apiDir, "dist", "main.js")], {
-    cwd: apiDir,
-    env: {
-      ...process.env,
-      PORT: String(port),
-      DATABASE_URL: dbUrl,
-      // the seed wrote its material files here (global-setup.mjs), not to api/storage
-      STORAGE_ROOT: join(apiDir, "prisma", "e2e-storage"),
-      BOT_TOKEN,
-      // a closed local port (discard): the getMe probe fails fast and never reaches the internet
-      TELEGRAM_API_BASE: "http://127.0.0.1:9",
-      JWT_SECRET: "e2e-jwt-secret",
-      JWT_ACCESS_TTL: "3600",
-      JWT_REFRESH_TTL: "2592000",
-      NODE_ENV: "test",
-      BOT_MODE: "polling",
-      CORS_ORIGINS: "",
-      ROOT_TELEGRAM_IDS: "",
+  // The server is a child process: its V8 coverage is written at exit, so it is stopped with SIGTERM first
+  // (preload: exit-on-sigterm.mjs) and SIGKILL only if it does not exit in time.
+  const proc = spawn(
+    process.execPath,
+    [
+      "--import",
+      pathToFileURL(join(apiDir, "test", "support", "exit-on-sigterm.mjs")).href,
+      join(apiDir, "dist", "main.js"),
+    ],
+    {
+      cwd: apiDir,
+      env: {
+        ...process.env,
+        NODE_V8_COVERAGE: E2E_V8_DIR,
+        PORT: String(port),
+        DATABASE_URL: dbUrl,
+        // the seed wrote its material files here (global-setup.mjs), not to api/storage
+        STORAGE_ROOT: join(apiDir, "prisma", "e2e-storage"),
+        BOT_TOKEN,
+        // a closed local port (discard): the getMe probe fails fast and never reaches the internet
+        TELEGRAM_API_BASE: "http://127.0.0.1:9",
+        JWT_SECRET: "e2e-jwt-secret",
+        JWT_ACCESS_TTL: "3600",
+        JWT_REFRESH_TTL: "2592000",
+        NODE_ENV: "test",
+        BOT_MODE: "polling",
+        CORS_ORIGINS: "",
+        ROOT_TELEGRAM_IDS: "",
+      },
+      stdio: ["ignore", "pipe", "pipe"],
     },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  );
   let serverLog = "";
   proc.stdout.on("data", (d) => (serverLog += d));
   proc.stderr.on("data", (d) => (serverLog += d));
 
   const stop = async () => {
-    proc.kill("SIGKILL");
+    if (proc.exitCode === null && proc.signalCode === null) {
+      proc.kill("SIGTERM");
+      const exited = await new Promise((resolveExit) => {
+        const timer = setTimeout(() => resolveExit(false), 3000);
+        proc.once("exit", () => {
+          clearTimeout(timer);
+          resolveExit(true);
+        });
+      });
+      if (!exited) proc.kill("SIGKILL");
+    }
     await sleep(200);
     if (served !== "sqlite") return;
     for (const f of [tmpDb, `${tmpDb}-journal`, `${tmpDb}-wal`, `${tmpDb}-shm`]) {
