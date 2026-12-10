@@ -33,38 +33,10 @@
       "data": [
         {
           "id": "<uuid>",
-          "title": "Bog'cha metodisti bilimi",
-          "tier": "free",
-          "isDemo": false,
-          "questionCount": 5
-        },
-        {
-          "id": "<uuid>",
           "title": "Characterization test",
           "tier": "free",
           "isDemo": false,
           "questionCount": 2
-        },
-        {
-          "id": "<uuid>",
-          "title": "Maktab rahbari attestatsiyasi — asosiy blok",
-          "tier": "free",
-          "isDemo": true,
-          "questionCount": 6
-        },
-        {
-          "id": "<uuid>",
-          "title": "Ta'lim menejerining huquqiy savodxonligi",
-          "tier": "standart",
-          "isDemo": false,
-          "questionCount": 5
-        },
-        {
-          "id": "<uuid>",
-          "title": "Ta'lim sifatini boshqarish (ilg'or)",
-          "tier": "pro",
-          "isDemo": false,
-          "questionCount": 6
         }
       ],
       "message": "OK"
@@ -407,33 +379,6 @@
       "data": [
         {
           "id": "<uuid>",
-          "name": "Direktor kuni",
-          "mode": "sim",
-          "tier": "free",
-          "isDemo": true,
-          "passPercent": 60,
-          "situationCount": 3
-        },
-        {
-          "id": "<uuid>",
-          "name": "Bog'cha mudirasi",
-          "mode": "sim",
-          "tier": "free",
-          "isDemo": false,
-          "passPercent": 60,
-          "situationCount": 4
-        },
-        {
-          "id": "<uuid>",
-          "name": "Qanday ta'lim menejerisiz?",
-          "mode": "psycho",
-          "tier": "free",
-          "isDemo": false,
-          "passPercent": 0,
-          "situationCount": 8
-        },
-        {
-          "id": "<uuid>",
           "name": "Characterization simulator",
           "mode": "sim",
           "tier": "free",
@@ -639,24 +584,6 @@
       "data": [
         {
           "id": "<uuid>",
-          "title": "Ta'lim rahbari uchun boshqaruv asoslari",
-          "category": "school",
-          "tier": "free",
-          "isPremium": false,
-          "isDemo": true,
-          "lessonsCount": 3
-        },
-        {
-          "id": "<uuid>",
-          "title": "Bog'cha rahbari uchun pedagogik yetakchilik",
-          "category": "kindergarten",
-          "tier": "free",
-          "isPremium": false,
-          "isDemo": false,
-          "lessonsCount": 3
-        },
-        {
-          "id": "<uuid>",
           "title": "Characterization course",
           "category": "methods",
           "tier": "free",
@@ -774,36 +701,7 @@
     "status": 200,
     "body": {
       "status_code": 200,
-      "data": [
-        {
-          "id": "<uuid>",
-          "title": "Ta'lim sifatini boshqarish (ilg'or)",
-          "tier": "pro",
-          "isDemo": false,
-          "questionCount": 6
-        },
-        {
-          "id": "<uuid>",
-          "title": "Ta'lim menejerining huquqiy savodxonligi",
-          "tier": "standart",
-          "isDemo": false,
-          "questionCount": 5
-        },
-        {
-          "id": "<uuid>",
-          "title": "Bog'cha metodisti bilimi",
-          "tier": "free",
-          "isDemo": false,
-          "questionCount": 5
-        },
-        {
-          "id": "<uuid>",
-          "title": "Maktab rahbari attestatsiyasi — asosiy blok",
-          "tier": "free",
-          "isDemo": true,
-          "questionCount": 6
-        }
-      ],
+      "data": [],
       "message": "OK"
     }
   },
@@ -905,7 +803,7 @@
           {
             "id": "<uuid>",
             "telegramId": "999100001",
-            "fullName": "Admin",
+            "fullName": "CharAdmin",
             "username": null,
             "role": "admin",
             "isPremium": false,
@@ -915,7 +813,7 @@
           {
             "id": "<uuid>",
             "telegramId": "999100002",
-            "fullName": "Plain",
+            "fullName": "CharPlain",
             "username": null,
             "role": "user",
             "isPremium": false,
@@ -925,7 +823,7 @@
           {
             "id": "<uuid>",
             "telegramId": "999100003",
-            "fullName": "Target",
+            "fullName": "CharTarget",
             "username": null,
             "role": "user",
             "isPremium": false,
@@ -949,7 +847,7 @@
           {
             "id": "<uuid>",
             "telegramId": "999100003",
-            "fullName": "Target",
+            "fullName": "CharTarget",
             "username": null,
             "role": "user",
             "isPremium": false,
@@ -973,7 +871,7 @@
           {
             "id": "<uuid>",
             "telegramId": "999100002",
-            "fullName": "Plain",
+            "fullName": "CharPlain",
             "username": null,
             "role": "user",
             "isPremium": false,
@@ -983,7 +881,7 @@
           {
             "id": "<uuid>",
             "telegramId": "999100003",
-            "fullName": "Target",
+            "fullName": "CharTarget",
             "username": null,
             "role": "user",
             "isPremium": false,
@@ -1004,7 +902,7 @@
       "status_code": 200,
       "data": {
         "rows": [],
-        "total": 3,
+        "total": 0,
         "page": 999,
         "pageSize": 20
       },
@@ -1152,40 +1050,7 @@
     "status": 200,
     "body": {
       "status_code": 200,
-      "data": [
-        {
-          "id": "<uuid>",
-          "name": "Bog'cha rahbariyati",
-          "category": "kindergarten",
-          "isActive": true,
-          "topicCount": 0,
-          "testCount": 1
-        },
-        {
-          "id": "<uuid>",
-          "name": "Erta rivojlanish pedagogikasi",
-          "category": "kindergarten",
-          "isActive": true,
-          "topicCount": 0,
-          "testCount": 0
-        },
-        {
-          "id": "<uuid>",
-          "name": "Maktab menejmenti",
-          "category": "school",
-          "isActive": true,
-          "topicCount": 0,
-          "testCount": 2
-        },
-        {
-          "id": "<uuid>",
-          "name": "Ta'lim sifati va monitoring",
-          "category": "school",
-          "isActive": true,
-          "topicCount": 0,
-          "testCount": 1
-        }
-      ],
+      "data": [],
       "message": "OK"
     }
   },
@@ -1209,40 +1074,7 @@
     "status": 200,
     "body": {
       "status_code": 200,
-      "data": [
-        {
-          "id": "<uuid>",
-          "name": "Bog'cha rahbariyati",
-          "category": "kindergarten",
-          "isActive": true,
-          "topicCount": 0,
-          "testCount": 1
-        },
-        {
-          "id": "<uuid>",
-          "name": "Erta rivojlanish pedagogikasi",
-          "category": "kindergarten",
-          "isActive": true,
-          "topicCount": 0,
-          "testCount": 0
-        },
-        {
-          "id": "<uuid>",
-          "name": "Maktab menejmenti",
-          "category": "school",
-          "isActive": true,
-          "topicCount": 0,
-          "testCount": 2
-        },
-        {
-          "id": "<uuid>",
-          "name": "Ta'lim sifati va monitoring",
-          "category": "school",
-          "isActive": true,
-          "topicCount": 0,
-          "testCount": 1
-        }
-      ],
+      "data": [],
       "message": "OK"
     }
   },

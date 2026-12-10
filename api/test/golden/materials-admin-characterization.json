@@ -28,24 +28,6 @@
       "data": [
         {
           "id": "<uuid>",
-          "name": "Rahbar hujjatlar to'plami",
-          "category": "school",
-          "tier": "free",
-          "isPremium": false,
-          "isDemo": false,
-          "topicsCount": 2
-        },
-        {
-          "id": "<uuid>",
-          "name": "Bog'cha metodik resurslari",
-          "category": "kindergarten",
-          "tier": "standart",
-          "isPremium": true,
-          "isDemo": false,
-          "topicsCount": 1
-        },
-        {
-          "id": "<uuid>",
           "name": "Char modul",
           "category": "kindergarten",
           "tier": "standart",
@@ -342,24 +324,6 @@
     "body": {
       "status_code": 200,
       "data": [
-        {
-          "id": "<uuid>",
-          "name": "Rahbar hujjatlar to'plami",
-          "category": "school",
-          "tier": "free",
-          "isPremium": false,
-          "isDemo": false,
-          "topicsCount": 2
-        },
-        {
-          "id": "<uuid>",
-          "name": "Bog'cha metodik resurslari",
-          "category": "kindergarten",
-          "tier": "standart",
-          "isPremium": true,
-          "isDemo": false,
-          "topicsCount": 1
-        },
         {
           "id": "<uuid>",
           "name": "Yangi nom",
