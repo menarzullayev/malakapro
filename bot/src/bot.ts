@@ -10,6 +10,8 @@ export interface BotOptions {
   adminIds: ReadonlySet<string>;
   /** Directory with uz/, ru/, en/ Fluent locales. */
   localesDir: string;
+  /** Reports a failed update (for example to Sentry). */
+  onError?: (err: unknown) => void;
 }
 
 /**
@@ -19,6 +21,10 @@ export interface BotOptions {
 export function createBot(opts: BotOptions): Bot<BotContext> {
   const bot = new Bot<BotContext>(opts.token);
   bot.use(createI18n<BotContext>(opts.localesDir).middleware());
-  registerHandlers(bot, { webAppUrl: opts.webAppUrl, adminIds: opts.adminIds });
+  registerHandlers(bot, {
+    webAppUrl: opts.webAppUrl,
+    adminIds: opts.adminIds,
+    onError: opts.onError,
+  });
   return bot;
 }

@@ -4,14 +4,20 @@ config({ path: resolve(__dirname, "../../.env") });
 
 import { createBot } from "./bot";
 import { beat } from "./infrastructure/heartbeat";
+import { initSentry, captureError } from "./infrastructure/sentry";
+import { startOperations } from "./infrastructure/operations";
 import { startWithRetry } from "./infrastructure/polling";
 
-// Jim o'lishning oldini olamiz: sabab HAR DOIM logga tushsin.
+initSentry(); // no-op unless SENTRY_DSN is set
+
+// Jim o'lishning oldini olamiz: sabab HAR DOIM logga tushsin (va Sentry'ga ketadi, agar yoqilgan bo'lsa).
 process.on("unhandledRejection", (e) => {
   console.error("[malakapro-bot] unhandledRejection", e);
+  captureError(e);
 });
 process.on("uncaughtException", (e) => {
   console.error("[malakapro-bot] uncaughtException", e);
+  captureError(e);
 });
 
 const token = process.env.BOT_TOKEN;
@@ -33,6 +39,7 @@ const bot = createBot({
   webAppUrl,
   adminIds: ADMIN_IDS,
   localesDir: resolve(__dirname, "../src/i18n/locales"),
+  onError: captureError,
 });
 
 async function main(): Promise<void> {
@@ -48,6 +55,8 @@ async function main(): Promise<void> {
   beat();
   setInterval(beat, 30_000).unref(); // tirik ekanini doimiy bildiradi (retry paytida ham)
 
+  startOperations({ env: process.env, getMe: () => bot.api.getMe() });
+
   const mode = process.env.BOT_MODE || "polling";
   if (mode === "polling") {
     await startWithRetry(bot);
@@ -58,5 +67,6 @@ async function main(): Promise<void> {
 
 void main().catch((e) => {
   console.error("[malakapro-bot] ishga tushmadi", e);
+  captureError(e);
   process.exit(1);
 });

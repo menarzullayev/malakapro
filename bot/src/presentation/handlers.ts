@@ -7,6 +7,8 @@ export interface HandlerOptions {
   webAppUrl: string;
   /** Telegram ids that get the file_id reply for uploaded media. */
   adminIds: ReadonlySet<string>;
+  /** Reports a failed update (for example to Sentry). The error is logged either way. */
+  onError?: (err: unknown) => void;
 }
 
 /** Registers /start, the admin media reply and the error log on the bot. */
@@ -37,5 +39,6 @@ export function registerHandlers(bot: Bot<BotContext>, opts: HandlerOptions): vo
 
   bot.catch((err) => {
     console.error("[malakapro-bot] error", err.error);
+    opts.onError?.(err.error);
   });
 }

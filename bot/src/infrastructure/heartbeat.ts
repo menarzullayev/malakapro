@@ -6,12 +6,12 @@ import { closeSync, openSync, utimesSync } from "fs";
  */
 export const HEARTBEAT = "/home/hsm/logs/malakapro/bot.heartbeat";
 
-export function beat(): void {
+export function beat(path: string = HEARTBEAT): void {
   try {
-    utimesSync(HEARTBEAT, new Date(), new Date());
+    utimesSync(path, new Date(), new Date());
   } catch {
     try {
-      closeSync(openSync(HEARTBEAT, "w"));
+      closeSync(openSync(path, "w"));
     } catch {
       /* log papkasi yo'q — e'tibor bermaymiz */
     }
