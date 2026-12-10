@@ -30,7 +30,10 @@ pnpm lint && pnpm typecheck && pnpm format:check
 ## Configuration
 Variable names are in `.env.example`; values are never committed. Secrets are stored as sops-encrypted
 `*.enc.env` files (see `docs/ops/secrets.md`). Optional:
-- `OPS_PORT`: `/health`, `/ready`, `/metrics` on 127.0.0.1 (off when unset).
+- `OPS_PORT` (API) and `BOT_OPS_PORT` (bot): `/health`, `/ready`, `/metrics` on 127.0.0.1; use two different ports (off when unset).
+- `HC_PING_KEY`: Healthchecks pings per process (`malakapro-api`, `malakapro-bot`); nothing is sent when unset.
+- `BOT_MODE`: `polling` (default) or `webhook`; in webhook mode the bot process does not poll, updates reach the API.
+- `TELEGRAM_API_BASE`: Telegram API root for the bot and the API (default `https://api.telegram.org`).
 - `SENTRY_DSN`: error reporting with scrubbed events (off when unset).
 
 ## Documentation

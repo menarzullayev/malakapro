@@ -290,5 +290,15 @@ describe("errors", () => {
     }
     assert.strictEqual(logged.length, 1);
     assert.strictEqual(logged[0][0], "[malakapro-bot] error");
+    // The log line carries the ids and the update kind, so a failure can be traced to its update.
+    assert.deepStrictEqual(
+      {
+        update_id: logged[0][1].update_id,
+        user_id: logged[0][1].user_id,
+        chat_id: logged[0][1].chat_id,
+        kind: logged[0][1].kind,
+      },
+      { update_id: 1, user_id: 1, chat_id: 7, kind: "message" },
+    );
   });
 });
