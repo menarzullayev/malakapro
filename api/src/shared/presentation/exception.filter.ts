@@ -20,6 +20,9 @@ interface MinimalResponse {
  * - 500 (server) xatolarda admin(lar)ga Telegram alert yuboradi (best-effort, bloklamaydi).
  * - Javob konverti ResponseInterceptor bilan bir xil: { status_code, data, message }.
  */
+/** The answer text of an internal error (the client never sees the real one). */
+export const INTERNAL_MESSAGE = "Internal server error";
+
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost): void {
@@ -38,6 +41,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const status =
       exception instanceof HttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
 
+    // The real text: logs and the admin alert only. The client gets INTERNAL_MESSAGE for internal errors.
     const message = this.extractMessage(exception);
     const path = req?.originalUrl ?? req?.url ?? "";
     const method = req?.method ?? "";
@@ -56,13 +60,21 @@ export class AllExceptionsFilter implements ExceptionFilter {
       Sentry.captureException(exception); // no-op unless initSentry() ran (SENTRY_DSN set)
       // Non-blocking: alert javobni kechiktirmaydi.
       void notifyAdmin(
-        `🚨 <b>Malaka Pro API 500</b>\n${method} ${path}\n<code>${escapeHtml(message)}</code>`,
+        `🚨 <b>Malaka Pro API 500</b>\nrequest ${escapeHtml(req?.id ?? "-")}\n${method} ${path}\n<code>${escapeHtml(message)}</code>`,
       );
     } else {
       logger.warn("http_exception", { ...ids, status, method, path, message });
     }
 
-    res.status(status).json({ status_code: status, data: null, message });
+    // Internal errors answer a uniform text (a Prisma error text holds its query and arguments). HttpExceptions keep
+    // their own message. A 500 also carries the request id, the same id as the X-Request-Id header and the log line.
+    const answer = exception instanceof HttpException ? message : INTERNAL_MESSAGE;
+    res.status(status).json({
+      status_code: status,
+      data: null,
+      message: answer,
+      ...(status >= 500 ? { request_id: req?.id } : {}),
+    });
   }
 
   private extractMessage(exception: unknown): string {
