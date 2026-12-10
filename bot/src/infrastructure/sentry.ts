@@ -80,13 +80,48 @@ export function initSentry(
 }
 
 /**
- * Sends one failure to Sentry: its error type only. The message, the stack text and the names are dropped,
- * because grammY can put the bot token into an error URL. Logging keeps the full error (logs stay on the host).
+ * The stack frames of an error (`    at ` lines only), with secrets and URLs removed. The first lines, which
+ * hold the message, are left out: a message can carry a token or a URL.
+ */
+export function frameLines(err: unknown): string {
+  const stack = err instanceof Error && err.stack ? err.stack : "";
+  return stack
+    .split("\n")
+    .filter((line) => line.startsWith("    at "))
+    .map((line) => redact(line).replace(/https?:\/\/\S+/g, "[url]"))
+    .join("\n");
+}
+
+/**
+ * Sends one failure to Sentry: its error type and its stack frames (function, file, line). The message text
+ * is never sent, because grammY can put the bot token into an error URL. Logs keep the full error.
  */
 export function captureError(err: unknown): void {
   const type = err instanceof Error ? err.name : "NonError";
   const safe = new Error(type);
   safe.name = type;
-  safe.stack = undefined;
+  const frames = frameLines(err);
+  safe.stack = frames ? `${type}\n${frames}` : type;
   Sentry.captureException(safe);
+}
+
+/**
+ * For a fatal error: sends it, waits (bounded) until Sentry has delivered it, then exits with 1. A failed or
+ * hanging flush still exits, so a stuck network cannot keep a dead bot alive.
+ */
+export async function reportFatalAndExit(
+  err: unknown,
+  exit: (code: number) => void,
+  timeoutMs = 2000,
+): Promise<void> {
+  captureError(err);
+  try {
+    await Promise.race([
+      Sentry.flush(timeoutMs),
+      new Promise((resolve) => setTimeout(resolve, timeoutMs + 500)),
+    ]);
+  } catch {
+    /* the flush failed: exit anyway */
+  }
+  exit(1);
 }

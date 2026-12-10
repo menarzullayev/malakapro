@@ -4,7 +4,7 @@ config({ path: resolve(__dirname, "../../.env") });
 
 import { createBot } from "./bot";
 import { beat } from "./infrastructure/heartbeat";
-import { initSentry, captureError } from "./infrastructure/sentry";
+import { initSentry, captureError, reportFatalAndExit } from "./infrastructure/sentry";
 import { startOperations } from "./infrastructure/operations";
 import { runUpdates } from "./infrastructure/polling";
 
@@ -40,6 +40,7 @@ const bot = createBot({
   adminIds: ADMIN_IDS,
   localesDir: resolve(__dirname, "../src/i18n/locales"),
   onError: captureError,
+  apiRoot: process.env.TELEGRAM_API_BASE || undefined,
 });
 
 async function main(): Promise<void> {
@@ -62,6 +63,5 @@ async function main(): Promise<void> {
 
 void main().catch((e) => {
   console.error("[malakapro-bot] ishga tushmadi", e);
-  captureError(e);
-  process.exit(1);
+  return reportFatalAndExit(e, (code) => process.exit(code));
 });

@@ -39,8 +39,8 @@ export function startOperations({
     );
   };
   probe();
+  // Not unref'd: in webhook mode this timer is what keeps the process alive.
   const timer = setInterval(probe, intervalMs);
-  timer.unref();
   stops.push(() => clearInterval(timer));
 
   if (env.BOT_OPS_PORT) {
@@ -54,7 +54,7 @@ export function startOperations({
         stops.push(() => server.close());
       },
       (e: NodeJS.ErrnoException) => {
-        // A busy port must not stop the bot (uvicorn-style sys.exit is not used here).
+        // A busy port must not stop the bot.
         console.error("[malakapro-bot] ops_failed", { code: e.code ?? "unknown" });
       },
     );
