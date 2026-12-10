@@ -112,6 +112,9 @@ export async function startApi({ portBase = 8000, tag = "e2e" } = {}) {
         ROOT_TELEGRAM_IDS: "",
         // tests never ping Healthchecks, even when the CI environment has a key
         HC_PING_KEY: "",
+        // no Telegram prompts from the e2e server: the psycho invitation is off (it needs a web app URL)
+        WEBAPP_URL: "",
+        PSYCHO_PROMPT_ENABLED: "0",
       },
       stdio: ["ignore", "pipe", "pipe"],
     },

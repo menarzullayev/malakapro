@@ -1,0 +1,737 @@
+{
+  "admin.tests.create.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "id": "<uuid>",
+        "questionCount": 2
+      },
+      "message": "OK"
+    }
+  },
+  "admin.tests.activate": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "updated": true
+      },
+      "message": "OK"
+    }
+  },
+  "admin.collections.create.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "id": "<uuid>",
+        "testCount": 1
+      },
+      "message": "OK"
+    }
+  },
+  "admin.collections.create.wrongRole": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Ruxsat yo'q (admin talab qilinadi)"
+    }
+  },
+  "admin.collections.activate": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "updated": true
+      },
+      "message": "OK"
+    }
+  },
+  "tests.list": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": [
+        {
+          "id": "<uuid>",
+          "title": "Characterization exam",
+          "timeLimit": 600,
+          "tier": "free",
+          "isDemo": false,
+          "kind": "test",
+          "moduleId": null,
+          "questionCount": 2
+        }
+      ],
+      "message": "OK"
+    }
+  },
+  "tests.list.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "tests.collections.list": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": [
+        {
+          "id": "<uuid>",
+          "title": "Characterization collection",
+          "description": "",
+          "testCount": 1
+        }
+      ],
+      "message": "OK"
+    }
+  },
+  "tests.collections.get": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "title": "Characterization collection",
+        "description": "",
+        "tests": [
+          {
+            "id": "<uuid>",
+            "title": "Characterization exam",
+            "timeLimit": 600,
+            "tier": "free",
+            "isDemo": false,
+            "kind": "test",
+            "questionCount": 2
+          }
+        ]
+      },
+      "message": "OK"
+    }
+  },
+  "tests.collections.get.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "To'plam topilmadi"
+    }
+  },
+  "tests.get.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "id": "<uuid>",
+        "title": "Characterization exam",
+        "timeLimit": 600,
+        "questions": [
+          {
+            "id": "<uuid>",
+            "content": "Question one",
+            "points": 1,
+            "order": 1,
+            "type": "single_choice",
+            "options": [
+              {
+                "id": "<uuid>",
+                "text": "Right",
+                "order": 1
+              },
+              {
+                "id": "<uuid>",
+                "text": "Wrong",
+                "order": 2
+              }
+            ]
+          },
+          {
+            "id": "<uuid>",
+            "content": "Question two",
+            "points": 1,
+            "order": 2,
+            "type": "single_choice",
+            "options": [
+              {
+                "id": "<uuid>",
+                "text": "Right",
+                "order": 1
+              },
+              {
+                "id": "<uuid>",
+                "text": "Wrong",
+                "order": 2
+              }
+            ]
+          }
+        ]
+      },
+      "message": "OK"
+    }
+  },
+  "tests.get.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Test topilmadi"
+    }
+  },
+  "tests.get.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "attempts.active.none": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": null,
+      "message": "OK"
+    }
+  },
+  "attempts.start.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "attemptId": "<uuid>",
+        "startedAt": "<date>",
+        "deadlineAt": "<date>",
+        "serverNow": "<date>",
+        "resumed": false,
+        "answers": [],
+        "kind": "test",
+        "revealAnswers": true,
+        "id": "<uuid>",
+        "title": "Characterization exam",
+        "timeLimit": 600,
+        "questions": [
+          {
+            "id": "<uuid>",
+            "content": "Question one",
+            "points": 1,
+            "type": "single_choice",
+            "options": [
+              {
+                "id": "<uuid>",
+                "text": "Right"
+              },
+              {
+                "id": "<uuid>",
+                "text": "Wrong"
+              }
+            ]
+          },
+          {
+            "id": "<uuid>",
+            "content": "Question two",
+            "points": 1,
+            "type": "single_choice",
+            "options": [
+              {
+                "id": "<uuid>",
+                "text": "Right"
+              },
+              {
+                "id": "<uuid>",
+                "text": "Wrong"
+              }
+            ]
+          }
+        ]
+      },
+      "message": "OK"
+    }
+  },
+  "attempts.start.resume": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "attemptId": "<uuid>",
+        "startedAt": "<date>",
+        "deadlineAt": "<date>",
+        "serverNow": "<date>",
+        "resumed": true,
+        "answers": [],
+        "kind": "test",
+        "revealAnswers": true,
+        "id": "<uuid>",
+        "title": "Characterization exam",
+        "timeLimit": 600,
+        "questions": [
+          {
+            "id": "<uuid>",
+            "content": "Question one",
+            "points": 1,
+            "type": "single_choice",
+            "options": [
+              {
+                "id": "<uuid>",
+                "text": "Right"
+              },
+              {
+                "id": "<uuid>",
+                "text": "Wrong"
+              }
+            ]
+          },
+          {
+            "id": "<uuid>",
+            "content": "Question two",
+            "points": 1,
+            "type": "single_choice",
+            "options": [
+              {
+                "id": "<uuid>",
+                "text": "Right"
+              },
+              {
+                "id": "<uuid>",
+                "text": "Wrong"
+              }
+            ]
+          }
+        ]
+      },
+      "message": "OK"
+    }
+  },
+  "attempts.start.unknown": {
+    "status": 404,
+    "body": {
+      "status_code": 404,
+      "data": null,
+      "message": "Test topilmadi"
+    }
+  },
+  "attempts.start.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "attempts.active": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "attemptId": "<uuid>",
+        "startedAt": "<date>",
+        "deadlineAt": "<date>",
+        "serverNow": "<date>",
+        "resumed": true,
+        "answers": [],
+        "kind": "test",
+        "revealAnswers": true,
+        "id": "<uuid>",
+        "title": "Characterization exam",
+        "timeLimit": 600,
+        "questions": [
+          {
+            "id": "<uuid>",
+            "content": "Question one",
+            "points": 1,
+            "type": "single_choice",
+            "options": [
+              {
+                "id": "<uuid>",
+                "text": "Right"
+              },
+              {
+                "id": "<uuid>",
+                "text": "Wrong"
+              }
+            ]
+          },
+          {
+            "id": "<uuid>",
+            "content": "Question two",
+            "points": 1,
+            "type": "single_choice",
+            "options": [
+              {
+                "id": "<uuid>",
+                "text": "Right"
+              },
+              {
+                "id": "<uuid>",
+                "text": "Wrong"
+              }
+            ]
+          }
+        ]
+      },
+      "message": "OK"
+    }
+  },
+  "attempts.answer.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "isCorrect": true,
+        "explanation": null
+      },
+      "message": "OK"
+    }
+  },
+  "attempts.answer.wrongOption": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "isCorrect": false,
+        "explanation": null
+      },
+      "message": "OK"
+    }
+  },
+  "attempts.answer.unknownAttempt": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Forbidden"
+    }
+  },
+  "attempts.answer.otherUser": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Forbidden"
+    }
+  },
+  "attempts.result.beforeFinish": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "attemptId": "<uuid>",
+        "score": 0,
+        "percentage": 0,
+        "status": "in_progress",
+        "startedAt": "<date>",
+        "finishedAt": null
+      },
+      "message": "OK"
+    }
+  },
+  "attempts.finish.ok": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "attemptId": "<uuid>",
+        "testId": "<uuid>",
+        "kind": "test",
+        "score": 1,
+        "total": 2,
+        "percentage": 50,
+        "skipped": 0,
+        "passed": true,
+        "passThreshold": 50,
+        "certEligible": false,
+        "previousPercentage": null,
+        "certThreshold": 60,
+        "status": "completed"
+      },
+      "message": "OK"
+    }
+  },
+  "attempts.finish.again": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "attemptId": "<uuid>",
+        "testId": "<uuid>",
+        "kind": "test",
+        "score": 1,
+        "total": 2,
+        "percentage": 50,
+        "skipped": 0,
+        "passed": true,
+        "passThreshold": 50,
+        "certEligible": false,
+        "previousPercentage": null,
+        "certThreshold": 60,
+        "status": "completed"
+      },
+      "message": "OK"
+    }
+  },
+  "attempts.finish.otherUser": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Forbidden"
+    }
+  },
+  "attempts.result.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "attemptId": "<uuid>",
+        "score": 1,
+        "percentage": 50,
+        "status": "completed",
+        "startedAt": "<date>",
+        "finishedAt": "<date>"
+      },
+      "message": "OK"
+    }
+  },
+  "attempts.result.otherUser": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Forbidden"
+    }
+  },
+  "attempts.review.ok": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "attemptId": "<uuid>",
+        "testId": "<uuid>",
+        "kind": "test",
+        "testTitle": "Characterization exam",
+        "summary": {
+          "score": 1,
+          "total": 2,
+          "percentage": 50,
+          "skipped": 0,
+          "passed": true,
+          "passThreshold": 50
+        },
+        "byTopic": [],
+        "questions": [
+          {
+            "questionId": "<uuid>",
+            "content": "Question one",
+            "explanation": null,
+            "topicId": null,
+            "topicName": null,
+            "order": 1,
+            "points": 1,
+            "skipped": false,
+            "yourOptionId": "<uuid>",
+            "yourText": "Right",
+            "isCorrect": true,
+            "correctOptionId": "<uuid>",
+            "correctText": "Right"
+          },
+          {
+            "questionId": "<uuid>",
+            "content": "Question two",
+            "explanation": null,
+            "topicId": null,
+            "topicName": null,
+            "order": 2,
+            "points": 1,
+            "skipped": false,
+            "yourOptionId": "<uuid>",
+            "yourText": "Wrong",
+            "isCorrect": false,
+            "correctOptionId": "<uuid>",
+            "correctText": "Right"
+          }
+        ]
+      },
+      "message": "OK"
+    }
+  },
+  "attempts.review.otherUser": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Forbidden"
+    }
+  },
+  "attempts.share.otherUser": {
+    "status": 403,
+    "body": {
+      "status_code": 403,
+      "data": null,
+      "message": "Forbidden"
+    }
+  },
+  "attempts.share.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "attempts.mine": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": [],
+      "message": "OK"
+    }
+  },
+  "attempts.mine.empty": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": [],
+      "message": "OK"
+    }
+  },
+  "attempts.mine.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "practice.summary": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "mistakes": 1,
+        "due": 1,
+        "leeches": 0,
+        "nextDueAt": null
+      },
+      "message": "OK"
+    }
+  },
+  "practice.summary.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  },
+  "practice.mistakes": {
+    "status": 200,
+    "body": {
+      "status_code": 200,
+      "data": {
+        "total": 1,
+        "shown": 1,
+        "premiumLimited": false,
+        "items": [
+          {
+            "questionId": "<uuid>",
+            "content": "Question two",
+            "topicName": null
+          }
+        ]
+      },
+      "message": "OK"
+    }
+  },
+  "practice.mistakes.start": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "attemptId": "<uuid>",
+        "startedAt": "<date>",
+        "deadlineAt": null,
+        "serverNow": "<date>",
+        "resumed": false,
+        "answers": [],
+        "id": "mistakes",
+        "kind": "mistakes",
+        "title": "",
+        "timeLimit": 0,
+        "questions": [
+          {
+            "id": "<uuid>",
+            "content": "Question two",
+            "points": 1,
+            "type": "single_choice",
+            "topicId": null,
+            "topicName": null,
+            "options": [
+              {
+                "id": "<uuid>",
+                "text": "Right"
+              },
+              {
+                "id": "<uuid>",
+                "text": "Wrong"
+              }
+            ]
+          }
+        ]
+      },
+      "message": "OK"
+    }
+  },
+  "practice.review.start": {
+    "status": 201,
+    "body": {
+      "status_code": 201,
+      "data": {
+        "attemptId": "<uuid>",
+        "startedAt": "<date>",
+        "deadlineAt": null,
+        "serverNow": "<date>",
+        "resumed": false,
+        "answers": [],
+        "id": "review",
+        "kind": "review",
+        "title": "",
+        "timeLimit": 0,
+        "questions": [
+          {
+            "id": "<uuid>",
+            "content": "Question two",
+            "points": 1,
+            "type": "single_choice",
+            "topicId": null,
+            "topicName": null,
+            "options": [
+              {
+                "id": "<uuid>",
+                "text": "Right"
+              },
+              {
+                "id": "<uuid>",
+                "text": "Wrong"
+              }
+            ]
+          }
+        ]
+      },
+      "message": "OK"
+    }
+  },
+  "practice.review.noToken": {
+    "status": 401,
+    "body": {
+      "status_code": 401,
+      "data": null,
+      "message": "Token yo'q"
+    }
+  }
+}
