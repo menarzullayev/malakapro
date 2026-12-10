@@ -2,6 +2,8 @@ import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from
 import * as Sentry from "@sentry/node";
 import { logger } from "../infrastructure/logger";
 import { notifyAdmin } from "../infrastructure/notify";
+import { INTERNAL_MESSAGE } from "./internal-message";
+import { ZodError } from "zod";
 
 interface MinimalRequest {
   url?: string;
@@ -20,9 +22,6 @@ interface MinimalResponse {
  * - 500 (server) xatolarda admin(lar)ga Telegram alert yuboradi (best-effort, bloklamaydi).
  * - Javob konverti ResponseInterceptor bilan bir xil: { status_code, data, message }.
  */
-/** The answer text of an internal error (the client never sees the real one). */
-export const INTERNAL_MESSAGE = "Internal server error";
-
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost): void {
@@ -38,11 +37,17 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const res = ctx.getResponse<MinimalResponse>();
     const req = ctx.getRequest<MinimalRequest>();
 
+    // A body that does not fit its schema is a client error (400), not an internal one.
     const status =
-      exception instanceof HttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
+      exception instanceof HttpException
+        ? exception.getStatus()
+        : exception instanceof ZodError
+          ? HttpStatus.BAD_REQUEST
+          : HttpStatus.INTERNAL_SERVER_ERROR;
 
     // The real text: logs and the admin alert only. The client gets INTERNAL_MESSAGE for internal errors.
-    const message = this.extractMessage(exception);
+    const message =
+      exception instanceof ZodError ? zodMessage(exception) : this.extractMessage(exception);
     const path = req?.originalUrl ?? req?.url ?? "";
     const method = req?.method ?? "";
 
@@ -68,7 +73,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     // Internal errors answer a uniform text (a Prisma error text holds its query and arguments). HttpExceptions keep
     // their own message. A 500 also carries the request id, the same id as the X-Request-Id header and the log line.
-    const answer = exception instanceof HttpException ? message : INTERNAL_MESSAGE;
+    const answer =
+      exception instanceof HttpException || exception instanceof ZodError
+        ? message
+        : INTERNAL_MESSAGE;
     res.status(status).json({
       status_code: status,
       data: null,
@@ -90,6 +98,16 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (exception instanceof Error) return exception.message;
     return "Internal server error";
   }
+}
+
+/** `path: message` for each issue, joined. The received value is never part of it (zod messages name the type). */
+function zodMessage(error: ZodError): string {
+  return error.issues
+    .map(
+      (issue) =>
+        `${issue.path.length ? issue.path.map(String).join(".") : "body"}: ${issue.message}`,
+    )
+    .join("; ");
 }
 
 function escapeHtml(s: string): string {
