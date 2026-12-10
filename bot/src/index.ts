@@ -6,7 +6,7 @@ import { createBot } from "./bot";
 import { beat } from "./infrastructure/heartbeat";
 import { initSentry, captureError } from "./infrastructure/sentry";
 import { startOperations } from "./infrastructure/operations";
-import { startWithRetry } from "./infrastructure/polling";
+import { runUpdates } from "./infrastructure/polling";
 
 initSentry(); // no-op unless SENTRY_DSN is set
 
@@ -57,12 +57,7 @@ async function main(): Promise<void> {
 
   startOperations({ env: process.env, getMe: () => bot.api.getMe() });
 
-  const mode = process.env.BOT_MODE || "polling";
-  if (mode === "polling") {
-    await startWithRetry(bot);
-  } else {
-    console.log("[malakapro-bot] webhook rejimi — update'lar api orqali qabul qilinadi");
-  }
+  await runUpdates(bot, process.env.BOT_MODE || "polling");
 }
 
 void main().catch((e) => {

@@ -79,7 +79,14 @@ export function initSentry(
   return true;
 }
 
-/** Sends one exception to Sentry; a no-op when Sentry was not started. */
+/**
+ * Sends one failure to Sentry: its error type only. The message, the stack text and the names are dropped,
+ * because grammY can put the bot token into an error URL. Logging keeps the full error (logs stay on the host).
+ */
 export function captureError(err: unknown): void {
-  Sentry.captureException(err);
+  const type = err instanceof Error ? err.name : "NonError";
+  const safe = new Error(type);
+  safe.name = type;
+  safe.stack = undefined;
+  Sentry.captureException(safe);
 }

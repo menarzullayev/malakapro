@@ -18,7 +18,8 @@ The import rule is enforced by `eslint-rules/layers.mjs` (`bot/src` is one modul
 - `BOT_OPS_PORT`: `/health`, `/ready`, `/metrics` on 127.0.0.1. A busy port is logged, the bot keeps running.
 - `HC_PING_KEY`: Healthchecks pings (`malakapro-bot`). Without a key nothing is sent.
 - Readiness: a `getMe` answered within the last 5 minutes (a loop calls `getMe` every 60 s).
-- `SENTRY_DSN`: Sentry on when set; events are scrubbed (no message text, no update bodies, no user data).
+- `BOT_MODE`: `polling` (default) long-polls here. Any other value is webhook mode: the API process receives updates, this process does not poll, and readiness is the same `getMe` check.
+- `SENTRY_DSN`: Sentry on when set. A failure is sent as its error type only (no message, stack text, names or token).
 
 ## Tests
 
