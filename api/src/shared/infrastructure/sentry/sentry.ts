@@ -1,8 +1,10 @@
 import * as Sentry from "@sentry/node";
 
-// Sentry (0008.11e, 0008.22): on only when SENTRY_DSN is set (from the sops-encrypted env). No PII,
-// no bodies, no cookies, and every event is scrubbed before it leaves the process. In @sentry/node 11
-// `sendDefaultPii` is gone; `dataCollection` below is the restrictive equivalent (its default collects more).
+// Sentry (0008.11e, 0008.22): on only when SENTRY_DSN is set (from the sops-encrypted env). No PII, no message
+// text, no bodies, no cookies, no local variables. The default integrations are off: only the five listed below
+// run, so console, HTTP and local-variable capture are gone. Uncaught exceptions and unhandled rejections are
+// still captured, with the process behaviour unchanged (their integrations keep the default options).
+// In @sentry/node 11 `sendDefaultPii` is gone and `inboundFiltersIntegration` is `eventFiltersIntegration`.
 const SENSITIVE_HEADERS = new Set([
   "authorization",
   "cookie",
@@ -19,11 +21,17 @@ export function redact(text: string): string {
   return SECRET_PATTERNS.reduce((t, re) => t.replace(re, "[redacted]"), text);
 }
 
-/** Drops user data, request bodies and cookies; redacts secrets in messages, values and the URL. */
+/**
+ * Every event passes here (beforeSend). Private values are removed, not redacted: the event message, the
+ * text of every exception (linked causes included; a Prisma error prints its arguments) and the local data of
+ * the frames. Types and frames (function, file, line) stay, so an issue names the place.
+ */
 export function scrubEvent(event: Sentry.ErrorEvent): Sentry.ErrorEvent {
   delete event.user;
   delete event.extra;
   delete event.breadcrumbs;
+  delete event.message;
+  delete event.server_name; // the machine's host name
   if (event.request) {
     delete event.request.data;
     delete event.request.cookies;
@@ -35,15 +43,27 @@ export function scrubEvent(event: Sentry.ErrorEvent): Sentry.ErrorEvent {
       event.request.query_string = redact(event.request.query_string);
     }
   }
-  if (event.message) event.message = redact(event.message);
   for (const ex of event.exception?.values ?? []) {
-    if (ex.value) ex.value = redact(ex.value);
+    delete ex.value;
+    for (const frame of ex.stacktrace?.frames ?? []) {
+      delete frame.vars;
+      delete frame.pre_context;
+      delete frame.context_line;
+      delete frame.post_context;
+      delete frame.abs_path;
+    }
   }
   return event;
 }
 
-/** Starts Sentry when SENTRY_DSN is set. Returns whether it started; never throws on a missing DSN. */
-export function initSentry(env: NodeJS.ProcessEnv = process.env): boolean {
+/**
+ * Starts Sentry when SENTRY_DSN is set. Returns whether it started; never throws on a missing DSN.
+ * `transport` is for tests only (a fake transport keeps the envelope in memory).
+ */
+export function initSentry(
+  env: NodeJS.ProcessEnv = process.env,
+  transport?: NonNullable<Sentry.NodeOptions["transport"]>,
+): boolean {
   const dsn = env.SENTRY_DSN;
   if (!dsn) return false;
   Sentry.init({
@@ -52,6 +72,14 @@ export function initSentry(env: NodeJS.ProcessEnv = process.env): boolean {
     release: env.APP_VERSION,
     sampleRate: Number(env.SENTRY_SAMPLE_RATE ?? 1),
     tracesSampleRate: 0,
+    defaultIntegrations: false,
+    integrations: [
+      Sentry.onUncaughtExceptionIntegration(),
+      Sentry.onUnhandledRejectionIntegration(),
+      Sentry.eventFiltersIntegration(),
+      Sentry.dedupeIntegration(),
+      Sentry.linkedErrorsIntegration(),
+    ],
     dataCollection: {
       userInfo: false,
       cookies: false,
@@ -66,6 +94,7 @@ export function initSentry(env: NodeJS.ProcessEnv = process.env): boolean {
       queues: false,
     },
     beforeSend: (event) => scrubEvent(event),
+    ...(transport ? { transport } : {}),
   });
   return true;
 }

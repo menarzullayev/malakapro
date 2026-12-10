@@ -40,8 +40,8 @@ test("scrubEvent drops user, extra, breadcrumbs, body, cookies and sensitive hea
   assert.strictEqual(out.request.headers["content-type"], "application/json");
   assert.doesNotMatch(out.request.url, /secret/);
   assert.doesNotMatch(out.request.query_string, /abc/);
-  assert.doesNotMatch(out.message, /ABCDEFGHIJ/);
-  assert.doesNotMatch(out.exception.values[0].value, /zzz/);
+  assert.strictEqual(out.message, undefined, "the message text is never sent");
+  assert.strictEqual(out.exception.values[0].value, undefined, "the exception text is never sent");
 });
 
 test("initSentry does nothing without a DSN (unset or empty)", () => {

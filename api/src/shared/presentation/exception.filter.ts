@@ -7,6 +7,8 @@ interface MinimalRequest {
   url?: string;
   originalUrl?: string;
   method?: string;
+  id?: string;
+  user?: { sub: string };
 }
 interface MinimalResponse {
   status(code: number): { json(body: unknown): void };
@@ -40,8 +42,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const path = req?.originalUrl ?? req?.url ?? "";
     const method = req?.method ?? "";
 
+    // The ids that tie this line to its request and user (request-id.ts, JwtGuard). Never the body.
+    const ids = { request_id: req?.id, user_id: req?.user?.sub };
     if (status >= 500) {
       logger.error("unhandled_exception", {
+        ...ids,
         status,
         method,
         path,
@@ -54,7 +59,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         `🚨 <b>Malaka Pro API 500</b>\n${method} ${path}\n<code>${escapeHtml(message)}</code>`,
       );
     } else {
-      logger.warn("http_exception", { status, method, path, message });
+      logger.warn("http_exception", { ...ids, status, method, path, message });
     }
 
     res.status(status).json({ status_code: status, data: null, message });

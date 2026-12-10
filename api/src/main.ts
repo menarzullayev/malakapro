@@ -16,10 +16,12 @@ import { PrismaService } from "./shared/infrastructure/prisma/prisma.service";
 import { startOperations } from "./shared/infrastructure/operations";
 import { initSentry } from "./shared/infrastructure/sentry/sentry";
 import { localeFromAcceptLanguage, withLocale } from "./shared/infrastructure/i18n/request-locale";
+import { requestId } from "./shared/presentation/request-id";
 
 async function bootstrap() {
   initSentry(); // no-op unless SENTRY_DSN is set
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  app.use(requestId); // request_id for the logs and the X-Request-Id header
   // Xavfsizlik header'lari [ADR-0030]. Mini App resurslari uchun cross-origin
   // resource policy'ni yumshatamiz (Telegram WebView pdf/audio/video stream).
   app.use(
