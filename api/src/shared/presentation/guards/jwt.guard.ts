@@ -1,7 +1,8 @@
 import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
-import type { AuthedRequest, AuthUser } from "../http";
+import type { AuthedRequest } from "../http";
 import { msg } from "../../infrastructure/i18n/request-locale";
+import { verifyAccessToken } from "../access-token";
 
 @Injectable()
 export class JwtGuard implements CanActivate {
@@ -14,7 +15,7 @@ export class JwtGuard implements CanActivate {
       throw new UnauthorizedException(msg("err-063"));
     }
     try {
-      req.user = this.jwt.verify<AuthUser>(auth.slice(7));
+      req.user = verifyAccessToken(this.jwt, auth.slice(7));
     } catch {
       throw new UnauthorizedException(msg("err-052"));
     }

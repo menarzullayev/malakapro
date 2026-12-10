@@ -12,6 +12,7 @@ import type { Server, Socket } from "socket.io";
 import { LiveService } from "../application/live.service";
 import { DuelService } from "../application/duel.service";
 import { socketErrorText } from "../../shared/presentation/socket-error";
+import { verifyAccessToken } from "../../shared/presentation/access-token";
 
 interface AnswerResult {
   isCorrect: boolean;
@@ -63,7 +64,7 @@ export class LiveGateway implements OnGatewayConnection {
       return;
     }
     try {
-      const payload = this.jwt.verify<{ sub: string; role?: string }>(token);
+      const payload = verifyAccessToken(this.jwt, token);
       client.data.userId = payload.sub;
       client.data.role = payload.role;
       // [O6] Har foydalanuvchi o'z shaxsiy xonasiga qo'shiladi — real duelda

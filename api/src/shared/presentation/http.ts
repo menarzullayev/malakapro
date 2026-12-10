@@ -2,6 +2,8 @@
 export interface AuthUser {
   sub: string;
   role?: string;
+  /** "refresh" only on refresh tokens, which access checks refuse (access-token.ts). */
+  typ?: string;
 }
 
 /** The parts of the HTTP request that the auth guards and the controllers read. */
