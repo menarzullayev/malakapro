@@ -94,3 +94,102 @@ describe("socket error events", () => {
     assert.strictEqual(errorLines.filter((l) => l.includes("socket_exception")).length, 0);
   });
 });
+
+describe("every socket handler's error branch", () => {
+  const fakeClient = (userId) => {
+    const events = [];
+    return {
+      events,
+      data: { userId },
+      emit: (event, payload) => events.push({ event, payload }),
+      join: async () => undefined,
+      disconnect: () => undefined,
+    };
+  };
+  const handlers = [
+    {
+      name: "answer",
+      on: "onAnswer",
+      svc: "live",
+      fn: "answer",
+      event: "live_error",
+      body: { sessionId: "sess-a", questionId: "q-1", optionId: "o-1" },
+      id: "session_id",
+      idVal: "sess-a",
+    },
+    {
+      name: "complete",
+      on: "onComplete",
+      svc: "live",
+      fn: "complete",
+      event: "live_error",
+      body: { sessionId: "sess-c" },
+      id: "session_id",
+      idVal: "sess-c",
+    },
+    {
+      name: "session_end",
+      on: "onSessionEnd",
+      svc: "live",
+      fn: "endSession",
+      event: "live_error",
+      body: { sessionId: "sess-e" },
+      id: "session_id",
+      idVal: "sess-e",
+    },
+    {
+      name: "duel_answer",
+      on: "onDuelAnswer",
+      svc: "duel",
+      fn: "answer",
+      event: "duel_error",
+      body: { duelId: "duel-d", questionId: "q-1", optionId: "o-1" },
+      id: "duel_id",
+      idVal: "duel-d",
+    },
+  ];
+
+  for (const h of handlers) {
+    test(`${h.name}: an internal error answers the uniform text and logs event, user and ${h.id}`, async () => {
+      const failing = {
+        [h.fn]: async () => {
+          throw new Error(`store failed for +998901234567`);
+        },
+      };
+      const gateway = new LiveGateway(
+        {},
+        h.svc === "live" ? failing : {},
+        h.svc === "duel" ? failing : {},
+      );
+      const client = fakeClient("user-88");
+      await gateway[h.on](client, h.body);
+      assert.deepStrictEqual(client.events, [
+        { event: h.event, payload: { message: "Internal server error" } },
+      ]);
+      const line = JSON.parse(errorLines.find((l) => l.includes("socket_exception")));
+      assert.strictEqual(line.event, h.event);
+      assert.strictEqual(line.user_id, "user-88");
+      assert.strictEqual(line[h.id], h.idVal);
+      assert.ok(line.message.includes("+998901234567"), "the real text is in the log");
+    });
+
+    test(`${h.name}: an HttpException keeps its text, and nothing is logged as internal`, async () => {
+      const failing = {
+        [h.fn]: async () => {
+          throw new NotFoundException("Sessiya topilmadi");
+        },
+      };
+      const gateway = new LiveGateway(
+        {},
+        h.svc === "live" ? failing : {},
+        h.svc === "duel" ? failing : {},
+      );
+      const client = fakeClient("user-88");
+      await gateway[h.on](client, h.body);
+      assert.deepStrictEqual(client.events, [
+        { event: h.event, payload: { message: "Sessiya topilmadi" } },
+      ]);
+      assert.strictEqual(errorLines.filter((l) => l.includes("socket_exception")).length, 0);
+    });
+  }
+});
