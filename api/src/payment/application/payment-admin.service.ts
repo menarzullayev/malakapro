@@ -1,6 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { buffer } from "node:stream/consumers";
+import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../../shared/infrastructure/prisma/prisma.service";
 import { grantPremium } from "../../shared/infrastructure/premium-access";
+import { STORAGE_PROVIDER, StorageProvider } from "../../shared/domain/storage/storage.provider";
+import { detectImage } from "../../shared/domain/image";
 import { computeExpiry } from "../domain/subscription";
 import { msg } from "../../shared/infrastructure/i18n/request-locale";
 
@@ -19,7 +22,10 @@ interface SettingsDto {
 
 @Injectable()
 export class PaymentAdminService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(STORAGE_PROVIDER) private readonly storage: StorageProvider,
+  ) {}
 
   /** Barcha to'lov so'rovlari (filtr: status). */
   async listRequests(status?: string) {
@@ -44,6 +50,18 @@ export class PaymentAdminService {
       reviewedAt: r.reviewedAt,
       reviewedBy: r.reviewedBy,
     }));
+  }
+
+  /** Yuklangan chek. Tur faqat baytlardan aniqlanadi; rasm bo'lmasa oddiy ikkilik fayl. */
+  async receipt(id: string): Promise<{ id: string; mime: string; data: Buffer }> {
+    const request = await this.prisma.paymentRequest.findUnique({ where: { id } });
+    if (!request) throw new NotFoundException(msg("err-056"));
+    const key = request.receiptStorageKey;
+    if (!key || (await this.storage.size(key)) === null) {
+      throw new NotFoundException(msg("err-061"));
+    }
+    const data = await buffer(await this.storage.getStream(key));
+    return { id: request.id, mime: detectImage(data) ?? "application/octet-stream", data };
   }
 
   /**
