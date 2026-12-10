@@ -36,9 +36,6 @@ test("admin routes: golden answers, replayed", async (t) => {
     });
     await login(BASE, { id: 999100003, first_name: "CharTarget", language_code: "uz" });
     const target = await prisma.user.findUnique({ where: { telegramId: "999100003" } });
-    for (const tg of ["999100001", "999100002", "999100003"]) {
-      mine.add((await prisma.user.findUnique({ where: { telegramId: tg } })).id);
-    }
 
     const A = admin.H;
     const U = plain.H;
@@ -84,6 +81,10 @@ test("admin routes: golden answers, replayed", async (t) => {
         { isCorrect: false, translations: [{ lang: "uz", text: "B" }] },
       ],
     });
+
+    for (const tg of ["999100001", "999100002", "999100003"]) {
+      mine.add((await prisma.user.findUnique({ where: { telegramId: tg } })).id);
+    }
 
     // ───────── tests ─────────
     const created = await call("tests.create.ok", "POST", "/admin/tests", A, {
