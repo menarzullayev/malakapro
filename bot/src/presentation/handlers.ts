@@ -38,7 +38,16 @@ export function registerHandlers(bot: Bot<BotContext>, opts: HandlerOptions): vo
   );
 
   bot.catch((err) => {
-    console.error("[malakapro-bot] error", err.error);
+    // Context for the log line: ids and the update kind only, never the message text.
+    const { update } = err.ctx;
+    const kind = Object.keys(update).find((k) => k !== "update_id") ?? "unknown";
+    console.error("[malakapro-bot] error", {
+      update_id: update.update_id,
+      user_id: err.ctx.from?.id,
+      chat_id: err.ctx.chat?.id,
+      kind,
+      err: err.error,
+    });
     opts.onError?.(err.error);
   });
 }

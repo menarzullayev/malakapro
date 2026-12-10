@@ -10,6 +10,7 @@ Read this file before changing the repository. `CLAUDE.md` imports it.
 
 ## Layers (enforced by lint: `local/layers`, eslint-rules/layers.mjs)
 - `api/src/<feature>/{presentation,application,domain,infrastructure}`; Nest `*.module.ts` at the feature root.
+- `bot/src/{domain,application,infrastructure,presentation}`: the same four layers without features; `bot/src/index.ts` and `bot/src/bot.ts` are the composition root.
 - domain imports only domain files, Node builtins and `@malakapro/shared`.
 - infrastructure does not import application or presentation; application does not import presentation.
 - Features talk to each other only through domain files or module files; `shared/` imports no feature.
