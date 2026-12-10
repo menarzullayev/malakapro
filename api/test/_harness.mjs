@@ -110,6 +110,8 @@ export async function startApi({ portBase = 8000, tag = "e2e" } = {}) {
         BOT_MODE: "polling",
         CORS_ORIGINS: "",
         ROOT_TELEGRAM_IDS: "",
+        // tests never ping Healthchecks, even when the CI environment has a key
+        HC_PING_KEY: "",
       },
       stdio: ["ignore", "pipe", "pipe"],
     },
