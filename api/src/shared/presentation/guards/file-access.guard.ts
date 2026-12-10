@@ -1,8 +1,9 @@
 import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
-import type { AuthedRequest, AuthUser } from "../http";
+import type { AuthedRequest } from "../http";
 import { verifyToken } from "../../domain/storage/signing";
 import { msg } from "../../infrastructure/i18n/request-locale";
+import { verifyAccessToken } from "../access-token";
 
 /**
  * Fayl yuklab olish route'i uchun guard [K1 fix].
@@ -31,7 +32,7 @@ export class FileAccessGuard implements CanActivate {
     const auth = req.headers.authorization;
     if (auth?.startsWith("Bearer ")) {
       try {
-        req.user = this.jwt.verify<AuthUser>(auth.slice(7));
+        req.user = verifyAccessToken(this.jwt, auth.slice(7));
         return true;
       } catch {
         throw new UnauthorizedException(msg("err-052"));
