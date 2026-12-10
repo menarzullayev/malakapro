@@ -1,7 +1,9 @@
-// 0007 L3 layer rules for api/src (the TS equivalent of import-linter contracts).
+// 0007 L3 layer rules for api/src and bot/src (the TS equivalent of import-linter contracts).
 // Layout: api/src/<module>/{presentation,application,domain,infrastructure}/..., where <module> is a
 // feature folder or `shared`; `<feature>/<feature>.module.ts` is the Nest module file; api/src/*.ts
 // (main.ts, app.module.ts) is the composition root and may import anything.
+// bot/src has no feature folders: its four layers sit directly under bot/src/ and count as one
+// module `bot`; bot/src/*.ts (index.ts, bot.ts) is its composition root.
 //
 // Rules:
 //   domain          imports only domain files (any module), Node builtins and @malakapro/shared
@@ -9,25 +11,32 @@
 //   application     does not import presentation
 //   shared          imports no feature module
 //   feature         imports another feature only through its domain or its module file
-//   features        never import the root (app.module.ts, main.ts)
+//   features        never import the root (app.module.ts, main.ts, bot.ts, index.ts)
 //   every file under a module is in one of the four layers (or is a module file)
 import { builtinModules } from "node:module";
 import { dirname, resolve } from "node:path";
 
 const LAYERS = new Set(["presentation", "application", "domain", "infrastructure"]);
 const BUILTIN = new Set(builtinModules);
-const SRC_MARK = "/api/src/";
 
-/** {module, layer} of a file (or extensionless specifier target) under api/src, else null. */
+/** {module, layer} of a file (or extensionless specifier target) under api/src or bot/src, else null. */
 function locate(absPath) {
   const norm = absPath.replace(/\\/g, "/");
-  const i = norm.indexOf(SRC_MARK);
-  if (i < 0) return null;
-  const parts = norm.slice(i + SRC_MARK.length).split("/");
-  if (parts.length === 1) return { module: "root", layer: "root" };
-  const module = parts[0];
-  if (parts.length === 2 && /\.module(\.ts)?$/.test(parts[1])) return { module, layer: "module" };
-  return { module, layer: LAYERS.has(parts[1]) ? parts[1] : "unknown" };
+  const api = norm.indexOf("/api/src/");
+  if (api >= 0) {
+    const parts = norm.slice(api + "/api/src/".length).split("/");
+    if (parts.length === 1) return { module: "root", layer: "root" };
+    const module = parts[0];
+    if (parts.length === 2 && /\.module(\.ts)?$/.test(parts[1])) return { module, layer: "module" };
+    return { module, layer: LAYERS.has(parts[1]) ? parts[1] : "unknown" };
+  }
+  const bot = norm.indexOf("/bot/src/");
+  if (bot >= 0) {
+    const parts = norm.slice(bot + "/bot/src/".length).split("/");
+    if (parts.length === 1) return { module: "root", layer: "root" };
+    return { module: "bot", layer: LAYERS.has(parts[0]) ? parts[0] : "unknown" };
+  }
+  return null;
 }
 
 // Pure packages a domain file may import: Node builtins and the shared contract package
