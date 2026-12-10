@@ -29,6 +29,10 @@ test("materials admin routes: golden answers, replayed", async (t) => {
     const U = plain.H;
     const none = {};
 
+    /** Ids of the rows this test created; list answers keep only these (shared databases hold other files' rows). */
+    const mine = new Set();
+    const ownOnly = (data) => (Array.isArray(data) ? data.filter((x) => mine.has(x.id)) : data);
+
     const call = async (name, method, path, headers, body) => {
       const init = { method, headers: { ...headers } };
       if (body !== undefined) {
@@ -43,7 +47,11 @@ test("materials admin routes: golden answers, replayed", async (t) => {
       } catch {
         json = text;
       }
-      golden.record(name, { status: res.status, body: json });
+      if (res.status < 300 && json?.data?.id) mine.add(json.data.id);
+      const answer = { status: res.status, body: json };
+      if (name.includes(".list") && res.status === 200)
+        answer.body = { ...json, data: ownOnly(json.data) };
+      golden.record(name, answer);
       return { status: res.status, body: json };
     };
 
@@ -81,15 +89,31 @@ test("materials admin routes: golden answers, replayed", async (t) => {
         { lang: "en", name: "" },
       ],
     });
-    await call("modules.patch.unknown", "PATCH", `/admin/material-modules/${UNKNOWN}`, A, { order: 9 });
-    await call("modules.patch.wrongRole", "PATCH", `/admin/material-modules/${moduleId}`, U, { order: 9 });
-    const topics = await call("modules.topics.add.ok", "POST", `/admin/material-modules/${moduleId}/topics`, A, {
-      order: 7,
-      translations: [{ lang: "uz", name: "Qo'shilgan mavzu" }],
+    await call("modules.patch.unknown", "PATCH", `/admin/material-modules/${UNKNOWN}`, A, {
+      order: 9,
     });
-    await call("modules.topics.add.unknown", "POST", `/admin/material-modules/${UNKNOWN}/topics`, A, {
-      translations: [{ lang: "uz", name: "x" }],
+    await call("modules.patch.wrongRole", "PATCH", `/admin/material-modules/${moduleId}`, U, {
+      order: 9,
     });
+    const topics = await call(
+      "modules.topics.add.ok",
+      "POST",
+      `/admin/material-modules/${moduleId}/topics`,
+      A,
+      {
+        order: 7,
+        translations: [{ lang: "uz", name: "Qo'shilgan mavzu" }],
+      },
+    );
+    await call(
+      "modules.topics.add.unknown",
+      "POST",
+      `/admin/material-modules/${UNKNOWN}/topics`,
+      A,
+      {
+        translations: [{ lang: "uz", name: "x" }],
+      },
+    );
 
     // ───────── files ─────────
     const topicId = topics.body.data.id;
@@ -126,43 +150,79 @@ test("materials admin routes: golden answers, replayed", async (t) => {
       base64: PDF_BASE64,
       translations: [{ lang: "uz", name: "x" }],
     });
-    const tg = await call("files.register.ok", "POST", `/admin/materials/${topicId}/register-telegram`, A, {
-      type: "video",
-      fileId: "AgACAgIAAxkBAAIB-characterization",
-      gate: "tier",
-      mime: "video/mp4",
-      translations: [{ lang: "uz", name: "Video" }],
-    });
+    const tg = await call(
+      "files.register.ok",
+      "POST",
+      `/admin/materials/${topicId}/register-telegram`,
+      A,
+      {
+        type: "video",
+        fileId: "AgACAgIAAxkBAAIB-characterization",
+        gate: "tier",
+        mime: "video/mp4",
+        translations: [{ lang: "uz", name: "Video" }],
+      },
+    );
     const tgFileId = tg.body.data.id;
-    await call("files.register.defaultGate", "POST", `/admin/materials/${topicId}/register-telegram`, A, {
-      type: "audio",
-      fileId: "CQACAgIAAxkBAAIC-characterization",
-      translations: [{ lang: "uz", name: "Audio" }],
-    });
-    await call("files.register.badType", "POST", `/admin/materials/${topicId}/register-telegram`, A, {
-      type: "docx",
-      fileId: "x",
-      translations: [{ lang: "uz", name: "x" }],
-    });
-    await call("files.register.noFileId", "POST", `/admin/materials/${topicId}/register-telegram`, A, {
-      type: "image",
-      fileId: "   ",
-      translations: [{ lang: "uz", name: "x" }],
-    });
-    await call("files.register.unknownTopic", "POST", `/admin/materials/${UNKNOWN}/register-telegram`, A, {
-      type: "image",
-      fileId: "AgAC",
-      translations: [{ lang: "uz", name: "x" }],
-    });
+    await call(
+      "files.register.defaultGate",
+      "POST",
+      `/admin/materials/${topicId}/register-telegram`,
+      A,
+      {
+        type: "audio",
+        fileId: "CQACAgIAAxkBAAIC-characterization",
+        translations: [{ lang: "uz", name: "Audio" }],
+      },
+    );
+    await call(
+      "files.register.badType",
+      "POST",
+      `/admin/materials/${topicId}/register-telegram`,
+      A,
+      {
+        type: "docx",
+        fileId: "x",
+        translations: [{ lang: "uz", name: "x" }],
+      },
+    );
+    await call(
+      "files.register.noFileId",
+      "POST",
+      `/admin/materials/${topicId}/register-telegram`,
+      A,
+      {
+        type: "image",
+        fileId: "   ",
+        translations: [{ lang: "uz", name: "x" }],
+      },
+    );
+    await call(
+      "files.register.unknownTopic",
+      "POST",
+      `/admin/materials/${UNKNOWN}/register-telegram`,
+      A,
+      {
+        type: "image",
+        fileId: "AgAC",
+        translations: [{ lang: "uz", name: "x" }],
+      },
+    );
     await call("files.delete.ok", "DELETE", `/admin/material-files/${fileId}`, A);
     await call("files.delete.unknown", "DELETE", `/admin/material-files/${UNKNOWN}`, A);
     await call("files.delete.telegram", "DELETE", `/admin/material-files/${tgFileId}`, A);
     await call("files.delete.wrongRole", "DELETE", `/admin/material-files/${fileId}`, U);
 
     // ───────── topics and modules (deletion cascades) ─────────
-    const extra = await call("topics.add.forDelete", "POST", `/admin/material-modules/${demoModuleId}/topics`, A, {
-      translations: [{ lang: "uz", name: "O'chiriladigan" }],
-    });
+    const extra = await call(
+      "topics.add.forDelete",
+      "POST",
+      `/admin/material-modules/${demoModuleId}/topics`,
+      A,
+      {
+        translations: [{ lang: "uz", name: "O'chiriladigan" }],
+      },
+    );
     const extraTopicId = extra.body.data.id;
     await call("topics.delete.ok", "DELETE", `/admin/material-topics/${extraTopicId}`, A);
     await call("topics.delete.unknown", "DELETE", `/admin/material-topics/${UNKNOWN}`, A);

@@ -22,18 +22,38 @@ test("admin routes: golden answers, replayed", async (t) => {
   const golden = goldenFile("admin-characterization");
   try {
     // Roles are read from the database at login: make one admin, one plain user and one target user.
-    await login(BASE, { id: 999100001, first_name: "Admin", language_code: "uz" });
+    await login(BASE, { id: 999100001, first_name: "CharAdmin", language_code: "uz" });
     await prisma.user.update({ where: { telegramId: "999100001" }, data: { role: "admin" } });
-    const admin = await login(BASE, { id: 999100001, first_name: "Admin", language_code: "uz" });
-    const plain = await login(BASE, { id: 999100002, first_name: "Plain", language_code: "uz" });
-    await login(BASE, { id: 999100003, first_name: "Target", language_code: "uz" });
+    const admin = await login(BASE, {
+      id: 999100001,
+      first_name: "CharAdmin",
+      language_code: "uz",
+    });
+    const plain = await login(BASE, {
+      id: 999100002,
+      first_name: "CharPlain",
+      language_code: "uz",
+    });
+    await login(BASE, { id: 999100003, first_name: "CharTarget", language_code: "uz" });
     const target = await prisma.user.findUnique({ where: { telegramId: "999100003" } });
+    for (const tg of ["999100001", "999100002", "999100003"]) {
+      mine.add((await prisma.user.findUnique({ where: { telegramId: tg } })).id);
+    }
 
     const A = admin.H;
     const U = plain.H;
     const none = {};
 
     /** One answer: `expect` is recorded under `name`; `sort` for lists ordered by creation time. */
+    /** Ids of the rows this test created; list answers keep only these (shared databases hold other files' rows). */
+    const mine = new Set();
+    const ownOnly = (data) => {
+      if (Array.isArray(data)) return data.filter((x) => mine.has(x.id));
+      if (data && Array.isArray(data.rows))
+        return { ...data, rows: data.rows.filter((x) => mine.has(x.id)) };
+      return data;
+    };
+
     const call = async (name, method, path, headers, body) => {
       const init = { method, headers: { ...headers } };
       if (body !== undefined) {
@@ -48,7 +68,11 @@ test("admin routes: golden answers, replayed", async (t) => {
       } catch {
         json = text;
       }
-      golden.record(name, { status: res.status, body: json }, { sort: SORTED.has(name) });
+      if (res.status < 300 && json?.data?.id) mine.add(json.data.id);
+      const answer = { status: res.status, body: json };
+      if (name.includes(".list") && res.status === 200)
+        answer.body = { ...json, data: ownOnly(json.data) };
+      golden.record(name, answer, { sort: SORTED.has(name) });
       return { status: res.status, body: json };
     };
 
@@ -109,10 +133,16 @@ test("admin routes: golden answers, replayed", async (t) => {
       translations: [{ lang: "ru", content: "Tretiy vopros" }],
     });
     await call("questions.patch.unknown", "PATCH", `/admin/questions/${UNKNOWN}`, A, { points: 3 });
-    const option = await call("options.add.ok", "POST", `/admin/questions/${questionId}/options`, A, {
-      isCorrect: false,
-      translations: [{ lang: "uz", text: "C" }],
-    });
+    const option = await call(
+      "options.add.ok",
+      "POST",
+      `/admin/questions/${questionId}/options`,
+      A,
+      {
+        isCorrect: false,
+        translations: [{ lang: "uz", text: "C" }],
+      },
+    );
     const optionId = option.body.data.id;
     await call("options.add.unknown", "POST", `/admin/questions/${UNKNOWN}/options`, A, {
       isCorrect: false,
@@ -122,7 +152,9 @@ test("admin routes: golden answers, replayed", async (t) => {
       isCorrect: true,
       translations: [{ lang: "ru", text: "C ru" }],
     });
-    await call("options.patch.unknown", "PATCH", `/admin/options/${UNKNOWN}`, A, { isCorrect: true });
+    await call("options.patch.unknown", "PATCH", `/admin/options/${UNKNOWN}`, A, {
+      isCorrect: true,
+    });
     await call("options.delete.ok", "DELETE", `/admin/options/${optionId}`, A);
     await call("options.delete.unknown", "DELETE", `/admin/options/${UNKNOWN}`, A);
     await call("questions.delete.ok", "DELETE", `/admin/questions/${questionId}`, A);
@@ -159,7 +191,9 @@ test("admin routes: golden answers, replayed", async (t) => {
       ranks: [],
       isActive: true,
     });
-    await call("simulators.patch.unknown", "PATCH", `/admin/simulators/${UNKNOWN}`, A, { passPercent: 1 });
+    await call("simulators.patch.unknown", "PATCH", `/admin/simulators/${UNKNOWN}`, A, {
+      passPercent: 1,
+    });
     await call("simulators.detail.ok", "GET", `/admin/simulators/${simId}/detail?lang=uz`, A);
     await call("simulators.detail.unknown", "GET", `/admin/simulators/${UNKNOWN}/detail`, A);
     await call("situations.add.ok", "POST", `/admin/simulators/${simId}/situations`, A, {
@@ -173,11 +207,25 @@ test("admin routes: golden answers, replayed", async (t) => {
       translations: [{ lang: "uz", content: "Short" }],
       choices: [{ translations: [{ lang: "uz", text: "Only" }] }],
     });
-    await call("situations.add.unknownSimulator", "POST", `/admin/simulators/${UNKNOWN}/situations`, A, {
-      translations: [{ lang: "uz", content: "x" }],
-      choices: [{ translations: [{ lang: "uz", text: "a" }] }, { translations: [{ lang: "uz", text: "b" }] }],
-    });
-    const situations = await call("simulators.detail.afterAdd", "GET", `/admin/simulators/${simId}/detail`, A);
+    await call(
+      "situations.add.unknownSimulator",
+      "POST",
+      `/admin/simulators/${UNKNOWN}/situations`,
+      A,
+      {
+        translations: [{ lang: "uz", content: "x" }],
+        choices: [
+          { translations: [{ lang: "uz", text: "a" }] },
+          { translations: [{ lang: "uz", text: "b" }] },
+        ],
+      },
+    );
+    const situations = await call(
+      "simulators.detail.afterAdd",
+      "GET",
+      `/admin/simulators/${simId}/detail`,
+      A,
+    );
     const situationId = situations.body.data.situations[0].id;
     await call("situations.delete.ok", "DELETE", `/admin/situations/${situationId}`, A);
     await call("situations.delete.unknown", "DELETE", `/admin/situations/${UNKNOWN}`, A);
@@ -244,22 +292,28 @@ test("admin routes: golden answers, replayed", async (t) => {
       isActive: false,
       testIds: someTestIds.slice(0, 1),
     });
-    await call("collections.patch.unknown", "PATCH", `/admin/test-collections/${UNKNOWN}`, A, { order: 1 });
+    await call("collections.patch.unknown", "PATCH", `/admin/test-collections/${UNKNOWN}`, A, {
+      order: 1,
+    });
     await call("collections.delete.ok", "DELETE", `/admin/test-collections/${collId}`, A);
     await call("collections.delete.unknown", "DELETE", `/admin/test-collections/${UNKNOWN}`, A);
     await call("collections.list.wrongRole", "GET", "/admin/test-collections", U);
 
     // ───────── users (role changes are not covered) ─────────
-    await call("users.list.all", "GET", "/admin/users", A);
-    await call("users.list.search", "GET", "/admin/users?search=Target", A);
-    await call("users.list.role", "GET", "/admin/users?role=user&pageSize=2&page=1", A);
-    await call("users.list.emptyPage", "GET", "/admin/users?page=999", A);
+    await call("users.list.all", "GET", "/admin/users?search=Char", A);
+    await call("users.list.search", "GET", "/admin/users?search=CharTarget", A);
+    await call("users.list.role", "GET", "/admin/users?search=Char&role=user&pageSize=2&page=1", A);
+    await call("users.list.emptyPage", "GET", "/admin/users?search=CharNobody&page=999", A);
     await call("users.list.wrongRole", "GET", "/admin/users", U);
     await call("users.patch.premium", "PATCH", `/admin/users/${target.id}`, A, { isPremium: true });
     await call("users.patch.blocked", "PATCH", `/admin/users/${target.id}`, A, { isBlocked: true });
-    await call("users.patch.unblocked", "PATCH", `/admin/users/${target.id}`, A, { isBlocked: false });
+    await call("users.patch.unblocked", "PATCH", `/admin/users/${target.id}`, A, {
+      isBlocked: false,
+    });
     await call("users.patch.unknown", "PATCH", `/admin/users/${UNKNOWN}`, A, { isPremium: true });
-    await call("users.patch.wrongRole", "PATCH", `/admin/users/${target.id}`, U, { isPremium: false });
+    await call("users.patch.wrongRole", "PATCH", `/admin/users/${target.id}`, U, {
+      isPremium: false,
+    });
 
     // ───────── announcements ─────────
     const ann = await call("announcements.create.ok", "POST", "/admin/announcements", A, {
@@ -277,7 +331,9 @@ test("admin routes: golden answers, replayed", async (t) => {
       startsAt: null,
       translations: [{ lang: "ru", title: "Obyavlenie", body: null }],
     });
-    await call("announcements.patch.unknown", "PATCH", `/admin/announcements/${UNKNOWN}`, A, { order: 2 });
+    await call("announcements.patch.unknown", "PATCH", `/admin/announcements/${UNKNOWN}`, A, {
+      order: 2,
+    });
     await call("announcements.delete.ok", "DELETE", `/admin/announcements/${annId}`, A);
     await call("announcements.delete.unknown", "DELETE", `/admin/announcements/${UNKNOWN}`, A);
     await call("announcements.list.wrongRole", "GET", "/admin/announcements", U);
