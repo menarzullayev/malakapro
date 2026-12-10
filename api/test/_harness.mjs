@@ -23,7 +23,7 @@ export const apiDir = join(__dirname, "..");
 export const SEED_DB = join(apiDir, "prisma", "e2e-seed.db");
 export const BOT_TOKEN = "e2e-test-bot-token-1234567890";
 
-/** V8 raw coverage of the e2e server processes (merged with vitest by scripts/api-coverage-merge.mjs). */
+/** V8 raw coverage of the e2e server processes (merged with the in-process coverage by api/test/support/api-coverage.mjs). */
 export const E2E_V8_DIR = join(apiDir, "coverage", "v8-e2e");
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
