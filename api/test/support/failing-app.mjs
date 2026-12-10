@@ -11,6 +11,7 @@ import {
 } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { Prisma } from "@prisma/client";
+import { LoginRequest } from "@malakapro/shared";
 import { AllExceptionsFilter } from "../../src/shared/presentation/exception.filter.ts";
 import { requestId } from "../../src/shared/presentation/request-id.ts";
 
@@ -43,12 +44,17 @@ class FixtureController {
   validation() {
     throw new BadRequestException(["name must be a string", "phone must be a phone number"]);
   }
+  zod() {
+    // A body that does not fit its schema: the filter answers 400 with the path and the schema message.
+    LoginRequest.parse({ initData: 98765 });
+  }
 }
 const routes = {
   fail: "fail",
   prisma: "prisma",
   badRequest: "bad-request",
   validation: "validation",
+  zod: "zod",
 };
 for (const [method, path] of Object.entries(routes)) {
   const desc = Object.getOwnPropertyDescriptor(FixtureController.prototype, method);

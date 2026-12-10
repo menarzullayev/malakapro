@@ -11,6 +11,7 @@ import {
 import type { Server, Socket } from "socket.io";
 import { LiveService } from "../application/live.service";
 import { DuelService } from "../application/duel.service";
+import { socketErrorText } from "../../shared/presentation/socket-error";
 
 interface AnswerResult {
   isCorrect: boolean;
@@ -101,7 +102,9 @@ export class LiveGateway implements OnGatewayConnection {
       await this.broadcastLeaderboard(res.sessionId);
       return res;
     } catch (e) {
-      client.emit("live_error", { message: (e as Error).message });
+      client.emit("live_error", {
+        message: socketErrorText(e, { event: "live_error", userId: client.data.userId }),
+      });
     }
   }
 
@@ -144,7 +147,13 @@ export class LiveGateway implements OnGatewayConnection {
       await this.broadcastLeaderboard(body.sessionId);
       return res;
     } catch (e) {
-      client.emit("live_error", { message: (e as Error).message });
+      client.emit("live_error", {
+        message: socketErrorText(e, {
+          event: "live_error",
+          userId: client.data.userId,
+          sessionId: body.sessionId,
+        }),
+      });
     }
   }
 
@@ -160,7 +169,13 @@ export class LiveGateway implements OnGatewayConnection {
       await this.broadcastLeaderboard(body.sessionId);
       return res;
     } catch (e) {
-      client.emit("live_error", { message: (e as Error).message });
+      client.emit("live_error", {
+        message: socketErrorText(e, {
+          event: "live_error",
+          userId: client.data.userId,
+          sessionId: body.sessionId,
+        }),
+      });
     }
   }
 
@@ -176,7 +191,13 @@ export class LiveGateway implements OnGatewayConnection {
       this.server.to(this.room(body.sessionId)).emit("session_ended", res);
       return res;
     } catch (e) {
-      client.emit("live_error", { message: (e as Error).message });
+      client.emit("live_error", {
+        message: socketErrorText(e, {
+          event: "live_error",
+          userId: client.data.userId,
+          sessionId: body.sessionId,
+        }),
+      });
     }
   }
 
@@ -217,7 +238,13 @@ export class LiveGateway implements OnGatewayConnection {
       }
       return res;
     } catch (e) {
-      client.emit("duel_error", { message: (e as Error).message });
+      client.emit("duel_error", {
+        message: socketErrorText(e, {
+          event: "duel_error",
+          userId: client.data.userId,
+          duelId: body.duelId,
+        }),
+      });
     }
   }
   // [P13] "duel_result" socket handleri OLIB TASHLANDI — client duelni REST
