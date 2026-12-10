@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../../shared/infrastructure/prisma/prisma.service";
+import { grantPremium } from "../../shared/infrastructure/premium-access";
 import { computeExpiry } from "../domain/subscription";
 import { msg } from "../../shared/infrastructure/i18n/request-locale";
 
@@ -59,64 +60,34 @@ export class PaymentAdminService {
       throw new BadRequestException(msg("err-057"));
     }
 
-    const updated = await this.prisma.paymentRequest.update({
-      where: { id },
-      data: {
-        status: dto.status,
-        note: dto.note ?? null,
-        reviewedBy: reviewerId,
-        reviewedAt: new Date(),
-      },
-    });
-
-    if (dto.status !== "approved") {
-      return { id: updated.id, status: updated.status };
-    }
-
-    // Tasdiqlash: mavjud faol obunani uzaytiramiz yoki yangi yaratamiz.
-    const now = Date.now();
-    const existing = await this.prisma.subscription.findFirst({
-      where: {
-        userId: request.userId,
-        status: "active",
-        expiresAt: { gt: new Date() },
-      },
-      orderBy: { expiresAt: "desc" },
-    });
-    const currentExpiry = existing?.expiresAt ? existing.expiresAt.getTime() : null;
-    const expiresAt = new Date(computeExpiry(request.tier, now, currentExpiry));
-
-    let subscriptionId: string;
-    if (existing) {
-      const sub = await this.prisma.subscription.update({
-        where: { id: existing.id },
-        data: { tier: request.tier, expiresAt, status: "active" },
-      });
-      subscriptionId = sub.id;
-    } else {
-      const sub = await this.prisma.subscription.create({
+    // Holat, obuna va isPremium bitta tranzaksiyada: xato bo'lsa so'rov pending qoladi.
+    // Holat faqat pending so'rovda o'zgaradi (yuqoridagi tekshiruv faqat tez javob uchun).
+    const sub = await this.prisma.$transaction(async (tx) => {
+      const decided = await tx.paymentRequest.updateMany({
+        where: { id, status: "pending" },
         data: {
-          userId: request.userId,
-          tier: request.tier,
-          startedAt: new Date(now),
-          expiresAt,
-          status: "active",
+          status: dto.status,
+          note: dto.note ?? null,
+          reviewedBy: reviewerId,
+          reviewedAt: new Date(),
         },
       });
-      subscriptionId = sub.id;
-    }
-
-    await this.prisma.user.update({
-      where: { id: request.userId },
-      data: { isPremium: true },
+      if (decided.count !== 1) return "already-reviewed";
+      if (dto.status !== "approved") return null;
+      return grantPremium(tx, request.userId, {
+        tier: request.tier,
+        expiry: (current, now) => computeExpiry(request.tier, now, current),
+      });
     });
+    if (sub === "already-reviewed") throw new BadRequestException(msg("err-057"));
+    if (!sub) return { id, status: dto.status };
 
     return {
-      id: updated.id,
-      status: updated.status,
-      subscriptionId,
+      id,
+      status: dto.status,
+      subscriptionId: sub.id,
       tier: request.tier,
-      expiresAt,
+      expiresAt: sub.expiresAt,
     };
   }
 

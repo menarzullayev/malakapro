@@ -11,6 +11,7 @@ import { Cron, CronExpression } from "@nestjs/schedule";
 import { join } from "path";
 import { PAID_TIERS } from "@malakapro/shared";
 import { PrismaService } from "../../shared/infrastructure/prisma/prisma.service";
+import { expirePremium } from "../../shared/infrastructure/premium-access";
 import { STORAGE_PROVIDER, StorageProvider } from "../../shared/domain/storage/storage.provider";
 import { PAYMENT_PROVIDER, PaymentProvider } from "../infrastructure/payment.provider";
 import { tierCatalog } from "../domain/tiers";
@@ -51,38 +52,26 @@ export class PaymentService implements OnModuleInit {
   @Cron(CronExpression.EVERY_HOUR, { name: "premium-expiry-reconcile" })
   async reconcileExpiredPremium(): Promise<{ expiredSubs: number; clearedUsers: number }> {
     const now = new Date();
-    const expiring = await this.prisma.subscription.findMany({
+    const users = await this.prisma.subscription.findMany({
       where: { status: "active", expiresAt: { not: null, lt: now } },
-      select: { id: true, userId: true },
+      select: { userId: true },
+      distinct: ["userId"],
     });
-    if (expiring.length === 0) return { expiredSubs: 0, clearedUsers: 0 };
-
-    await this.prisma.subscription.updateMany({
-      where: { id: { in: expiring.map((s) => s.id) } },
-      data: { status: "expired" },
-    });
-
-    const userIds = [...new Set(expiring.map((s) => s.userId))];
+    let expiredSubs = 0;
     let clearedUsers = 0;
-    for (const userId of userIds) {
-      // Muddatsiz (expiresAt=null) yoki hali amal qiladigan aktiv obuna qolganmi?
-      const stillActive = await this.prisma.subscription.count({
-        where: { userId, status: "active", OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
-      });
-      if (stillActive === 0) {
-        const res = await this.prisma.user.updateMany({
-          where: { id: userId, isPremium: true },
-          data: { isPremium: false },
-        });
-        clearedUsers += res.count;
-      }
+    for (const { userId } of users) {
+      const { expired, cleared } = await this.prisma.$transaction((tx) =>
+        expirePremium(tx, userId, now),
+      );
+      expiredSubs += expired;
+      clearedUsers += cleared;
     }
-    if (clearedUsers > 0 || expiring.length > 0) {
+    if (expiredSubs > 0) {
       this.logger.log(
-        `premium reconcile: ${expiring.length} obuna expired, ${clearedUsers} user isPremium=false`,
+        `premium reconcile: ${expiredSubs} obuna expired, ${clearedUsers} user isPremium=false`,
       );
     }
-    return { expiredSubs: expiring.length, clearedUsers };
+    return { expiredSubs, clearedUsers };
   }
 
   /** Yagona sozlama qatorini (bo'lmasa yaratib) qaytaradi. */
