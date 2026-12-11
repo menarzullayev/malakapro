@@ -23,6 +23,10 @@ const maskRank = (body) => ({ ...body, data: { rank: "<number>" } });
 const maskDay = (body) =>
   JSON.parse(JSON.stringify(body).replace(/"frozen":"\d{4}-\d{2}-\d{2}"/g, '"frozen":"<date>"'));
 
+/** The calendar is a window of days ending today: the golden keeps the window's shape and flags, not its dates. */
+const maskDays = (body) =>
+  JSON.parse(JSON.stringify(body).replace(/"day":"\d{4}-\d{2}-\d{2}"/g, '"day":"<day>"'));
+
 const maskCode = (body) =>
   JSON.parse(JSON.stringify(body).replace(/"(code|inviteCode)":"[A-Z0-9]{6}"/g, '"$1":"<code>"'));
 
@@ -162,12 +166,14 @@ test("user routes: golden answers, replayed", async (t) => {
     await call("user.freeze.use.none", "POST", "/user/freeze/use", F, undefined, {
       normalize: maskDay,
     });
-    await call("user.calendar", "GET", "/user/calendar", F);
+    await call("user.calendar", "GET", "/user/calendar", F, undefined, { normalize: maskDays });
     await call("user.calendar.noToken", "GET", "/user/calendar", none);
 
     // a third user who is not in any group or quest yet
     await call("user.quests.third", "GET", "/user/quests", T);
-    await call("user.calendar.third", "GET", "/user/calendar", T);
+    await call("user.calendar.third", "GET", "/user/calendar", T, undefined, {
+      normalize: maskDays,
+    });
   } finally {
     golden.finish();
     await api.stop();
