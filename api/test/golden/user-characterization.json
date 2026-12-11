@@ -533,7 +533,7 @@
     "body": {
       "status_code": 201,
       "data": {
-        "frozen": "2026-12-09",
+        "frozen": "<date>",
         "source": "weekly"
       },
       "message": "OK"

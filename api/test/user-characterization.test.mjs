@@ -19,6 +19,10 @@ const maskCount = (body) => ({ ...body, data: { count: "<number>" } });
 /** Ranks and totals of the shared database depend on the other files: the golden keeps only this file's rows. */
 const maskRank = (body) => ({ ...body, data: { rank: "<number>" } });
 
+/** The freeze day is "yesterday" at run time: the golden keeps only that it is a YYYY-MM-DD date. */
+const maskDay = (body) =>
+  JSON.parse(JSON.stringify(body).replace(/"frozen":"\d{4}-\d{2}-\d{2}"/g, '"frozen":"<date>"'));
+
 const maskCode = (body) =>
   JSON.parse(JSON.stringify(body).replace(/"(code|inviteCode)":"[A-Z0-9]{6}"/g, '"$1":"<code>"'));
 
@@ -155,7 +159,9 @@ test("user routes: golden answers, replayed", async (t) => {
     await call("user.quests.claim.nothing", "POST", "/user/quests/claim", F);
     await call("user.quests.noToken", "GET", "/user/quests", none);
     await call("user.freeze.status", "GET", "/user/freeze", F);
-    await call("user.freeze.use.none", "POST", "/user/freeze/use", F);
+    await call("user.freeze.use.none", "POST", "/user/freeze/use", F, undefined, {
+      normalize: maskDay,
+    });
     await call("user.calendar", "GET", "/user/calendar", F);
     await call("user.calendar.noToken", "GET", "/user/calendar", none);
 
